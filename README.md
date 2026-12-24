@@ -2,7 +2,7 @@
 
 [Download the WordPress plugin](https://github.com/CalicoDesignCo/chattycat/releases/latest/download/chattycat.zip) · [Release history](https://github.com/CalicoDesignCo/chattycat/releases) · [Setup and data flows](chattycat/readme.txt)
 
-ChattyCat gives website visitors a choice between asking a question and contacting a person. The assistant uses approved pages and FAQs. Site administrators manage source refreshes, conversation history, reporting, appearance and privacy in WordPress. Each installation has its own data and API key.
+ChattyCat gives website visitors a choice between asking a question and contacting a person. The assistant uses approved pages, Google Docs and FAQs. Site administrators manage source refreshes, conversation history, reporting, appearance and privacy in WordPress. Each installation has its own data and API key.
 
 ## Install
 
@@ -11,6 +11,12 @@ Use WordPress 6.2 or newer with PHP 8.0 or newer, PHP DOM and HTTPS. Download **
 In **ChattyCat → Settings**, enable private preview, save your OpenAI project key, select a text model and set a daily limit. Select public pages in **Knowledge Base**, save FAQ answers and sync. Check your contact link or select an active Gravity Forms or Elementor Pro form. Review responses, retention and email settings before switching to public chat.
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
+
+## Sources and reports
+
+Review the preselected public content on first setup. Saving an empty or partial selection preserves it. The picker skips Listing Items/Components. Use **Add Google Doc** for single-tab documents with anonymous export or published access. Only add visitor-safe material. Sync updates manually or on the existing refresh schedule. Failed document refreshes suspend that source. See [requirements and data flows](chattycat/readme.txt).
+
+**Stats → Client PDF reports** supports downloads for the selected dates and separate email delivery to individually addressed recipients. The default schedule covers the previous month on the 2nd at 8 AM local time. Enable it explicitly. Client reports summarize retained public traffic without transcripts. The WordPress host generates PDFs locally and needs writable temporary storage.
 
 ## Updates and recovery
 
@@ -24,6 +30,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **0.9.0** adds Google Docs, first-setup Select All, a streamlined content picker and scheduled client PDFs.
 - **0.8.2** adds readable HTML transcripts with bold highlighted visitor messages, space between entries and clean website references. Recipients and scheduling are unchanged.
 - **0.8.1** adds native WordPress updates from GitHub Releases and the Calico Design plugin name.
 - **0.8.0** adds sensitive-message filtering, security alerts and checks for complete pricing, policy and capacity answers.

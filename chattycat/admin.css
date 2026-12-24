@@ -104,3 +104,11 @@
 .cat-halves{align-items:start}
 @media(max-width:900px){.cat-dash{margin:14px 12px 44px 0}.cat-design,.cat-halves{grid-template-columns:1fr}.cat-sample{position:static}.cat-kpis{grid-template-columns:repeat(2,1fr)}.cat-card{padding:18px}.cat-nav{gap:12px}.cat-tabs button{padding:8px 10px}}
 @media(max-width:560px){.cat-grid{grid-template-columns:1fr}.cat-nav{padding:0 15px;gap:8px}.cat-nav a{font-size:12px}.cat-actions span{display:none}.cat-page small{display:none}.cat-chart>div{min-width:34px}}
+.cat-doc-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(210px,2.3fr) auto auto;align-items:end;gap:14px;background:#f6f9fa;border:1px solid var(--rule);border-radius:10px;margin:10px 0;padding:15px}
+.cat-doc-row .cat-toggle{align-items:center;padding:10px 0;white-space:nowrap}
+.cat-doc-row .button,#ccat-source-status .button{min-height:40px;white-space:nowrap}
+.cat-doc-row input{min-width:0}
+#cat-docs .cat-input{max-width:370px}
+#ccat-source-status li[data-doc]{align-items:center}
+#ccat-source-status li[data-doc]>div{flex:1;min-width:0}
+@media(max-width:960px){.cat-doc-row{grid-template-columns:1fr auto}.cat-doc-row>label:not(.cat-toggle){grid-column:1/-1}#ccat-source-status li[data-doc]{display:grid;grid-template-columns:minmax(0,1fr) auto}#ccat-source-status li[data-doc]>div{grid-column:1/-1}#ccat-source-status li[data-doc] span{max-width:none}}

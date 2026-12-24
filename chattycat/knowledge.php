@@ -87,6 +87,7 @@ function ccat_sync_page($id, $url) {
 }
 function ccat_source_status($state) {
     $success = empty($state['success']) ? 'No successful sync yet' : 'Last successful sync '.ccat_at($state['success'],'M j, Y · g:i a T');
+    if (!empty($state['omitted'])) $success.=' · '.$state['omitted'].' long or restricted paragraphs skipped';
     return empty($state['error']) ? $success : $success.'. Latest attempt failed: '.$state['error'];
 }
 add_action('ccat_schedule_sources',function () {
@@ -95,14 +96,19 @@ add_action('ccat_schedule_sources',function () {
     if ($config['sync']==='manual') return;
     $ids = get_posts(['post_type'=>'ccat_local_bot','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
     $when = time();
-    foreach ($ids as $id) foreach (ccat_pages($id) as $url) {
-        if (!wp_next_scheduled('ccat_sync_source',[$id,$url])) wp_schedule_single_event($when,'ccat_sync_source',[$id,$url]);
-        $when += 3;
+    foreach ($ids as $id) {
+        foreach (['ccat_sync_doc'=>array_keys(ccat_docs($id)),'ccat_sync_source'=>ccat_pages($id)] as $hook=>$urls) {
+            foreach ($urls as $url) {
+                if (!wp_next_scheduled($hook,[$id,$url])) wp_schedule_single_event($when,$hook,[$id,$url]);
+                $when += 3;
+            }
+        }
     }
 });
 add_action('ccat_sync_source','ccat_sync_page',10,2);
 register_deactivation_hook(__DIR__.'/chattycat.php',function () {
     wp_unschedule_hook('ccat_sync_source');
+    wp_unschedule_hook('ccat_sync_doc');
     wp_unschedule_hook('ccat_schedule_sources');
 });
 
@@ -121,9 +127,13 @@ function ccat_current_page($id, $path) {
     return '';
 }
 
-function ccat_website_context($id,$query,$current='') {
+function ccat_search_terms($query) {
     $terms = array_unique(preg_split('/[^\p{L}\p{N}]+/u',strtolower($query),-1,PREG_SPLIT_NO_EMPTY));
-    $terms = array_diff($terms,['the','and','for','are','what','does','can','you','with','that','have','how','your','any','about','from','they','this']);
+    return array_diff($terms,['the','and','for','are','what','does','can','you','with','that','have','how','your','any','about','from','they','this']);
+}
+
+function ccat_website_context($id,$query,$current='') {
+    $terms=ccat_search_terms($query);
     $candidates = [];
     $linked=get_post_meta($id,'_ccat_page_ids',true);
     foreach (ccat_pages($id) as $url) {

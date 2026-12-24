@@ -12,13 +12,17 @@ function ccat_capacity_question($q) {
 function ccat_policy_question($q) {
     return (bool)preg_match('/\b(?:polic(?:y|ies)|refund\w*|cancel\w*|confirm\w*|guarantee\w*|deposit\w*|require\w*|restrict\w*|allowed|permitted|waiv\w*|minimum|maximum|deadline\w*|exceptions?|notice|eligib\w*|discounts?|surcharges?|included|free|immediate|all.inclusive)\b/iu',$q);
 }
-function ccat_evidence_match($quote,$faq,$website,$strict) {
+function ccat_evidence_match($quote,$faq,$website,$strict,$docs='') {
     if ($quote==='' || strlen($quote)>1000 || ccat_sensitive($quote,false)) return false;
     foreach (preg_split('/\R/u',$faq) as $line) {
         if ($quote===trim($line)) return '';
     }
     // A shorter duplicate in scraped copy must not defeat an approved FAQ condition.
     if (str_contains($faq,$quote)) return false;
+    if ($docs!=='') {
+        if (in_array($quote,explode("\n",$docs),true)) return '';
+        if (str_contains($docs,$quote)) return false;
+    }
     foreach (explode("\n\n",$website) as $passage) {
         [$url,$text]=array_pad(explode("\n",$passage,2),2,'');
         if (!ccat_valid_source($url,ccat_origin()) || !str_contains($text,$quote) || ccat_sensitive($url,false)) continue;
@@ -70,11 +74,11 @@ function ccat_check_terms($question,$quote,$pricing,$capacity) {
     }
     return true;
 }
-function ccat_verified_source($question,$quote,$faq,$website,$pricing,$capacity) {
+function ccat_verified_source($question,$quote,$faq,$website,$pricing,$capacity,$docs='') {
     $policy=ccat_policy_question($question);
     if (ccat_price_question($quote) && preg_match('/[$€£]\s*\d|\b(?:dollars?|USD|EUR|GBP)\b/iu',$quote)) $pricing=true;
     $strict=$pricing || $capacity || $policy || ccat_price_question($quote) || ccat_capacity_question($quote) || ccat_policy_question($quote);
-    $source=ccat_evidence_match($quote,$faq,$website,$strict);
+    $source=ccat_evidence_match($quote,$faq,$website,$strict,$docs);
     if ($source===false) return false;
     if (($pricing || $capacity || $policy) && !ccat_check_terms($question,$quote,$pricing,$capacity)) return false;
     if ($policy && !ccat_policy_question($quote) && !preg_match('/\b(?:only|must|never|cannot|not|advance)\b/iu',$quote)) return false;

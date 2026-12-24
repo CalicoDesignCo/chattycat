@@ -68,14 +68,16 @@ function ccat_reply($req) {
         if (str_word_count($question)<6 && !empty($history[0])) $search .= ' '.$history[0]->question;
         $current = ccat_current_page($bot->ID,$data['page'] ?? '');
         $website = ccat_website_context($bot->ID,$search,$current);
+        $docs = ccat_doc_context($bot->ID,$search);
+        $config['prefer_website'] = get_post_meta($bot->ID,'_ccat_doc_priority',true)==='website';
         $faq = trim(wp_strip_all_tags($bot->post_content));
         $instructions = get_post_meta($bot->ID,'_ccat_instructions',true);
-        if (($website || $faq) && !ccat_reserve($bot->ID,$config['limit'])) {
+        if (($website || $faq || $docs) && !ccat_reserve($bot->ID,$config['limit'])) {
             $wpdb->delete(ccat_receipts(),['request_key'=>$key,'turn_id'=>0]);
             return ccat_error('The daily chat limit has been reached.',429);
         }
         $config['business_name'] = $bot->post_title;
-        $reply = ccat_grounded_answer($question,$current,$history,$website,$faq,$instructions,$config,$token);
+        $reply = ccat_grounded_answer($question,$current,$history,$website,$faq,$instructions,$config,$token,$docs);
     }
     if (ccat_sensitive($reply['answer'],false)) $reply=ccat_response(ccat_guard_rules()['marker'])+['event'=>'output'];
     $mailed=empty($config['inbox']) || $config['delivery']==='off' ? 2 : ($config['delivery']==='instant'?0:3);

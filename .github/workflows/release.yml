@@ -47,9 +47,21 @@ jobs:
             [[ "$tag" != "$latest" && "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
           fi
           gh release create "$tag" --verify-tag --draft --target "$GITHUB_SHA" --title "Version $version" --notes-file RELEASE.md chattycat.zip
-          draft=$(gh api "$api" | jq -er --arg tag "$tag" '.[] | select(.draft and .tag_name == $tag) | .id')
-          asset=$(gh api "$api/$draft/assets" | jq -er '.[] | select(.name == "chattycat.zip" and .state == "uploaded") | .id')
+          # Release lists can lag behind the successful upload. Never publish a different draft.
+          for page_size in 40 41 42 43 44 45; do
+            draft=$(gh api "$api?per_page=$page_size" | jq -r --arg tag "$tag" '[.[] | select(.draft and .tag_name == $tag) | .id] | if length == 1 then .[0] else empty end')
+            if [[ "$draft" =~ ^[0-9]+$ ]]; then
+              asset=$(gh api "$api/$draft/assets?per_page=$page_size" | jq -r '[.[] | select(.name == "chattycat.zip" and .state == "uploaded") | .id] | if length == 1 then .[0] else empty end')
+              if [[ "$asset" =~ ^[0-9]+$ ]]; then break; fi
+            fi
+            sleep 4
+          done
+          [[ "$draft" =~ ^[0-9]+$ && "${asset:-}" =~ ^[0-9]+$ ]]
           gh api -H 'Accept: application/octet-stream' "$api/assets/$asset" > "$RUNNER_TEMP/checked.zip"
           cmp chattycat.zip "$RUNNER_TEMP/checked.zip"
           gh api --method PATCH "$api/$draft" -F draft=false -F prerelease=false -f make_latest=true --jq '.html_url'
-          test "$(gh api "$api/latest" --jq '.tag_name')" = "$tag"
+          for attempt in 1 2 3 4 5 6; do
+            if [[ "$(gh api "$api/latest?check=$attempt" --jq '.tag_name')" == "$tag" ]]; then exit 0; fi
+            sleep 4
+          done
+          exit 1

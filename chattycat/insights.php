@@ -84,11 +84,12 @@ function ccat_fix($q,$type) {
     if (preg_match('/where|area|location|address/i',$q)) return 'List the specific locations or service boundaries on an approved page.';
     return 'Check the relevant page is selected and synced. Add a direct FAQ answer if the detail is missing.';
 }
-function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_ids=false) {
+function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_ids=false,$client=false) {
     global $wpdb;
     $table=ccat_table();$a=ccat_activity();$clicks=ccat_clicks();
     $zone=ccat_zone();
     $stats=['chats'=>0,'messages'=>0,'daily'=>[],'clicks'=>[],'keywords'=>[],'gaps'=>[],'logs'=>[]];
+    if ($client) $stats+=['topics'=>[],'needs'=>[],'followups'=>0,'flags'=>0,'open'=>0];
     $day=(new DateTimeImmutable('@'.$from))->setTimezone($zone)->setTime(0,0);
     while ($day->getTimestamp()<$to && count($stats['daily'])<367) {
         $stats['daily'][$day->format('Y-m-d')]=[];
@@ -105,13 +106,19 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     $sessions=[];$cursor=0;
     do {
         $rows=$wpdb->get_results($wpdb->prepare("SELECT t.id,t.bot,t.session,t.created,t.question,m.gap,m.review $extra FROM $table t LEFT JOIN $a m ON t.id=m.turn_id WHERE t.created >= %s AND t.created < %s AND t.id>%d $scopeSql ORDER BY t.id LIMIT 500",$bounds[0],$bounds[1],$cursor));
+        if ($client && $wpdb->last_error) throw new RuntimeException('Chat totals could not be loaded.');
         foreach ($rows as $row) {
             $cursor=(int)$row->id;
             $day=ccat_at(strtotime($row->created.' UTC'),'Y-m-d');
             $id=$row->bot.'|'.$row->session;
-            $sessions[$id]=true;
+            $sessions[$id]=($sessions[$id]??0)+1;
             $stats['daily'][$day][$id]=true;
             $stats['messages']++;
+            if ($client) {
+                if ($sessions[$id]===2) $stats['followups']++;
+                ccat_client_classify($stats,$row,$id);
+                continue;
+            }
             $row->question=ccat_mask($row->question);
             if ($logs) {
                 $row->answer=ccat_mask($row->answer,false);
@@ -134,6 +141,14 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
         }
     } while (count($rows)===500);
     $stats['daily']=array_map('count',$stats['daily']); $stats['chats']=count($sessions);
+    if ($client) {
+        $stats['topics']=array_map('count',$stats['topics']);
+        arsort($stats['topics']);
+        arsort($stats['needs']);
+        $stats['hits']=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $clicks k JOIN $table t ON t.id=k.turn_id LEFT JOIN $a m ON t.id=m.turn_id WHERE k.created >= %s AND k.created < %s $scopeSql",$bounds));
+        if ($wpdb->last_error) throw new RuntimeException('Click totals could not be loaded.');
+        return $stats;
+    }
     $stats['keyword_total']=array_sum($stats['keywords']);
     arsort($stats['keywords']);$stats['keywords']=array_slice($stats['keywords'],0,15,true);
     uasort($stats['gaps'],function($a,$b){return $b['n']<=>$a['n'];});
@@ -147,6 +162,7 @@ function ccat_stat_labels($s) {
 function ccat_stats_page() {
     ccat_head('Stats','ccat-stats');
     $d=ccat_dates();$scope=in_array($_GET['scope']??'',['public','preview'],true)?$_GET['scope']:'all';
+    ccat_client_panel($d);
     ccat_filters('ccat-stats',$d,null,$scope);
     if ($d['from']>$d['to'] || $d['from']->diff($d['to'])->days>365) {echo '<p>Choose an ordered range of up to 366 days.</p></div>';return;}
     $s=ccat_summary($d['from']->getTimestamp(),$d['to']->modify('+1 day')->getTimestamp(),$scope);

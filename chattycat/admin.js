@@ -214,18 +214,35 @@ one('#cat-scan').onclick=async function(){
  }catch{this.textContent='Scan failed. Retry'}finally{this.disabled=false}
 };
 lib.addEventListener('submit',()=>one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked).map(p=>p.value)));count();
-async function sync(rebuild){
- if(rebuild&&!confirm('Clear previous copies and fetch each saved page again? An unavailable page will be left out until it syncs.'))return;
- const rows=many('#ccat-source-status li'),status=one('#ccat-progress');
- const set=v=>{one('#ccat-sync').disabled=v;one('#ccat-rebuild').disabled=v};set(true);
+const addDoc=one('#cat-add-doc'),docList=one('#cat-doc-list');
+if(addDoc&&docList){
+ let index=docList.children.length;
+ const update=()=>{addDoc.disabled=docList.children.length>=20};
+ addDoc.onclick=()=>{
+  if(docList.children.length>=20)return;
+  const row=one('#cat-doc-template').content.firstElementChild.cloneNode(true);
+  for(const field of many('[data-field]',row))field.name=field.dataset.field+'['+index+']';
+  index++;docList.append(row);update();one('[data-field=doc_url]',row).focus();
+ };
+ docList.addEventListener('click',e=>{
+  const remove=e.target.closest('[data-remove-doc]');if(!remove)return;
+  remove.closest('.cat-doc-row').remove();update();addDoc.focus();
+ });
+ update();
+}
+async function sync(rebuild,single=null){
+ if(rebuild&&!confirm('Clear previous copies and fetch each saved source again? Unavailable sources will be left out until they sync.'))return;
+ const rows=single?[single]:many('#ccat-source-status li'),status=one('#ccat-progress');
+ const set=v=>{for(const button of many('#ccat-sync,#ccat-rebuild,[data-sync-doc]'))button.disabled=v};set(true);
  let failures=0;
  for(const [i,row] of rows.entries()){
   status.textContent='Refreshing '+(i+1)+' of '+rows.length;
   const label=one('span',row);
-  try{label.textContent=await api('ccat_sync_page',{url:row.dataset.url,rebuild:rebuild?'1':'0'});if(!label.textContent.startsWith('Last successful')||label.textContent.includes('failed'))failures++}
+  try{label.textContent=await api('ccat_sync_page',{url:row.dataset.url,doc:row.dataset.doc||'0',rebuild:rebuild?'1':'0'});if(!label.textContent.startsWith('Last successful')||label.textContent.includes('failed'))failures++}
   catch(e){label.textContent=e.message;failures++}
  }
  status.textContent=(rows.length-failures)+' refreshed · '+failures+' need attention';set(false);
 }
+for(const button of many('[data-sync-doc]'))button.onclick=()=>sync(false,button.closest('li'));
 one('#ccat-sync').onclick=()=>sync(false);one('#ccat-rebuild').onclick=()=>sync(true);
 })();

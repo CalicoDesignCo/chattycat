@@ -3,11 +3,11 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 0.8.2
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Answer visitor questions from approved pages and FAQs, offer a human contact option and review conversations in WordPress.
+Answer visitor questions from approved website pages, Google Docs and FAQs, offer a human contact option and review conversations in WordPress.
 
 == Description ==
 
@@ -21,6 +21,14 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 4. Select public sources in Knowledge Base, add FAQ answers with qualifications on the same line, save and sync. Test the answers and contact route. Configure retention, privacy and reports before enabling public chat.
 5. Later stable releases appear under Dashboard > Updates. Click Check again to refresh. Administrators choose whether to use automatic updates.
 
+== Knowledge Base and client PDFs ==
+
+The first Knowledge Base setup checks every eligible public page and post. Review and save to approve them. Later visits preserve your choices, including an empty selection. The picker omits Listing Items/Components. Approve new posts individually or use Select all.
+
+Use Add Google Doc to add up to 20 single-tab documents that allow anonymous text export or are published to the web. Only use content suitable for visitors. Keep each answer and all conditions together in a short paragraph of up to 1,000 UTF-8 bytes. Large files (over 2 MB downloaded or 256 KB extracted text) and private documents are unsupported. FAQs have first priority. Choose whether the model should prefer document text or website text if they disagree. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed document sync excludes its content until a successful refresh. Disable or remove a document and save to clear its copy immediately.
+
+In Stats, download a client PDF for the chosen dates. Reports cover recorded public chats, replies, clicks, keyword-based topics and suggested updates. Private previews, raw messages, addresses and QA logs are excluded. Set recipients independently and enable delivery to send a separate PDF to each address. The default is the second of the month at 8 AM in the configured time zone for the previous calendar month. Daily reports cover yesterday and weekly reports cover the previous Monday through Sunday. Delivery requires public chat, WordPress cron and temporary disk space. It starts disabled.
+
 == Requirements and recovery ==
 
 Use HTTPS, PHP DOM, working WP-Cron for schedules and configured WordPress mail for email reports. OpenAI usage incurs separate charges. The assistant can decline unsupported questions. Pattern-based redaction may miss sensitive content. Keep secrets out of chat, FAQ answers, templates and source pages. Review privacy notices and retention before deployment.
@@ -29,11 +37,15 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 
 == External services ==
 
+* Adding an enabled Google Doc authorizes the server to retrieve the public document from docs.google.com and Google text export servers. ChattyCat stores its copy locally and may send relevant text to OpenAI. Google receives the request for the selected document. See https://policies.google.com/terms and https://policies.google.com/privacy.
 * When a question needs AI, WordPress sends the question, relevant approved text, guidance, selected page context, local time and recent conversation context to OpenAI. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
 * WordPress contacts api.github.com to check releases and github.com to download the selected update. These requests do not include chat transcripts or the OpenAI key. See https://docs.github.com/en/site-policy/github-terms/github-terms-of-service and https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement.
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 0.9.0 =
+* Adds Google Docs sync, default page selection, a cleaner content picker, and scheduled client PDF reports with separate recipient settings.
 
 = 0.8.2 =
 * Transcript emails highlight visitor messages in bold and separate each message with a blank line. The website is shown as a domain and first-party links opt out of SendGrid click rewriting. Existing recipients and schedules stay intact.
