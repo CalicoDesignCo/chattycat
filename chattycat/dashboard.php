@@ -62,7 +62,7 @@ function ccat_settings_page() {
     ?><div><?php
     ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
     ccat_input('limit_email','Admin alert email',$c['limit_email'],'email');
-    ?><small>Optional. Sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
+    ?><small>AI replies can use two requests including review. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);

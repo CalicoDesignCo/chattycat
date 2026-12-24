@@ -60,7 +60,7 @@ function ccat_reply($req) {
     if (!$local) {
         $places=ccat_locations($config['locations']) ?: [];
         $history=[];
-        if (ccat_reference($question,$places)[0]) {
+        if (ccat_reference($question,$places)[0] || (!$places && ccat_request_type($question)==='fact')) {
             $history=$wpdb->get_results($wpdb->prepare("SELECT question,answer FROM $table WHERE bot=%d AND session=%s ORDER BY id DESC LIMIT 4",$bot->ID,$session));
         }
         $plan=ccat_plan_request($question,$places,$history);
@@ -77,7 +77,7 @@ function ccat_reply($req) {
     if (!$reply) {
         $search=ccat_search_request($plan);
         $current = ccat_current_page($bot->ID,$data['page'] ?? '');
-        $website = ccat_website_context($bot->ID,$search,$current);
+        $website = ccat_website_context($bot->ID,$search,$current,$plan['topic']);
         $docs = ccat_doc_context($bot->ID,$search);
         $config['prefer_website'] = get_post_meta($bot->ID,'_ccat_doc_priority',true)==='website';
         $faq = trim(wp_strip_all_tags($bot->post_content));

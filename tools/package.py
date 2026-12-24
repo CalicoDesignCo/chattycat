@@ -14,7 +14,7 @@ tag = sys.argv[1] if len(sys.argv) == 2 else ""
 require(re.fullmatch(r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", tag), "Expected vX.Y.Z")
 version = tag[1:]
 names = """LICENSE actions.php intent.php limit-alerts.php admin.css admin.js answers.php chat.php chattycat.php client-report.php client-pdf.php conversation.js core.php
-dashboard.php digest.php documents.php evidence.php forms.php inbox.php insights.php knowledge-admin.php knowledge.php
+dashboard.php digest.php documents.php evidence.php forms.php grounding.php inbox.php insights.php knowledge-admin.php knowledge.php
 launcher.css launcher.js launcher.php manual.php planning.php preferences.php readme.txt receipts.php
 reports.php review.php security.php settings.php site.php skin.php templates.js updater.php widget.php""".split()
 require({p.name for p in root.iterdir()} == set(names), "Review changed runtime file list before publishing")

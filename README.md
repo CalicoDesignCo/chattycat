@@ -12,6 +12,10 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Natural responses
+
+ChattyCat can combine approved FAQs, pages and documents into one conversational reply. WordPress checks the citations and sensitive details. A separate OpenAI request checks the proposed wording against the cited passages. Each generated reply can use two paid requests, both counted against the daily cap. Unverified drafts are withheld. Keep limitations near the facts they qualify and review the results in preview. Automated verification can make mistakes.
+
 ## Conversation setup
 
 In **Settings → Booking & Actions**, optionally add a booking URL, phone or existing human form. Add the public contact phone and verified locations as needed. Include each location name, day, service and time in the same Knowledge Base passage. Booking buttons direct visitors to the business for confirmation. They work independently of Request a Quote.
@@ -36,6 +40,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.0.1** adds natural responses with source review and improves branch clarification, appointment-only schedules and cancellation handoffs.
 - **1.0.0** adds contextual follow-ups, booking and call actions, stronger evidence checks, New chat, one-click questions and optional limit emails.
 - **0.9.0** adds Google Docs, first-setup Select All, a streamlined content picker and scheduled client PDFs.
 - **0.8.2** adds readable HTML transcripts with bold highlighted visitor messages, space between entries and clean website references. Recipients and scheduling are unchanged.

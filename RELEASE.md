@@ -1,8 +1,10 @@
-## ChattyCat by Calico Design 1.0.0
+## ChattyCat by Calico Design 1.0.1
 
-- Start a separate conversation with **New chat**. Existing transcripts remain available for review. Common question buttons send the first question immediately.
-- Handle short requests before searching. Follow-ups can reuse a relevant service, location or day. Additional checks help reject answers for the wrong place, time or service.
-- Configure **Settings → Booking & Actions** with an HTTPS booking page, booking phone or existing human form. Calls and booking requests work independently of Request a Quote. Without a booking option, visitors can use the existing human contact route when available. No live availability or reservations are confirmed.
-- Set **Admin alert email** below the daily AI limit to get an immediate notice and hourly reminders while the site is capped. Leave blank to disable.
+- Answer in everyday language and combine details from approved FAQs, site pages and Google Docs.
+- Check proposed answers against the cited passages before displaying them. Booking actions and links stay under site control.
+- Keep the original question when a visitor selects a branch after a clarification. Find appointment-only schedules more reliably. Offer team contact when cancellation details are missing.
+- Each generated factual reply can use two paid OpenAI requests. Both count toward your existing UTC daily limit. Local actions still work at the limit.
 
-Download **chattycat.zip** below. The update keeps site settings, approved sources and conversation logs. New booking settings and alert delivery are optional. Back up before updating. Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Scheduled reminders depend on WP-Cron and working WordPress mail.
+Download **chattycat.zip** below. Existing settings, keys, sources and conversations stay in place. Check daily limits and test your business details in administrator preview. The release checks include simulated responses, guardrail tests, clean activation and an upgrade from 1.0.0.
+
+Back up first. Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS.

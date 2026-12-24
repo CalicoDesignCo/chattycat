@@ -38,6 +38,7 @@ function ccat_copy_defaults() {
         'book_intro'=>'Here’s how to check availability and request a booking.',
         'book_fallback'=>'Contact the team to check availability and request a booking.',
         'contact_intro'=>'Here’s how to reach the team.',
+        'policy_help'=>'I can’t verify that policy here. Please check directly with the team about your booking.',
         'no_route'=>'I don’t have a verified contact option for that request.',
         'source'=>'View source ↗','quote'=>'Request a Quote','failed'=>'The reply could not be retrieved. Please ask again.',
         'again'=>'Please try again.','limit'=>'The daily chat limit has been reached.',

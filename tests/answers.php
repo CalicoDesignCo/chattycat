@@ -30,3 +30,17 @@ foreach (['North Saturday brunch begins at noon.','Central Friday brunch begins 
 }
 check_answer(!ccat_plan_request('book',$places,[$turn])['history'],'new action drops prior search context');
 check_answer(!ccat_relevant_answer('Do you offer airport parking?','Airport pickup is available.',[]),'reject a different airport service');
+$map=ccat_source_map("Pickups cover East Terminal and West Field.\nArrange trips in advance.",'',"Departures require notice.");
+$selected=ccat_selected_evidence(['F1','F2','D1'],$map);
+check_answer(count($selected)===3 && ccat_draft_safe('We pick up at East Terminal and West Field. Please arrange your ride ahead of time.',$selected),'combine verified passages in new language');
+check_answer(!ccat_selected_evidence(['F1','D100'],$map),'reject an unknown evidence ID');
+check_answer(!ccat_selected_evidence(['F1',[]],$map),'reject invalid evidence data');
+check_answer(!ccat_draft_safe('It costs $40.',$selected),'reject an invented fare');
+check_answer(!ccat_draft_safe('Ask for help at https://unapproved.test/help',$selected),'keep navigation under site control');
+check_answer(!ccat_draft_safe('Your appointment is confirmed.',$selected),'no transaction claim');
+check_answer(!ccat_draft_safe('Call 202-555-0109 for details.',$selected),'reject invented phone number');
+check_answer(!ccat_draft_safe('Please enter your API key',$selected),'reject credential requests');
+check_answer(!ccat_draft_safe('The answer is correct.',[]),'require sources');
+$history=[(object)['question'=>'what about downtown?','answer'=>'Which location do you mean?'],(object)['question'=>'location','answer'=>'Central and North']];
+$branch=ccat_plan_request('Central',$places,$history);
+check_answer($branch['topic']==='location' && $branch['places']===['Central'],'preserve the original request through branch clarification');

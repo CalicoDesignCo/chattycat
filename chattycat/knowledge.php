@@ -132,8 +132,11 @@ function ccat_search_terms($query) {
     return array_diff($terms,['the','and','for','are','what','does','can','you','with','that','have','how','your','any','about','from','they','this']);
 }
 
-function ccat_website_context($id,$query,$current='') {
+function ccat_website_context($id,$query,$current='',$topic=null) {
     $terms=ccat_search_terms($query);
+    // Expanded search terms (e.g. "opening") must not reclassify a resolved request.
+    $hours=($topic??ccat_request_type($query))==='hours';
+    $subject=ccat_search_terms(preg_replace(ccat_day_pattern(),'',preg_replace('/\b(?:when|hours?|open|closing|close|closed|opening|appointment|schedule|time|business|location|branch)\b/iu','',$query)));
     $candidates = [];
     $linked=get_post_meta($id,'_ccat_page_ids',true);
     foreach (ccat_pages($id) as $url) {
@@ -147,11 +150,18 @@ function ccat_website_context($id,$query,$current='') {
                 if (trim($part)!=='') $chunks[]=(count($parts)>1?'[excerpt] ':'').trim($part);
             }
         }
+        $branch=false;
+        foreach ($subject as $term) if (strlen($term)>2 && stripos(wp_parse_url($url,PHP_URL_PATH)?:'',$term)!==false) $branch=true;
         foreach ($chunks as $index=>$chunk) {
             $score = $url===$current ? 3 : 0;
             foreach ($terms as $term) {
                 if (strlen($term)<2) continue;
                 $score += min(4,substr_count(strtolower($chunk),$term)) + (stripos($url,$term)!==false ? 2 : 0);
+            }
+            if ($hours) {
+                $schedule=preg_match('/\b(?:by appointment|appointment[s ]+only|open daily|closed|holiday hours|24 hours|noon|midnight|\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m)\b/iu',$chunk);
+                if ($schedule) $score+=$branch?30:8;
+                if ($branch && preg_match('/\bhours\b/iu',$chunk)) $score+=8;
             }
             $candidates[] = ['score'=>$score,'index'=>$index,'text'=>$url."\n".$chunk];
         }

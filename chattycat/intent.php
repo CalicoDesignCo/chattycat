@@ -49,6 +49,12 @@ function ccat_plan_request($q,$places,$history=[]) {
     if (!in_array($topic,['location','hours','fact'],true)) return $plan;
     [$ref,$names,$part,$pronoun]=ccat_reference($q,$places);
     $plan['places']=$names;
+    // The assistant may have offered branch names drawn from the FAQ instead
+    // of manually configured locations. Retain only a matching selection.
+    $choice=!$places && $topic==='fact' && isset($history[0]) && strlen($part)>=3 &&
+        strpos($history[0]->answer,'?')!==false &&
+        preg_match('/(?<![\pL\d])'.preg_quote($part,'/').'(?![\pL\d])/iu',$history[0]->answer);
+    $ref=$ref || $choice;
     if ($ref && $topic==='fact' && !ccat_price_question($q) && !ccat_policy_question($q) && !ccat_capacity_question($q)) {
         $turn=array_shift($history);
         if (!$turn || ccat_sensitive($turn->question) || ccat_sensitive($turn->answer,false) ||
@@ -57,12 +63,22 @@ function ccat_plan_request($q,$places,$history=[]) {
             return $plan;
         }
         $prior=ccat_plan_request($turn->question,$places,$history);
+        if ($choice && in_array($prior['topic'],['location','hours'],true)) {
+            return ['topic'=>$prior['topic'],'question'=>$part.' '.$prior['topic'],'places'=>[],'history'=>[$turn]];
+        }
+        // A branch selection answers the previous clarification. Recover the
+        // underlying question instead of treating the clarification as a topic.
+        if ($names && $prior['topic']==='which_place' && isset($prior['clarifying'])) {
+            $prior=$prior['clarifying'];
+        }
         if ($pronoun || !in_array($prior['topic'],['location','hours','fact'],true)) {
             $plan['topic']=$prior['topic']==='location' && count($places)>1?'which_place':'which_topic';
+            if ($plan['topic']==='which_place') $plan['clarifying']=$prior;
             return $plan;
         }
         if ($prior['topic']==='location' && $places && !$names) {
             $plan['topic']=count($places)>1?'which_place':'which_topic';
+            $plan['clarifying']=$prior;
             return $plan;
         }
         if (!$names && !preg_match(ccat_day_pattern(),$part) && $prior['topic']!=='location') {
@@ -81,7 +97,7 @@ function ccat_plan_request($q,$places,$history=[]) {
     return $plan;
 }
 function ccat_search_request($plan) {
-    $extra=['hours'=>' open close closed opening closing','location'=>' address located directions'];
+    $extra=['hours'=>' open close closed opening closing appointment schedule','location'=>' address located directions'];
     return $plan['question'].($extra[$plan['topic']]??'');
 }
 function ccat_fact_words($text) {
