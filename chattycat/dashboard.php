@@ -53,13 +53,16 @@ function ccat_settings_page() {
     <form id="ccat-config" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_save'); ?>
     <input type="hidden" name="action" value="ccat_save"><input type="hidden" name="dashboard" value="1">
-    <div class="cat-tabs"><?php foreach (['general'=>'General','design'=>'Design','copy'=>'Widget text','email'=>'QA email','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
+    <div class="cat-tabs"><?php foreach (['general'=>'General','actions'=>'Booking &amp; Actions','design'=>'Design','copy'=>'Widget text','email'=>'QA email','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
     <div data-panel="general"><section class="cat-card"><h2>Site and visibility</h2>
     <div class="cat-grid"><?php
     ccat_input('name','Business name',get_post_field('post_title',$id,'raw'));
     ccat_input('brand','CRM brand ID (optional)',get_post_meta($id,'_ccat_brand',true),'number','min="0"');
     ccat_select('zone','Time zone',$c['zone'],['site'=>'Use website · '.wp_timezone_string()]+array_combine(timezone_identifiers_list(),timezone_identifiers_list()));
+    ?><div><?php
     ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
+    ccat_input('limit_email','Admin alert email',$c['limit_email'],'email');
+    ?><small>Optional. Sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);
@@ -73,8 +76,9 @@ function ccat_settings_page() {
     <p>Save the key first. Choose a model that supports Chat Completions and JSON mode. Refresh lists GPT text candidates for the saved key. Test the selected model in private preview.</p></section>
     <section class="cat-card"><?php
     ccat_form_picker($c);
-    ccat_toggle('quote_cta','Show “Request a Quote” for pricing and booking questions',$c);
+    ccat_toggle('quote_cta','Show “Request a Quote” for pricing and quote inquiries',$c);
     ?></section></div>
+    <div data-panel="actions" hidden><?php ccat_actions_panel($c); ?></div>
     <div data-panel="design" hidden><?php ccat_design_panel($c); ?></div>
     <div data-panel="copy" hidden><section class="cat-card"><h2>Identity and welcome</h2><div class="cat-grid"><?php
     ccat_input('bot_name','Bot name (optional)',$c['bot_name']);
@@ -83,7 +87,7 @@ function ccat_settings_page() {
     ccat_input('delay','Flyout delay in seconds',$c['delay'],'number','min="0" max="3600"');
     ?></div></section>
     <section class="cat-card"><h2>Common questions</h2>
-    <p>Add up to 12 buttons above the first message. Visitors can edit the question before sending. Leave blank to hide them.</p>
+    <p>Add up to 12 buttons above the first message. Selecting a button sends the question immediately. Leave blank to hide them.</p>
     <label>One question per line, or a short label followed by | and the full question
     <textarea name="starters" rows="5" placeholder="Airport pickup | Which airports do you serve?&#10;How can I request a quote?"><?php echo esc_textarea($c['starters']); ?></textarea></label>
     <p>Adjust the button colors, type and corners in Design.</p></section>

@@ -12,6 +12,12 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Conversation setup
+
+In **Settings → Booking & Actions**, optionally add a booking URL, phone or existing human form. Add the public contact phone and verified locations as needed. Include each location name, day, service and time in the same Knowledge Base passage. Booking buttons direct visitors to the business for confirmation. They work independently of Request a Quote.
+
+**New chat** starts a separate thread without deleting earlier logs. Common question buttons submit immediately. General settings includes an optional **Admin alert email** for the daily AI request limit. Reminders use WP-Cron and stop once the site can take requests again.
+
 ## Sources and reports
 
 Review the preselected public content on first setup. Saving an empty or partial selection preserves it. The picker skips Listing Items/Components. Use **Add Google Doc** for single-tab documents with anonymous export or published access. Only add visitor-safe material. Sync updates manually or on the existing refresh schedule. Failed document refreshes suspend that source. See [requirements and data flows](chattycat/readme.txt).
@@ -30,6 +36,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.0.0** adds contextual follow-ups, booking and call actions, stronger evidence checks, New chat, one-click questions and optional limit emails.
 - **0.9.0** adds Google Docs, first-setup Select All, a streamlined content picker and scheduled client PDFs.
 - **0.8.2** adds readable HTML transcripts with bold highlighted visitor messages, space between entries and clean website references. Recipients and scheduling are unchanged.
 - **0.8.1** adds native WordPress updates from GitHub Releases and the Calico Design plugin name.

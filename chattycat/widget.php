@@ -39,17 +39,23 @@ button {background:var(--cc-send_bg);color:var(--cc-send_text)}
 #log .quote {background:var(--cc-cta_bg);color:var(--cc-cta_text);border-radius:var(--cc-cta-radius,8px)}
 form button {border-radius:var(--cc-send-radius,8px)}
 form input {border-radius:var(--cc-field-radius,8px)}
-#name {font-family:var(--cc-header-face);font-size:var(--cc-header-size);font-weight:var(--cc-header-weight);padding:9px 16px 0;overflow-wrap:anywhere}
+#session {display:flex;align-items:center;gap:8px;padding:4px 12px 0}
+#name {font-family:var(--cc-header-face);font-size:var(--cc-header-size);font-weight:var(--cc-header-weight);overflow-wrap:anywhere}
+#new-chat {margin-left:auto;background:transparent;color:var(--cc-links);font-size:14px;padding:7px 9px;border-color:var(--cc-border);white-space:nowrap}
+#log a.quote {padding:10px;text-align:center;text-decoration:none}
 #status {color:var(--cc-muted)}
 #ccat-caution {padding:0 12px 7px;color:var(--cc-muted);font-size:12px;line-height:1.35}
 #log a:focus-visible,button:focus-visible,input:focus-visible {outline-color:var(--cc-focus)}
 </style></head>
-<body data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
+<body data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
 <?php if (!empty($preview_nonce)): ?>
 <div id="ccat-test"><span>Admin preview · <?php echo ccat_token() ? 'Key saved' : 'Add a key for AI replies'; ?></span>
 <button type="button" id="retry" hidden title="Check that resending the last message uses its saved answer">Test retry</button></div>
 <?php endif; ?>
+<div id="session">
 <?php if ($cfg['bot_name']!==''): ?><div id="name"><?php echo esc_html($label); ?></div><?php endif; ?>
+<button id="new-chat" type="button" hidden><?php echo esc_html($words['new_chat']); ?></button>
+</div>
 <div id="log" role="log" aria-live="polite"></div>
 <div id="status" role="status"></div>
 <?php $starters=ccat_starters($cfg['starters']??''); if ($starters): ?>

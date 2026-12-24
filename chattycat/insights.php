@@ -49,6 +49,9 @@ function ccat_record_click($req) {
     $row=$wpdb->get_row($wpdb->prepare("SELECT t.answer,r.action_name FROM $table t JOIN $receipts r ON r.turn_id=t.id WHERE t.id=%d AND t.session=%s AND t.bot=%d",$turn,$session,$bot->ID));
     if (!$row) return ccat_error('No matching reply.',404);
     $valid=$target==='quote' && $row->action_name==='quote';
+    if (!$valid && in_array($row->action_name,['book','call','human'],true)) {
+        $valid=isset(ccat_action_routes(ccat_site_config())[$row->action_name][$target]);
+    }
     if (preg_match('/^tel:\+1(\d{10})$/D',$target,$m)) $valid=str_contains(preg_replace('/\D/','',$row->answer),$m[1]);
     if (ccat_valid_source($target,ccat_origin()) && str_contains($row->answer,$target)) {
         $valid=true;
@@ -153,7 +156,8 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     arsort($stats['keywords']);$stats['keywords']=array_slice($stats['keywords'],0,15,true);
     uasort($stats['gaps'],function($a,$b){return $b['n']<=>$a['n'];});
     $links=$wpdb->get_results($wpdb->prepare("SELECT k.target,COUNT(*) AS hits FROM $clicks k JOIN $table t ON t.id=k.turn_id LEFT JOIN $a m ON t.id=m.turn_id WHERE k.created >= %s AND k.created < %s $scopeSql GROUP BY k.target ORDER BY hits DESC",$bounds));
-    foreach ($links as $l) if (!ccat_sensitive($l->target,false)) $stats['clicks'][$l->target==='quote'?'Request a Quote':$l->target]=(int)$l->hits;
+    $names=['quote'=>'Request a Quote','book_online'=>'Book online','book_phone'=>'Booking phone','book_form'=>'Booking form','call_team'=>'Call team','contact_team'=>'Contact team'];
+    foreach ($links as $l) if (!ccat_sensitive($l->target,false)) $stats['clicks'][$names[$l->target]??$l->target]=(int)$l->hits;
     return $stats;
 }
 function ccat_stat_labels($s) {

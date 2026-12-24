@@ -17,3 +17,16 @@ check_answer(ccat_verified_source('Saturday ticket price?',$faq,$faq,'',true,fal
 check_answer(ccat_verified_source('Ticket price?','Tickets cost $25',$faq,'',true,false)===false,'reject partial fare');
 $faq='Ask about our event room for large groups.';
 check_answer(ccat_verified_source('Can the room fit 80 guests?',$faq,$faq,'',false,true)===false,'require explicit capacity');
+foreach (['book'=>'book','can I book tomorrow?'=>'book','call you'=>'call','message a human'=>'human','hours'=>'hours','location'=>'location','ok'=>'ack','that makes no sense'=>'clarify','how do I cancel a booking?'=>'fact','how much does it cost to book?'=>'fact'] as $q=>$expected) {
+    check_answer(ccat_request_type($q)===$expected,'intent for '.$q);
+}
+$places=[['Central','11 Example Road'],['North','22 Example Road']];
+$turn=(object)['question'=>'Friday brunch hours Central?','answer'=>'Central Friday brunch begins at noon.'];
+$plan=ccat_plan_request('what about Saturday?',$places,[$turn]);
+check_answer($plan['topic']==='hours' && $plan['places']===['Central'] && !str_contains($plan['question'],'Friday'),'replace the day and retain the subject');
+check_answer(ccat_relevant_answer($plan['question'],'Central Saturday brunch begins at noon.',$plan),'matching hours');
+foreach (['North Saturday brunch begins at noon.','Central Friday brunch begins at noon.','Central Saturday specials include brunch.','Central Saturday dinner begins at noon.'] as $bad) {
+    check_answer(!ccat_relevant_answer($plan['question'],$bad,$plan),'decline mismatched hours');
+}
+check_answer(!ccat_plan_request('book',$places,[$turn])['history'],'new action drops prior search context');
+check_answer(!ccat_relevant_answer('Do you offer airport parking?','Airport pickup is available.',[]),'reject a different airport service');

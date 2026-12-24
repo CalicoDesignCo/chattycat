@@ -69,6 +69,8 @@ function ccat_check_terms($question,$quote,$pricing,$capacity) {
     $topics=array_diff(array_unique($words),explode(' ',$skip));
     foreach ($topics as $word) {
         if (strlen($word)<3 || preg_match($day,$word)) continue;
+        if (str_starts_with($word,'cancel') && preg_match('/\bcancel\w*/iu',$quote)) continue;
+        if (in_array($word,['booking','reservation'],true) && preg_match('/\b(?:booking|reservation)s?\b/iu',$quote)) continue;
         $root=preg_quote(rtrim($word,'s'),'/');
         if (!preg_match('/\b'.$root.'s?\b/iu',$quote)) return false;
     }

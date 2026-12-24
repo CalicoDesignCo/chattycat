@@ -70,6 +70,8 @@ add_action('template_redirect', function () {
 require_once __DIR__.'/preferences.php';
 require_once __DIR__.'/skin.php';
 require_once __DIR__.'/settings.php';
+require_once __DIR__.'/actions.php';
+require_once __DIR__.'/limit-alerts.php';
 require_once __DIR__.'/dashboard.php';
 require_once __DIR__.'/planning.php';
 require_once __DIR__.'/insights.php';

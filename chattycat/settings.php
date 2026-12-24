@@ -93,6 +93,8 @@ function ccat_save_settings($data) {
     $config['greeting'] = sanitize_text_field($data['greeting'] ?? '');
     $config['delay'] = max(0,min(3600,(int)($data['delay'] ?? 15)));
     $config['limit'] = max(1,min(10000,(int)($data['limit'] ?? 50)));
+    $actions=ccat_save_actions($config,$data);
+    if (is_wp_error($actions)) return $actions;
     $more=ccat_save_more($config,$data,$prior);
     if (is_wp_error($more)) return $more;
     $faq = sanitize_textarea_field($data['faq'] ?? '');
@@ -110,6 +112,7 @@ function ccat_save_settings($data) {
     }
     foreach (array_diff($urls,$old) as $url) wp_schedule_single_event(time(),'ccat_sync_source',[$id,$url]);
     update_option('ccat_local_config',$config,false);
+    if ($prior['limit']!==$config['limit'] || $prior['limit_email']!==$config['limit_email']) ccat_limit_alert($id);
     if ($prior['secret']!==$config['secret']) delete_option('ccat_available_models');
     ccat_plan_changes($prior,$config);
     return true;

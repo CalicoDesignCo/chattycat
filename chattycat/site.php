@@ -58,11 +58,7 @@ add_action('wp_footer',function () {
     if (ccat_preview()) $url = add_query_arg('ccat_preview','1',$url);
     $config = ccat_site_config();
     $native = ccat_form_ready($config);
-    $link = $config['contact'];
-    if (!$link) {
-        $page = get_page_by_path('contact');
-        if ($page && $page->post_status==='publish') $link = get_permalink($page);
-    }
+    $link = ccat_contact_link($config);
     $avatar = $config['avatar'] ?: get_site_icon_url(96);
     require __DIR__.'/launcher.php';
 });

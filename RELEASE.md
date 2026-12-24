@@ -1,9 +1,8 @@
-## ChattyCat by Calico Design 0.9.0
+## ChattyCat by Calico Design 1.0.0
 
-- Sync Google Docs that can be read without signing in. Manage each document, choose source priority, refresh on demand or use the existing schedule.
-- Review all eligible public pages and posts preselected at first setup. Existing selections remain unchanged. The picker omits Listing Items/Components.
-- Download a client PDF from Stats or enable separate, individually addressed daily, weekly or monthly reports. Monthly delivery defaults to the 2nd at 8 AM for the previous month.
+- Start a separate conversation with **New chat**. Existing transcripts remain available for review. Common question buttons send the first question immediately.
+- Handle short requests before searching. Follow-ups can reuse a relevant service, location or day. Additional checks help reject answers for the wrong place, time or service.
+- Configure **Settings → Booking & Actions** with an HTTPS booking page, booking phone or existing human form. Calls and booking requests work independently of Request a Quote. Without a booking option, visitors can use the existing human contact route when available. No live availability or reservations are confirmed.
+- Set **Admin alert email** below the daily AI limit to get an immediate notice and hourly reminders while the site is capped. Leave blank to disable.
 
-No client recipients or documents are added automatically. Review all newly selected sources before saving. Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Scheduling uses WP-Cron. PDF email requires temporary storage and working WordPress mail. Back up before updating.
-
-Checks cover isolated WordPress installations, intercepted document and mail responses, PDF rendering, and browser controls.
+Download **chattycat.zip** below. The update keeps site settings, approved sources and conversation logs. New booking settings and alert delivery are optional. Back up before updating. Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Scheduled reminders depend on WP-Cron and working WordPress mail.

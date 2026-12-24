@@ -7,13 +7,15 @@
         const button = event.target.closest('button[data-question]');
         if (!button || conversation.turns.length || conversation.pending) return;
         field.value = button.dataset.question;
-        field.dispatchEvent(new Event('input'));
-        field.focus();
+        form.requestSubmit();
     });
     const log = document.getElementById('log');
     const status = document.getElementById('status');
     const origin = document.body.dataset.origin;
-    let conversation = {session:crypto.randomUUID(), turns:[], draft:''};
+    const fresh = () => ({session:crypto.randomUUID(), turns:[], draft:''});
+    let conversation = fresh();
+    const reset = document.getElementById('new-chat');
+    const routes = JSON.parse(document.body.dataset.routes||'{}');
     const words=JSON.parse(document.body.dataset.words||'{}');
     const guard=JSON.parse(document.body.dataset.guard);
     const secret=new RegExp(guard.secret,'iu');
@@ -62,6 +64,30 @@
         }
         line.append(text.slice(offset));
     }
+    // Restored turns only hold the action name. Destinations come from this site.
+    function renderActions(line,turn) {
+        if (!['book','human','call'].includes(turn.action)) return;
+        for (const [id,route] of Object.entries(routes[turn.action]||{})) {
+            const link = Boolean(route.href);
+            if (link ? !/^(https:\/\/|tel:\+?\d+$)/.test(route.href) : !contactReady) continue;
+            const el = document.createElement(link?'a':'button');
+            el.className = 'quote';
+            el.textContent = words[route.label] + (route.number?' · '+route.number:'');
+            if (link) {
+                el.href=route.href;
+                if (route.href.startsWith('https:')) {
+                    el.target='_blank';
+                    el.rel='noopener noreferrer';
+                    el.setAttribute('aria-label',el.textContent+' · '+words.new_tab);
+                }
+            } else el.type='button';
+            el.addEventListener('click',()=>{
+                track(turn,id);
+                if (!link) notify('ccat:human');
+            });
+            line.append(el);
+        }
+    }
     function render() {
         log.replaceChildren();
         if(document.body.dataset.welcome){
@@ -73,7 +99,11 @@
             const line = document.createElement('p');
             line.className = turn.role;
             if (turn.role === 'assistant') {
-                answerText(line, turn.text,turn);
+                // The transcript includes the phone. Render it once, on its action button.
+                const number=Object.values(routes[turn.action]||{}).find(route=>route.number)?.number;
+                const text=number && turn.text.endsWith('\n'+number) ? turn.text.slice(0,-number.length-1) : turn.text;
+                answerText(line, text,turn);
+                renderActions(line,turn);
                 if (turn.action === 'quote' && contactReady) {
                     const button = document.createElement('button');
                     button.type = 'button';
@@ -86,6 +116,7 @@
             log.append(line);
         }
         field.value = conversation.draft;
+        reset.hidden = !conversation.turns.length && !conversation.pending && !field.value;
         if (starters) starters.hidden = Boolean(conversation.turns.length || conversation.pending);
         log.scrollTop = log.scrollHeight;
         send.disabled = Boolean(conversation.pending);
@@ -123,6 +154,7 @@
         page = event.data.path;
         contactReady = event.data.contactReady === true;
         if (event.data.conversation) {
+            if (conversation.session!==event.data.conversation.session) last=null;
             conversation = event.data.conversation;
             conversation.draft=draft(conversation.draft||'');
             for (const turn of conversation.turns) turn.text=mask(turn.text,turn.role!=='assistant');
@@ -143,7 +175,15 @@
         } catch { if (last === check) status.textContent = 'Could not reach the site.'; }
         finally { retry.disabled = false; }
     });
+    reset.addEventListener('click', () => {
+        conversation=fresh();
+        last=null;
+        render();
+        notify('ccat:state');
+        field.focus();
+    });
     field.addEventListener('input', () => {
+        reset.hidden=!conversation.turns.length && !conversation.pending && !field.value;
         conversation.draft = draft(field.value);
         notify('ccat:state');
     });
@@ -165,10 +205,11 @@
         try {
             const payload = {question, page, request_id:id};
             const result = await request(payload);
-            if (result.pending) return recover(conversation.pending || {id});
+            if (conversation.pending?.id !== id) return;
+            if (result.pending) return recover(conversation.pending);
             if (retry && result.answer) last = {payload,answer:result.answer,action:result.action};
             finish(id, result.answer || result.message || words.again,result.action,result.tag);
-        } catch { recover(conversation.pending || {id}); }
+        } catch { if (conversation.pending?.id === id) recover(conversation.pending); }
     });
     notify('ccat:ready');
 })();

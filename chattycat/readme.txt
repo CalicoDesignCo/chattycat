@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 0.9.0
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,14 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 3. In ChattyCat > Settings, set a daily request limit, save a site-specific OpenAI project key and choose a supported text model. Use administrator preview first.
 4. Select public sources in Knowledge Base, add FAQ answers with qualifications on the same line, save and sync. Test the answers and contact route. Configure retention, privacy and reports before enabling public chat.
 5. Later stable releases appear under Dashboard > Updates. Click Check again to refresh. Administrators choose whether to use automatic updates.
+
+== Conversation and booking ==
+
+Select New chat to start a separate thread in the same tab. This resets the active history and draft, restores starter questions and leaves the previous log subject to normal retention. It does not reset the site's daily allowance. Starter buttons send immediately. Typed questions still wait for Send.
+
+Use Settings > Booking & Actions to supply a public HTTPS booking URL, booking phone, or active human form. A separate public phone handles calls. Enter one verified location per line as Name | Address and use that same name in each relevant hours entry. Keep day, place, service and times together. Without booking options, the assistant uses the site's human contact route when available. These actions do not check live availability or place a reservation.
+
+To enable daily limit alerts, enter an Admin alert email directly below the daily AI request limit in General. WordPress tries to mail that address immediately on reaching the limit and hourly via WP-Cron while still capped. Increasing the limit above current usage or reaching midnight UTC clears the alert. Blank disables this feature. Mail delivery and cron timing depend on the host.
 
 == Knowledge Base and client PDFs ==
 
@@ -43,6 +51,10 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 1.0.0 =
+* Resolves short requests and follow-ups before searching, checks answer relevance and separates booking, calls and human contact from quote requests.
+* Adds New chat, single-click common questions and optional daily limit notifications. Existing settings and transcripts stay in place.
 
 = 0.9.0 =
 * Adds Google Docs sync, default page selection, a cleaner content picker, and scheduled client PDF reports with separate recipient settings.

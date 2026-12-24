@@ -103,7 +103,7 @@
         if (event.origin !== hub.origin || event.source !== chat.contentWindow) return;
         if (event.data?.type === 'ccat:ready') sendContext();
         if (event.data?.type === 'ccat:close') minimize();
-        if (event.data?.type === 'ccat:quote' && state.open && state.view === 'chat' && action('human')) {
+        if (['ccat:quote','ccat:human'].includes(event.data?.type) && state.open && state.view === 'chat' && action('human')) {
             const frame = find('[data-view=human]');
             if (!frame) { contact?.click(); return; }
             state.fromChat = true;

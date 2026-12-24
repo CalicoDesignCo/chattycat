@@ -13,13 +13,19 @@ function ccat_error($message, $status) {
 }
 // One counter per bot. Conditional database updates serialize competing reservations.
 function ccat_reserve($bot, $limit) {
-    global $wpdb;
     $name = 'ccat_daily_'.$bot;
     $day = gmdate('Ymd').':';
-    add_option($name, $day.'0', '', false);
-    $sql = "UPDATE {$wpdb->options} SET option_value = CONCAT(%s, IF(LEFT(option_value,9)=%s, CAST(SUBSTRING(option_value,10) AS UNSIGNED)+1, 1))
-        WHERE option_name=%s AND (LEFT(option_value,9)<>%s OR CAST(SUBSTRING(option_value,10) AS UNSIGNED)<%d)";
-    return $limit > 0 && $wpdb->query($wpdb->prepare($sql,$day,$day,$name,$day,$limit)) === 1;
+    // Compare the complete old value so a concurrent reservation or UTC rollover
+    // cannot overwrite a newer count. Never use a cached get_option for this.
+    for ($attempt=0;$attempt<10;$attempt++) {
+        $old=ccat_counter_read($name);
+        $count=str_starts_with($old,$day)?(int)substr($old,9):0;
+        if ($count>=$limit) return false;
+        if (!ccat_counter_claim($name,$old,$day.($count+1))) continue;
+        if ($count+1===$limit && ccat_site_config()['limit_email']!=='') ccat_limit_alert($bot);
+        return true;
+    }
+    return false;
 }
 add_action('rest_api_init', function () {
     register_rest_route('chattycat/v1','/bots/(?P<bot>[1-9][0-9]*)/reply', [
@@ -50,6 +56,16 @@ function ccat_reply($req) {
     if (!empty($data['retry_only'])) return ccat_error('No original message found.',409);
     $config = ccat_site_config();
     $local = ccat_local_reply($question,$config);
+    $table = ccat_table();
+    if (!$local) {
+        $places=ccat_locations($config['locations']) ?: [];
+        $history=[];
+        if (ccat_reference($question,$places)[0]) {
+            $history=$wpdb->get_results($wpdb->prepare("SELECT question,answer FROM $table WHERE bot=%d AND session=%s ORDER BY id DESC LIMIT 4",$bot->ID,$session));
+        }
+        $plan=ccat_plan_request($question,$places,$history);
+        $local=ccat_route_request($plan,$places,$config);
+    }
     $token = $local ? '' : ccat_token();
     if ((!$token || !$config['model']) && !$local) {
         return ccat_error(ccat_preview() ? 'Save an OpenAI project key in ChattyCat to test AI answers.' : 'Chat is currently unavailable. Please contact the business directly.',503);
@@ -57,15 +73,9 @@ function ccat_reply($req) {
     if (ccat_preview()) $config['inbox'] = '';
     $claim = ccat_claim_message($key,$fingerprint,$bot->ID,$session);
     if ($claim!==true) return $claim;
-    $table = ccat_table();
     $reply=$local;
     if (!$reply) {
-        $history = $wpdb->get_results($wpdb->prepare("SELECT question,answer FROM $table WHERE bot=%d AND session=%s ORDER BY id DESC LIMIT 4",$bot->ID,$session));
-        $history=array_values(array_filter($history,static fn($turn)=>
-            !ccat_sensitive($turn->question) && !ccat_sensitive($turn->answer,false) &&
-            !ccat_protected_request($turn->question) && !ccat_blocked_task($turn->question)));
-        $search = $question;
-        if (str_word_count($question)<6 && !empty($history[0])) $search .= ' '.$history[0]->question;
+        $search=ccat_search_request($plan);
         $current = ccat_current_page($bot->ID,$data['page'] ?? '');
         $website = ccat_website_context($bot->ID,$search,$current);
         $docs = ccat_doc_context($bot->ID,$search);
@@ -77,7 +87,7 @@ function ccat_reply($req) {
             return ccat_error('The daily chat limit has been reached.',429);
         }
         $config['business_name'] = $bot->post_title;
-        $reply = ccat_grounded_answer($question,$current,$history,$website,$faq,$instructions,$config,$token,$docs);
+        $reply = ccat_grounded_answer($question,$current,$plan['history'],$website,$faq,$instructions,$config,$token,$docs,$plan);
     }
     if (ccat_sensitive($reply['answer'],false)) $reply=ccat_response(ccat_guard_rules()['marker'])+['event'=>'output'];
     $mailed=empty($config['inbox']) || $config['delivery']==='off' ? 2 : ($config['delivery']==='instant'?0:3);
