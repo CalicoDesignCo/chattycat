@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/CalicoDesignCo/chattycat
  * Update URI: https://github.com/CalicoDesignCo/chattycat
  * Description: A standalone website assistant with synced pages, native forms and quality-review transcripts.
- * Version: 0.8.1
+ * Version: 0.8.2
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Author: Calico Design
@@ -15,7 +15,7 @@
  */
 defined('ABSPATH') || exit;
 
-define('CCAT_PLUGIN_VERSION','0.8.1');
+define('CCAT_PLUGIN_VERSION','0.8.2');
 require_once __DIR__.'/updater.php';
 ChattyCat_GitHub_Updater::register(__FILE__);
 

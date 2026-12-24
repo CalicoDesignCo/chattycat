@@ -53,8 +53,7 @@ function ccat_manual_send($data) {
     if (!$stats['messages'] && !$stats['clicks']) return new WP_Error('empty','No eligible public activity for these dates and recipients. No email sent.');
     if (ccat_report_fingerprint(ccat_site_config())!==$data['recipient']) return new WP_Error('changed','Settings changed. Reload and review recipients.');
     $subject='ChattyCat · '.wp_parse_url(home_url('/'),PHP_URL_HOST).' · Review · '.$a->format('M j, Y').' – '.$b->format('M j, Y');
-    $message=ccat_digest_text($stats,$from,$to-1,$c);
-    if (!wp_mail($c['inbox'],$subject,$message,ccat_mail_headers($c))) return new WP_Error('failed','WordPress could not send this report. Check the mail configuration.');
+    if (!ccat_send_report_email($subject,$stats,$from,$to-1,$c)) return new WP_Error('failed','WordPress could not send this report. Check the mail configuration.');
     return 'WordPress accepted the report for delivery. '.$stats['chats'].' chats · '.$stats['messages'].' replies.';
 }
 add_action('wp_ajax_ccat_manual_send',function(){

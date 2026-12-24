@@ -1,11 +1,11 @@
-## ChattyCat by Calico Design 0.8.1
+## ChattyCat by Calico Design 0.8.2
 
-This release brings future ChattyCat updates into the WordPress dashboard. The updater checks the official stable GitHub release and downloads the matching version of **chattycat.zip**. No GitHub credentials are needed on client sites.
+Chat log emails are easier to scan. Visitor questions appear in bold on a soft yellow background. Each reply has its own row, with a blank line between entries.
 
-- Keeps the existing plugin folder, knowledge base, conversations, settings and site-specific key.
-- Adds the Calico Design name and a WordPress plugin details link.
-- Checks release metadata and caches failures so an unavailable update service leaves chat running.
+- Shows the website as a plain domain and keeps approved source links readable.
+- Applies the same formatting to manual and scheduled reports that include transcripts.
+- Preserves the subject, recipient list, delivery schedule, privacy checks and conversation identifiers.
 
-Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Install **chattycat.zip** from Assets. Sites on 0.8.0 or earlier need this one-time upload. Automatic updates stay under each administrator’s control.
+Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Sites running 0.8.1 can use Dashboard → Updates. For earlier standalone versions upload **chattycat.zip** once and replace the existing plugin. No settings import is needed.
 
-Release checks cover metadata filtering, package contents, and a clean install and simulated older-version upgrade in disposable WordPress. No client credentials or templates are included.
+Checks include intercepted WordPress mail, safe handling of visitor text, mobile and desktop layout, and installation and upgrade tests in disposable WordPress.

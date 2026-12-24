@@ -18,15 +18,71 @@ add_action('init',function () {
 register_deactivation_hook(__DIR__.'/chattycat.php',function () {
     wp_clear_scheduled_hook('ccat_local_mail');
 });
+function ccat_mail_domain($bot) {
+    return wp_parse_url(get_post_meta($bot,'_ccat_origin',true),PHP_URL_HOST) ?: wp_parse_url(home_url('/'),PHP_URL_HOST);
+}
+function ccat_mail_clean($text) {
+    // Do not display tracking redirects already present in copied text.
+    return preg_replace('~\b(?:https?://)?(?:[a-z0-9-]+\.)*sendgrid\.(?:net|com|me|info)/[^\s<>"\x27]+~i','[tracking link omitted]',(string)$text);
+}
 function ccat_transcript($bot,$session,$turns) {
-    $lines = ['Website: '.get_post_meta($bot,'_ccat_origin',true),'Full Conversation Transcript:'];
+    $lines = ['Website: '.ccat_mail_domain($bot),'Full Conversation Transcript:'];
     foreach ($turns as $turn) {
-        $lines[] = $turn->created.' UTC User: '.ccat_mask($turn->question);
-        $lines[] = $turn->created.' UTC Chatbot: '.ccat_mask($turn->answer,false);
+        $lines[] = $turn->created.' UTC User: '.ccat_mail_clean(ccat_mask($turn->question));
+        $lines[] = $turn->created.' UTC Chatbot: '.ccat_mail_clean(ccat_mask($turn->answer,false));
     }
     $lines[] = 'Session ID: '.$session;
     $lines[] = 'Conversation End Time: '.str_replace(' ','T',end($turns)->created).'Z';
-    return implode("\n",$lines);
+    return implode("\n\n",$lines);
+}
+
+// Inline styles and explicit spacer rows work even when mail clients strip stylesheets.
+function ccat_email_frame($body) {
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+        .'<body style="margin:0;background:#f2f5f6"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2f5f6">'
+        .'<tr><td align="center" style="padding:20px 10px"><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:620px;table-layout:fixed;border:1px solid #dce3e6;border-radius:14px">'
+        .'<tr><td style="padding:23px 20px;font:16px/1.55 Arial,Helvetica,sans-serif;color:#172c37;word-wrap:break-word;overflow-wrap:anywhere">'
+        .'<div style="font-size:13px;letter-spacing:1px;font-weight:700;color:#00685f">ChattyCat</div>'
+        .$body.'</td></tr></table></td></tr></table></body></html>';
+}
+function ccat_email_message($text,$visitor,$origin) {
+    $safe=ccat_mail_clean(ccat_mask($text,$visitor));
+    if ($visitor) return '<strong style="font-weight:700">'.nl2br(esc_html($safe),false).'</strong>';
+    $parts=preg_split('~(https://[^\s<>"\x27]+)~iu',$safe,-1,PREG_SPLIT_DELIM_CAPTURE);
+    $out='';
+    foreach ($parts as $i=>$part) {
+        $url=rtrim($part,'.,;!?)');
+        // Only link verified first-party URLs. Never convert visitor text into markup.
+        if ($i%2 && ccat_valid_source($url,$origin)) {
+            $label=wp_parse_url($url,PHP_URL_HOST).wp_parse_url($url,PHP_URL_PATH);
+            $out.='<a clicktracking=off href="'.esc_url($url).'" style="color:#00685f;text-decoration:underline">'.esc_html($label).'</a>'.esc_html(substr($part,strlen($url)));
+        } else {
+            $out.=nl2br(esc_html($part),false);
+        }
+    }
+    return $out;
+}
+function ccat_email_thread($bot,$session,$turns) {
+    if (!$turns) return '';
+    $origin=get_post_meta($bot,'_ccat_origin',true);
+    $out='<div style="padding:5px 0 2px;font-size:22px;line-height:29px;font-weight:700">Full Conversation Transcript:</div>'
+        .'<div style="font-size:14px;color:#526675;padding-bottom:18px">Website: '.esc_html(ccat_mail_domain($bot)).'</div>'
+        .'<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="table-layout:fixed">';
+    foreach ($turns as $turn) {
+        foreach ([true,false] as $visitor) {
+            $color=$visitor?'#fff2bd':'#f3f6f8';
+            $accent=$visitor?'#d09916':'#bbccd3';
+            $ink=$visitor?'#523800':'#28424f';
+            $who=$visitor?'User':'Chatbot';
+            $body=ccat_email_message($visitor?$turn->question:$turn->answer,$visitor,$origin);
+            $out.='<tr><td bgcolor="'.$color.'" style="background-color:'.$color.';border-left:4px solid '.$accent.';border-radius:6px;padding:13px 16px;color:'.$ink.';font:16px/24px Arial,Helvetica,sans-serif;word-wrap:break-word;overflow-wrap:anywhere">'
+                .'<div style="font-size:13px;line-height:20px;padding-bottom:5px"><strong>'.$who.'</strong> &nbsp;·&nbsp; '.esc_html($turn->created).' UTC</div>'
+                .$body.'</td></tr>'."\n"
+                .'<tr aria-hidden="true"><td height="16" style="height:16px;font-size:1px;line-height:16px">&nbsp;</td></tr>'."\n";
+        }
+    }
+    return $out.'</table><div style="font-size:12px;line-height:19px;color:#546976;word-break:break-word">'
+        .'Session ID: '.esc_html($session).'<br>Conversation End Time: '.esc_html(str_replace(' ','T',end($turns)->created).'Z').'</div>';
 }
 
 add_action('ccat_local_mail','ccat_deliver_transcripts');
@@ -59,7 +115,8 @@ function ccat_deliver_transcripts() {
             ));
             if (!$turns) continue;
             $subject = 'New Chat - '.wp_parse_url(home_url('/'),PHP_URL_HOST);
-            $accepted = wp_mail($address,$subject,ccat_transcript($group->bot,$group->session,$turns),ccat_mail_headers($c));
+            $body=ccat_email_frame(ccat_email_thread($group->bot,$group->session,$turns));
+            $accepted = wp_mail($address,$subject,$body,ccat_mail_headers($c,true));
             if ($accepted) {
                 $wpdb->query($wpdb->prepare(
                     "UPDATE $table SET mailed=1 WHERE bot=%d AND session=%s AND recipient=%s AND mailed=0 AND id<=%d",

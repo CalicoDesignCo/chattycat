@@ -24,6 +24,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **0.8.2** adds readable HTML transcripts with bold highlighted visitor messages, space between entries and clean website references. Recipients and scheduling are unchanged.
 - **0.8.1** adds native WordPress updates from GitHub Releases and the Calico Design plugin name.
 - **0.8.0** adds sensitive-message filtering, security alerts and checks for complete pricing, policy and capacity answers.
 

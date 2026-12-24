@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,9 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 0.8.2 =
+* Transcript emails highlight visitor messages in bold and separate each message with a blank line. The website is shown as a domain and first-party links opt out of SendGrid click rewriting. Existing recipients and schedules stay intact.
 
 = 0.8.1 =
 * Adds GitHub-backed WordPress updates, stable package links and the ChattyCat by Calico Design plugin name. Retains the standalone plugin identity and settings.
