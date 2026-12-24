@@ -1,0 +1,215 @@
+<?php
+defined('ABSPATH') || exit;
+function ccat_verify_admin() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Administrator access required.',403);
+    check_ajax_referer('ccat_panel','nonce');
+}
+add_action('admin_enqueue_scripts',function(){
+    $page=$_GET['page']??'';
+    if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-inbox','ccat-security'],true) || !current_user_can('manage_options')) return;
+    if ($page==='chattycat') {
+        wp_enqueue_media();
+        wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    }
+    wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION);
+    wp_enqueue_script('ccat-admin',plugins_url('admin.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+});
+function ccat_head($title,$page) {
+    if (!current_user_can('manage_options')) wp_die('Administrator access required.');
+    $c=ccat_site_config();
+    $status=$c['preview']?'Private preview':($c['enabled']?'Public chat':'Chat off');
+    echo '<div class="wrap cat-dash" data-nonce="'.esc_attr(wp_create_nonce('ccat_panel')).'"><div class="cat-mast"><div class="cat-brand"><span class="dashicons dashicons-format-chat"></span> ChattyCat</div><span class="cat-state">'.esc_html($status).'</span></div>';
+    echo '<h1>'.esc_html($title).'</h1><nav class="cat-nav" aria-label="ChattyCat">';
+    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-inbox'=>'Conversations','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
+        echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
+    echo '</nav>';
+    if (isset($_GET['saved'])) echo '<div class="cat-success" role="status">Changes saved.</div>';
+}
+function ccat_input($name,$label,$value,$type='text',$attrs='') {
+    printf('<label class="cat-input">%s<input type="%s" name="%s" value="%s" %s></label>',esc_html($label),esc_attr($type),esc_attr($name),esc_attr($value),$attrs);
+}
+function ccat_select($name,$label,$value,$options) {
+    echo '<label class="cat-input">'.esc_html($label).'<select name="'.esc_attr($name).'">';
+    foreach ($options as $key=>$text) printf('<option value="%s" %s>%s</option>',esc_attr($key),selected($value,$key,false),esc_html($text));
+    echo '</select></label>';
+}
+function ccat_toggle($key,$label,$c) {
+    printf('<label class="cat-toggle"><input type="checkbox" name="%s" value="1" %s>%s</label>',esc_attr($key),checked(!empty($c[$key]),true,false),esc_html($label));
+}
+function ccat_clock_fields($key,$prefix,$options,$c) {
+    echo '<div class="cat-grid" data-clock="'.esc_attr($key).'">';
+    ccat_select($key,'Frequency',$c[$key],$options);
+    ccat_input($prefix.'_time','Local time',$c[$prefix.'_time'],'time');
+    ccat_select($prefix.'_weekday','Day of week',$c[$prefix.'_weekday'],[1=>'Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']);
+    ccat_input($prefix.'_day','Day of month (or last day)',$c[$prefix.'_day'],'number','min="1" max="31"');
+    echo '</div>';
+}
+function ccat_settings_page() {
+    ccat_head('Settings','chattycat');
+    $c=ccat_site_config(); $id=ccat_bot_id();
+    if (!$id) wp_die('Reactivate ChattyCat to restore the local bot.');
+    $ready=ccat_token()!=='';
+    ?>
+    <form id="ccat-config" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+    <?php wp_nonce_field('ccat_save'); ?>
+    <input type="hidden" name="action" value="ccat_save"><input type="hidden" name="dashboard" value="1">
+    <div class="cat-tabs"><?php foreach (['general'=>'General','design'=>'Design','copy'=>'Widget text','email'=>'QA email','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
+    <div data-panel="general"><section class="cat-card"><h2>Site and visibility</h2>
+    <div class="cat-grid"><?php
+    ccat_input('name','Business name',get_post_field('post_title',$id,'raw'));
+    ccat_input('brand','CRM brand ID (optional)',get_post_meta($id,'_ccat_brand',true),'number','min="0"');
+    ccat_select('zone','Time zone',$c['zone'],['site'=>'Use website · '.wp_timezone_string()]+array_combine(timezone_identifiers_list(),timezone_identifiers_list()));
+    ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
+    ?></div><div class="cat-row"><?php
+    ccat_toggle('preview','Private preview for signed-in administrators only',$c);
+    ccat_toggle('enabled','Enable the public chat widget',$c);
+    ?></div><p><a target="_blank" rel="noopener" href="<?php echo esc_url(home_url('/')); ?>">Open website ↗</a> · Preview replies stay local. The contact form is real.</p></section>
+    <section class="cat-card"><div class="cat-row"><h2>OpenAI connection</h2><span class="cat-tag"><?php echo $ready?'Key saved':'Key needed'; ?></span></div>
+    <div class="cat-grid"><?php
+    ccat_input('api_key','Project API key','','password','autocomplete="new-password" placeholder="'.($ready?'Leave blank to keep saved key':'Enter project key').'"');
+    $models=array_unique(array_merge([$c['model']],get_option('ccat_available_models',[])));
+    ccat_select('model','Text model',$c['model'],array_combine($models,$models));
+    ?></div><button type="button" class="button" id="cat-models">Refresh available models</button> <span id="cat-model-status" role="status"></span>
+    <p>Save the key first. Choose a model that supports Chat Completions and JSON mode. Refresh lists GPT text candidates for the saved key. Test the selected model in private preview.</p></section>
+    <section class="cat-card"><?php
+    ccat_form_picker($c);
+    ccat_toggle('quote_cta','Show “Request a Quote” for pricing and booking questions',$c);
+    ?></section></div>
+    <div data-panel="design" hidden><?php ccat_design_panel($c); ?></div>
+    <div data-panel="copy" hidden><section class="cat-card"><h2>Identity and welcome</h2><div class="cat-grid"><?php
+    ccat_input('bot_name','Bot name (optional)',$c['bot_name']);
+    ccat_input('welcome','Greeting after Ask the bot (optional)',$c['welcome']);
+    ccat_input('greeting','Flyout message (blank disables it)',$c['greeting']);
+    ccat_input('delay','Flyout delay in seconds',$c['delay'],'number','min="0" max="3600"');
+    ?></div></section>
+    <section class="cat-card"><h2>Common questions</h2>
+    <p>Add up to 12 buttons above the first message. Visitors can edit the question before sending. Leave blank to hide them.</p>
+    <label>One question per line, or a short label followed by | and the full question
+    <textarea name="starters" rows="5" placeholder="Airport pickup | Which airports do you serve?&#10;How can I request a quote?"><?php echo esc_textarea($c['starters']); ?></textarea></label>
+    <p>Adjust the button colors, type and corners in Design.</p></section>
+    <section class="cat-card"><h2>Labels and translations</h2><p>Replace any default text. Clear a field to restore the English default. Edit native form fields in Gravity Forms or Elementor.</p><div class="cat-grid"><?php
+    ccat_input('words[launch]','Chat now (launcher text)',$c['words']['launch']??'','text','id="cat-launch-label" placeholder="Chat now"');
+    foreach (ccat_copy_defaults() as $k=>$default) {
+        if ($k==='launch') continue;
+        $label=ucfirst(str_replace('_',' ',$k));
+        if (strlen($default)>45) echo '<label>'.esc_html($label).'<textarea rows="3" name="words['.$k.']" placeholder="'.esc_attr($default).'">'.esc_textarea($c['words'][$k]??'').'</textarea></label>';
+        else ccat_input('words['.$k.']',$label,$c['words'][$k]??'','text','placeholder="'.esc_attr($default).'"');
+    }
+    ?></div></section></div>
+    <div data-panel="email" hidden><section class="cat-card"><h2>Quality review</h2>
+    <p>Scheduled reports include daily activity, replies, information gaps, suggested fixes, clicks and keywords. Instant mode sends each transcript after five idle minutes. Manual only saves the recipient list for on-demand reports. Preview chats are excluded.</p>
+    <div class="cat-grid"><?php
+    ccat_input('inbox','QA recipient (blank disables delivery)',$c['inbox'],'email');
+    ccat_input('sender','From email (optional)',$c['sender'],'email');
+    ccat_input('cc','CC addresses, separated by commas',$c['cc']);
+    ?></div><?php
+    ccat_clock_fields('delivery','send',['off'=>'Manual only','instant'=>'After each chat','daily'=>'Daily','weekly'=>'Weekly','monthly'=>'Monthly'],$c);
+    ccat_toggle('include_logs','Include conversation logs in scheduled reports',$c);
+    $due=get_option('ccat_report_due');
+    echo '<p>'.esc_html(ccat_zone()->getName().($due?' · Next report '.ccat_at($due):'')).'</p>';
+    if (get_option('ccat_report_error')) echo '<p role="alert">Last email was declined by the mailer. Check the site mail configuration.</p>';
+    ?><p>Reports cover activity since the last report or schedule change. Use an authenticated sender. SMTP settings may override this address. WP-Cron runs due jobs when WordPress receives traffic.</p></section>
+    <?php ccat_manual_panel($c); ?></div>
+    <div data-panel="privacy" hidden><section class="cat-card"><h2>API key lifetime</h2>
+    <p>Guardrails are always active. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-security')); ?>">Review security events</a></p>
+    <?php ccat_toggle('security_mail','Email the WordPress administrator about new public security events (at most once per day, no chat text)',$c); ?>
+    <p>Administrators can replace the key. The saved value is never displayed. Expiration erases this site’s encrypted copy and disables public chat. It cannot revoke a key at OpenAI or erase backups.</p>
+    <?php ccat_input('key_months','Delete key after months (0 keeps it)',$c['key_months'],'number','min="0" max="120"');
+    echo '<p>'.esc_html($c['expires']?'Expires '.ccat_at($c['expires']):'No expiry scheduled. The timer starts when enabled or when you replace the key.').'</p>';
+    ccat_toggle('renew','Restart the expiry timer when saving',[]);
+    ccat_toggle('remove_key','Remove the saved key and disable public chat',[]);
+    ?><p>The plugin must remain active. It rejects expired keys on access and removes them on the next WordPress run.</p></section>
+    <section class="cat-card"><div class="cat-row"><h2>Conversation retention</h2><button class="button" type="button" id="cat-reset-limits">Use 12 months and 5,000 chats</button></div><p>Zero disables a limit. Daily cleanup permanently removes whole threads exceeding either limit, including click and retry records. Reports and statistics reflect retained data.</p><div class="cat-grid"><?php
+    ccat_input('keep_months','Months since last message',$c['keep_months'],'number','min="0" max="120"');
+    ccat_input('keep_count','Maximum conversations to keep',$c['keep_count'],'number','min="0" max="1000000"');
+    ?></div></section></div>
+    <div data-panel="templates" hidden><section class="cat-card"><h2>Setup templates</h2>
+    <p>Transfer design, labels, common questions, model, greeting, form type and instructions. Review client details before sharing. Site credentials, recipients, avatar, page URLs, retention and form IDs stay local.</p>
+    <label><input type="checkbox" id="ccat-include-faq"> Include approved FAQs in export</label>
+    <p><button type="button" class="button" id="ccat-export">Export template</button></p>
+    <label>Upload template <input type="file" accept=".json,application/json" id="ccat-import"></label>
+    <p id="ccat-result" role="status"></p>
+    <input type="hidden" name="imported" value="0"><div id="cat-import-review" hidden>
+    <label>Imported instructions<textarea name="ccat_instructions" rows="4"><?php echo esc_textarea(get_post_meta($id,'_ccat_instructions',true)); ?></textarea></label>
+    <label>FAQs after import<textarea name="faq" rows="5"><?php echo esc_textarea(get_post_field('post_content',$id,'raw')); ?></textarea></label></div></section></div>
+    <div class="cat-actions"><button type="submit" class="button button-primary">Save ChattyCat settings</button><span>Applies to this website only</span></div>
+    </form></div><?php
+}
+function ccat_color_input($name,$label,$value) {
+    $value=ccat_hex($value);
+    $id='cat-hex-'.sanitize_key($name);
+    ?>
+    <div class="cat-color">
+        <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($label); ?></label>
+        <div class="cat-hex">
+            <input type="color" aria-label="<?php echo esc_attr('Pick '.$label); ?>" value="<?php echo esc_attr($value); ?>">
+            <input type="text" data-hex required pattern="#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" title="Enter a hex color such as #24364B" autocomplete="off" spellcheck="false" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr(strtoupper($value)); ?>">
+        </div>
+    </div>
+    <?php
+}
+function ccat_design_panel($c) {
+    $design=ccat_design($c);
+    ?>
+    <div class="cat-design"><div><section class="cat-card"><h2>Launcher</h2>
+    <div class="cat-row"><img id="cat-avatar" alt="" width="52" height="52" <?php echo $c['avatar']?'src="'.esc_url($c['avatar']).'"':'hidden'; ?>>
+    <input type="hidden" name="avatar_id" value="<?php echo (int)$c['avatar_id']; ?>"><input type="hidden" name="avatar_clear" value="0">
+    <button type="button" id="cat-media" class="button">Choose from Media Library</button><button type="button" class="button-link" id="cat-remove">Remove</button></div>
+    <?php ccat_toggle('text_launcher','Use a text button instead of the chat icon',$c); ?>
+    <button type="button" id="cat-edit-launch" class="button-link">Edit “Chat now” in translations</button>
+    <div class="cat-swatches"><?php ccat_color_input('color','Launcher and menu accent',$c['color']); ?></div>
+    </section><section class="cat-card"><h2>Corner radius</h2>
+    <p>Set each radius in pixels. Use 0 for square corners.</p>
+    <div class="cat-grid"><?php
+    foreach (ccat_dimensions() as $key=>[$label,,$max]) {
+        if (!str_ends_with($key,'_radius')) continue;
+        ccat_input('design['.$key.']',$label.' (px)',$design[$key],'number','required min="0" max="'.$max.'" step="1"');
+    }
+    ?></div>
+    <h3>Human form submit border</h3><p>Use 0 to remove the border from the embedded form. The keyboard focus outline stays visible.</p>
+    <div class="cat-grid"><?php
+    ccat_input('design[form_button_width]','Border width (px)',$design['form_button_width'],'number','required min="0" max="8" step="1"');
+    ccat_color_input('design[form_button_border]','Submit border color',$design['form_button_border']);
+    ?></div></section><section class="cat-card"><h2>Typography</h2><p>Use the website font or a family already loaded by the site. Custom fonts use the family name.</p>
+    <?php foreach (['body'=>'Chat and menu','header'=>'Heading','form'=>'Human form'] as $k=>$label) {
+        echo '<h3>'.$label.'</h3><div class="cat-grid">';
+        ccat_select("design[{$k}_font]",'Family',$design[$k.'_font'],ccat_fonts());
+        ccat_input("design[{$k}_custom]",'Custom family',$design[$k.'_custom']);
+        ccat_input("design[{$k}_size]",'Size in pixels',$design[$k.'_size'],'number','min="12" max="28"');
+        ccat_select("design[{$k}_weight]",'Weight',$design[$k.'_weight'],[300=>'Light',400=>'Regular',500=>'Medium',600=>'Semibold',700=>'Bold',800=>'Extra bold',900=>'Black']);
+        echo '</div>';
+    } ?></section><section class="cat-card"><h2>Common question buttons</h2><div class="cat-grid"><?php
+    ccat_input('design[starter_size]','Size in pixels',$design['starter_size'],'number','min="12" max="28"');
+    ccat_select('design[starter_weight]','Weight',$design['starter_weight'],[300=>'Light',400=>'Regular',500=>'Medium',600=>'Semibold',700=>'Bold',800=>'Extra bold',900=>'Black']);
+    ?></div><p>These buttons use the chat font. Edit the questions in Widget text.</p></section><section class="cat-card"><h2>Colors</h2>
+    <p>Type or paste a hex value like #24364B, or select a swatch. Three-digit values also work.</p>
+    <?php foreach (ccat_colors() as $heading=>$palette) {
+        echo '<h3>'.$heading.'</h3><div class="cat-swatches">';
+        foreach ($palette as $k=>$v) {
+            if ($k==='form_button_border') continue;
+            $label=['bubble'=>'Launcher icon or text','form_button'=>'Submit background','form_submit'=>'Submit text','form_border'=>'Field border','cta_bg'=>'Quote button','cta_text'=>'Quote text','hint'=>'Placeholder','heading'=>'Header text','header'=>'Header background','user_bg'=>'Visitor background','user_text'=>'Visitor text','form_input'=>'Input text','card'=>'Menu choices'][$k]??ucfirst(str_replace(['_','bg'],[' ','background'],$k));
+            ccat_color_input('design['.$k.']',$label,$design[$k]);
+        }
+        echo '</div>';
+    } ?></section></div>
+    <aside class="cat-sample"><strong>Design preview</strong>
+    <div class="cat-tabs" role="group" aria-label="Design preview">
+        <button type="button" data-sample="chat" aria-pressed="true">Chat</button>
+        <button type="button" data-sample="form" aria-pressed="false">Human form</button>
+    </div>
+    <div class="cat-mock">
+        <header></header>
+        <div class="cat-mock-chat">
+            <span>How much is it?</span><p></p><button type="button" class="cat-mock-quote" disabled></button>
+            <div id="cat-starter-preview"></div>
+            <div class="cat-mock-compose"><div class="cat-mock-field"></div><button type="button" class="cat-mock-send" disabled></button></div>
+        </div>
+        <div class="cat-mock-human" hidden>
+            <div>First name</div><div class="cat-mock-input">Your name</div>
+            <div>Phone</div><div class="cat-mock-input">Phone number</div>
+            <button type="button" class="cat-mock-submit" disabled>Submit</button>
+        </div>
+    </div>
+    <div class="cat-mock-launch"></div>
+    <p>Preview only. The connected form supplies its own labels and fields.</p></aside></div><?php
+}

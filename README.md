@@ -1,0 +1,30 @@
+# ChattyCat by Calico Design
+
+[Download the WordPress plugin](https://github.com/CalicoDesignCo/chattycat/releases/latest/download/chattycat.zip) · [Release history](https://github.com/CalicoDesignCo/chattycat/releases) · [Setup and data flows](chattycat/readme.txt)
+
+ChattyCat gives website visitors a choice between asking a question and contacting a person. The assistant uses approved pages and FAQs. Site administrators manage source refreshes, conversation history, reporting, appearance and privacy in WordPress. Each installation has its own data and API key.
+
+## Install
+
+Use WordPress 6.2 or newer with PHP 8.0 or newer, PHP DOM and HTTPS. Download **chattycat.zip** from the release assets. In **Plugins → Add Plugin → Upload Plugin**, install and activate the ZIP on a single site. The GitHub source archive includes development files and uses a different folder layout.
+
+In **ChattyCat → Settings**, enable private preview, save your OpenAI project key, select a text model and set a daily limit. Select public pages in **Knowledge Base**, save FAQ answers and sync. Check your contact link or select an active Gravity Forms or Elementor Pro form. Review responses, retention and email settings before switching to public chat.
+
+OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
+
+## Updates and recovery
+
+The first updater-enabled version is **0.8.1**. If upgrading from an earlier standalone version, upload this ZIP once and select **Replace current with uploaded**. The installed path remains `chattycat/chattycat.php`. Later releases appear in **Dashboard → Updates**. Use **Check again** for a fresh lookup. Automatic installation is a per-site WordPress choice. No GitHub token is required on client websites.
+
+Back up the database and plugin before updating. Use a previous release asset and the corresponding database backup for rollback. If the site’s WordPress authentication salts change, re-enter the project key. Disable the widget during troubleshooting.
+
+## Release process
+
+A regular branch push updates source only. To release a version, update the plugin header and version constant in `chattycat/chattycat.php`, the stable tag and changelog in `chattycat/readme.txt`, and `RELEASE.md`. Run `php tests/updater.php` and `python3 tools/package.py vX.Y.Z`. Install the resulting ZIP on a disposable WordPress site and test upgrades before tagging. Push the reviewed commit to main and push a matching `vX.Y.Z` tag. The Actions workflow validates the version, checks the code, builds the production ZIP, verifies the draft asset and publishes a stable release. Never move an existing release tag.
+
+## Changelog
+
+- **0.8.1** adds native WordPress updates from GitHub Releases and the Calico Design plugin name.
+- **0.8.0** adds sensitive-message filtering, security alerts and checks for complete pricing, policy and capacity answers.
+
+Licensed under [GPL-2.0-or-later](LICENSE).

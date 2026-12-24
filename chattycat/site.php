@@ -1,0 +1,68 @@
+<?php
+defined('ABSPATH') || exit;
+function ccat_form_ready($config) {
+    $id = $config['form'];
+    if (!$id) return false;
+    if ($config['provider']==='gravity' && class_exists('GFAPI') && function_exists('gravity_form')) {
+        $form = GFAPI::get_form($id);
+        return !empty($form['is_active']) && empty($form['is_trash']);
+    }
+    if ($config['provider']==='elementor' && !empty($config['form_widget'])) {
+        return ccat_element_ready() && isset(ccat_element_forms($id)[$config['form_widget']]);
+    }
+    return $config['provider']==='elementor' && shortcode_exists('elementor-template')
+        && get_post_type($id)==='elementor_library' && get_post_status($id)==='publish'
+        && get_post_field('post_password',$id,'raw')==='';
+}
+
+// Keep form assets, validation, submission and notifications on the client site.
+add_action('template_redirect',function () {
+    if (!isset($_GET['ccat_contact'])) return;
+    if (!ccat_live()) { status_header(404); exit; }
+    $config = ccat_site_config();
+    if (!ccat_form_ready($config)) wp_die(esc_html(ccat_say('noform')),'',['response'=>404]);
+    nocache_headers();
+    header("Content-Security-Policy: frame-ancestors 'self'");
+    header('X-Robots-Tag: noindex');
+    show_admin_bar(false);
+    $id = $config['form'];
+    if ($config['provider']==='gravity') {
+        gravity_form_enqueue_scripts($id,true);
+        $html = gravity_form($id,false,false,false,null,true,0,false);
+    } elseif (!empty($config['form_widget'])) {
+        $html=ccat_render_element_form($id,$config['form_widget']);
+        if (trim($html)==='') wp_die(esc_html(ccat_say('noform')),'',['response'=>404]);
+    } else {
+        $html = do_shortcode('[elementor-template id="'.$id.'"]');
+    }
+    ?>
+    <!doctype html><html <?php language_attributes(); ?> style="<?php echo esc_attr(ccat_skin($config)); ?>"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title><?php echo esc_html(ccat_say('form_title')); ?></title>
+    <?php wp_head(); ?>
+    <style>html body.ccat-contact{margin:0;padding:16px;background:white;color:#191919}body.ccat-contact :is(input,textarea,select){max-width:100%;box-sizing:border-box;font-size:16px}
+    <?php echo ccat_form_css(); ?></style>
+    </head><body id="ccat-contact" class="ccat-contact"><?php echo $html; wp_footer(); ?></body></html>
+    <?php
+    exit;
+},5);
+
+add_action('wp_enqueue_scripts',function () {
+    if (isset($_GET['ccat_contact']) || !ccat_live()) return;
+    wp_enqueue_style('ccat-site',plugins_url('launcher.css',__FILE__),[],CCAT_PLUGIN_VERSION);
+    wp_enqueue_script('ccat-site',plugins_url('launcher.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+});
+add_action('wp_footer',function () {
+    if (!ccat_live() || isset($_GET['ccat_contact'])) return;
+    $url = add_query_arg('chattycat',ccat_bot_id(),home_url('/'));
+    // Separate the preview's browser session from the public conversation.
+    if (ccat_preview()) $url = add_query_arg('ccat_preview','1',$url);
+    $config = ccat_site_config();
+    $native = ccat_form_ready($config);
+    $link = $config['contact'];
+    if (!$link) {
+        $page = get_page_by_path('contact');
+        if ($page && $page->post_status==='publish') $link = get_permalink($page);
+    }
+    $avatar = $config['avatar'] ?: get_site_icon_url(96);
+    require __DIR__.'/launcher.php';
+});

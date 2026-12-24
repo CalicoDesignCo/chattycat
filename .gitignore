@@ -1,0 +1,11 @@
+*.zip
+.env*
+.DS_Store
+*.log
+__pycache__/
+node_modules/
+vendor/
+*.bak
+*.sql
+*.pem
+*.key

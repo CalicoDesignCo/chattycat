@@ -1,0 +1,134 @@
+(() => {
+    const root = document.getElementById('ccat-site');
+    if (!root) return;
+    const find = selector => root.querySelector(selector);
+    const action = name => find('[data-action="' + name + '"]');
+    const chat = find('[data-view=chat]');
+    const hub = new URL(chat.dataset.src);
+    const key = 'chattycat:3:' + hub.href;
+    const guard=JSON.parse(root.dataset.guard);
+    const secret=new RegExp(guard.secret,'iu');
+    const personal=new RegExp(guard.visitor,'iu');
+    function cleanConversation() {
+        const c=state.conversation;
+        if(!c)return;
+        if(!Array.isArray(c.turns)){delete state.conversation;return}
+        if(secret.test(c.draft)||personal.test(c.draft)||/\b(?:sk-|ghp_|bearer |password |api[ _-]?key )|@|\d(?:[ .()-]*\d){5}/i.test(c.draft))c.draft='';
+        for(const turn of c.turns) {
+            if(secret.test(turn.text)||(turn.role!=='assistant' && personal.test(turn.text)))turn.text=guard.marker;
+        }
+    }
+    const teaser = find('.ccat-teaser');
+    const panel = find('#ccat-panel');
+    const toggle = action('toggle');
+    const contact = find('.ccat-contact-link');
+    const words = JSON.parse(root.dataset.words||'{}');
+    const siteFace = getComputedStyle(document.body).fontFamily;
+    root.style.setProperty('--cc-site-face',siteFace);
+    for(const frame of root.querySelectorAll('iframe')) frame.addEventListener('load',()=>{
+        try{
+            const doc=frame.contentDocument;
+            if(!doc)return;
+            doc.documentElement.style.setProperty('--cc-site-face',siteFace);
+            if(document.fonts && doc.fonts) for(const font of document.fonts) {
+                try {doc.fonts.add(font)} catch { /* Stylesheet fonts may already be available. */ }
+            }
+        } catch { /* External form confirmations manage their own typography. */ }
+    });
+    const state = {firstVisit: Date.now(), open: false, view: 'choices', dismissed: false};
+    function load() {
+        try { Object.assign(state, JSON.parse(sessionStorage.getItem(key))); cleanConversation(); }
+        catch { /* Private browsing may limit storage. */ }
+    }
+    function save() {
+        try { sessionStorage.setItem(key, JSON.stringify(state)); }
+        catch { /* In-memory chat remains available. */ }
+    }
+    function sendContext() {
+        if (!chat.hasAttribute('src')) return;
+        chat.contentWindow.postMessage({
+            type: 'ccat:init', conversation: state.conversation,
+            path: location.pathname, contactReady: Boolean(action('human')), accent: root.style.getPropertyValue('--ccat-accent')
+        }, hub.origin);
+    }
+    function render() {
+        if (state.view === 'human' && !find('[data-view=human]')) state.view = 'choices';
+        root.hidden = false;
+        panel.hidden = !state.open;
+        if (state.dismissed || state.open) teaser.hidden = true;
+        toggle.setAttribute('aria-expanded', String(state.open));
+        toggle.setAttribute('aria-label', state.open ? words.close : (find('.ccat-launch-label') ? words.launch : words.open));
+        find('.ccat-choices').hidden = state.view !== 'choices';
+        action('back').hidden = state.view === 'choices';
+        action('back').textContent = state.view === 'human' && state.fromChat ? words.back : words.options;
+        if (contact) contact.hidden = state.view !== 'human';
+        for (const frame of root.querySelectorAll('iframe')) {
+            frame.hidden = state.view !== frame.dataset.view;
+            if (state.open && !frame.hidden && !frame.hasAttribute('src')) frame.src = frame.dataset.src;
+        }
+        save();
+    }
+    function minimize() {
+        state.open = false;
+        render();
+        toggle.focus();
+    }
+    root.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const name = button.dataset.action;
+        state.dismissed = true;
+        if (name === 'dismiss' || name === 'close' || (name === 'toggle' && state.open)) return minimize();
+        if (name === 'human' && !find('[data-view=human]')) {
+            contact.click();
+            return;
+        }
+        state.open = true;
+        if (name === 'chat' || name === 'human') {
+            state.fromChat = false;
+            state.view = name;
+        }
+        if (name === 'back') {
+            state.view = state.view === 'human' && state.fromChat ? 'chat' : 'choices';
+            state.fromChat = false;
+        }
+        render();
+        if (state.view === 'choices') action('chat').focus();
+        else find('iframe:not([hidden])').focus();
+    });
+    root.addEventListener('keydown', event => {
+        if (event.key === 'Escape') minimize();
+    });
+    window.addEventListener('message', event => {
+        if (event.origin !== hub.origin || event.source !== chat.contentWindow) return;
+        if (event.data?.type === 'ccat:ready') sendContext();
+        if (event.data?.type === 'ccat:close') minimize();
+        if (event.data?.type === 'ccat:quote' && state.open && state.view === 'chat' && action('human')) {
+            const frame = find('[data-view=human]');
+            if (!frame) { contact?.click(); return; }
+            state.fromChat = true;
+            state.view = 'human';
+            render();
+            frame.focus();
+        }
+        if (event.data?.type === 'ccat:state') {
+            state.conversation = event.data.conversation;
+            cleanConversation();
+            save();
+        }
+    });
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        load();
+        render();
+        sendContext();
+    });
+    load();
+    render();
+    if (!state.dismissed && action('open').lastElementChild.textContent.trim()) {
+        const due = state.firstVisit + Number(root.dataset.delay) * 1000;
+        setTimeout(() => {
+            if (!state.dismissed && !state.open) teaser.hidden = false;
+        }, Math.max(0, due - Date.now()));
+    }
+})();

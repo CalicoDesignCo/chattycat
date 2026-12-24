@@ -1,0 +1,55 @@
+name: Publish ChattyCat
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chattycat-stable-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'CalicoDesignCo/chattycat' && github.ref_type == 'tag' && github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tagged commit and build the WordPress package
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          for file in chattycat/*.php tests/*.php; do php -l "$file"; done
+          for file in chattycat/*.js; do node --check "$file"; done
+          php tests/updater.php
+          php tests/answers.php
+          python3 tools/package.py "$GITHUB_REF_NAME"
+          sha256sum chattycat.zip
+
+      - name: Attach the ZIP to a draft and publish after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          api="repos/$GITHUB_REPOSITORY/releases"
+          latest=$(gh api "$api" --jq '[.[] | select(.draft == false and .prerelease == false) | .tag_name] | first // ""')
+          if [[ -n "$latest" ]]; then
+            [[ "$tag" != "$latest" && "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          fi
+          gh release create "$tag" --verify-tag --draft --target "$GITHUB_SHA" --title "Version $version" --notes-file RELEASE.md chattycat.zip
+          draft=$(gh api "$api" | jq -er --arg tag "$tag" '.[] | select(.draft and .tag_name == $tag) | .id')
+          asset=$(gh api "$api/$draft/assets" | jq -er '.[] | select(.name == "chattycat.zip" and .state == "uploaded") | .id')
+          gh api -H 'Accept: application/octet-stream' "$api/assets/$asset" > "$RUNNER_TEMP/checked.zip"
+          cmp chattycat.zip "$RUNNER_TEMP/checked.zip"
+          gh api --method PATCH "$api/$draft" -F draft=false -F prerelease=false -f make_latest=true --jq '.html_url'
+          test "$(gh api "$api/latest" --jq '.tag_name')" = "$tag"

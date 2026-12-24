@@ -1,0 +1,151 @@
+<?php
+defined('ABSPATH') || exit;
+
+function ccat_valid_source($url, $origin) {
+    $parts = wp_parse_url($url);
+    if (!$parts || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) return false;
+    $host = strtolower($parts['host'] ?? '');
+    $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+    return ($parts['scheme'] ?? '') === 'https' && $origin === 'https://'.$host.$port
+        && !preg_match('/[\s\\\\]/', $url) && filter_var($url, FILTER_VALIDATE_URL);
+}
+function ccat_pages($id) {
+    $pages = get_post_meta($id,'_ccat_pages',true);
+    $origin = get_post_meta($id,'_ccat_origin',true);
+    return is_array($pages) ? array_values(array_filter($pages, function ($url) use ($origin) {
+        return ccat_valid_source($url,$origin);
+    })) : [];
+}
+function ccat_source_key($url) {
+    return '_ccat_source_'.hash('sha256',$url);
+}
+function ccat_page_text($html) {
+    if (!class_exists('DOMDocument')) throw new RuntimeException('Enable the PHP DOM extension on this site.');
+    $dom = new DOMDocument();
+    if (!$html || !@$dom->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+        throw new RuntimeException('Page could not be read.');
+    }
+    $xpath = new DOMXPath($dom);
+    foreach ($xpath->query('//script|//style|//noscript|//nav|//footer|//form|//template|//svg|//*[@hidden]') as $node) {
+        $node->parentNode->removeChild($node);
+    }
+    // Calico review carousels contain guest comments, not approved business facts.
+    foreach ($xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " cgr-reviews ")]') as $reviews) {
+        $reviews->parentNode->removeChild($reviews);
+    }
+    $root = $xpath->query('//main|//*[@role="main"]')->item(0) ?: $xpath->query('//article')->item(0) ?: $dom->getElementsByTagName('body')->item(0);
+    if (!$root) throw new RuntimeException('No readable page body.');
+    foreach ($xpath->query('.//a[@href]', $root) as $link) {
+        $href = $link->getAttribute('href');
+        if (preg_match('~^(https?://|/(?!/)|tel:|mailto:)~i',$href)) $link->appendChild($dom->createTextNode(' ('.$href.') '));
+    }
+    // Ignore HTML source line wrapping. Only block boundaries should split evidence.
+    foreach ($xpath->query('.//text()',$root) as $node) {
+        $node->nodeValue=preg_replace('/\s+/u',' ',$node->nodeValue);
+    }
+    foreach ($xpath->query('.//p|.//div|.//li|.//br|.//h1|.//h2|.//h3|.//tr|.//td',$root) as $block) {
+        $block->appendChild($dom->createTextNode("\n"));
+    }
+    // Keep paragraphs for evidence verification. Normalize spacing within each block.
+    $lines=preg_split('/\R/u',$root->textContent);
+    $lines=array_map(static fn($line)=>trim(preg_replace('/\s+/u',' ',$line)),$lines);
+    $text=implode("\n",array_filter($lines,'strlen'));
+    if ($text === '') throw new RuntimeException('No readable text.');
+    return $text;
+}
+function ccat_sync_page($id, $url) {
+    if (get_post_type($id)!=='ccat_local_bot' || !in_array($url,ccat_pages($id),true)) return 'Page is no longer selected.';
+    $key = ccat_source_key($url);
+    $old = get_post_meta($id,$key,true);
+    $state = is_array($old) ? $old : [];
+    $linked=get_post_meta($id,'_ccat_page_ids',true);
+    if (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url)) {
+        delete_post_meta($id,$key);
+        return 'Unavailable or no longer public. Scan again.';
+    }
+    try {
+        $res = wp_safe_remote_get($url,['timeout'=>10,'redirection'=>0,'limit_response_size'=>2097153,'headers'=>['Accept'=>'text/html','Cache-Control'=>'no-cache','Pragma'=>'no-cache']]);
+        if (is_wp_error($res)) throw new RuntimeException($res->get_error_message());
+        $status = wp_remote_retrieve_response_code($res);
+        if ($status!==200) throw new RuntimeException('HTTP '.$status.'. For redirects, select the final page URL.');
+        if (stripos(wp_remote_retrieve_header($res,'content-type'),'text/html')!==0) throw new RuntimeException('Select an HTML page.');
+        $body = wp_remote_retrieve_body($res);
+        if (strlen($body)>2097152) throw new RuntimeException('Page exceeds the 2 MB download limit.');
+        $state['text'] = ccat_page_text($body);
+        $state['success'] = time();
+        $state['error'] = '';
+    } catch (RuntimeException $error) {
+        $state['error'] = $error->getMessage();
+    }
+    $state['attempt'] = time();
+    if (!in_array($url,ccat_pages($id),true)) return 'Page removed during sync.';
+    // A slower request must not overwrite a snapshot another worker has just saved.
+    if ($old === '') add_post_meta($id,$key,wp_slash($state),true);
+    else update_post_meta($id,$key,wp_slash($state),$old);
+    $saved = get_post_meta($id,$key,true);
+    return ccat_source_status(is_array($saved) ? $saved : []);
+}
+function ccat_source_status($state) {
+    $success = empty($state['success']) ? 'No successful sync yet' : 'Last successful sync '.ccat_at($state['success'],'M j, Y · g:i a T');
+    return empty($state['error']) ? $success : $success.'. Latest attempt failed: '.$state['error'];
+}
+add_action('ccat_schedule_sources',function () {
+    $config=ccat_site_config();
+    ccat_schedule_library($config);
+    if ($config['sync']==='manual') return;
+    $ids = get_posts(['post_type'=>'ccat_local_bot','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
+    $when = time();
+    foreach ($ids as $id) foreach (ccat_pages($id) as $url) {
+        if (!wp_next_scheduled('ccat_sync_source',[$id,$url])) wp_schedule_single_event($when,'ccat_sync_source',[$id,$url]);
+        $when += 3;
+    }
+});
+add_action('ccat_sync_source','ccat_sync_page',10,2);
+register_deactivation_hook(__DIR__.'/chattycat.php',function () {
+    wp_unschedule_hook('ccat_sync_source');
+    wp_unschedule_hook('ccat_schedule_sources');
+});
+
+function ccat_visible_post($id,$url) {
+    $post=get_post($id);
+    return $post && $post->post_status==='publish' && !$post->post_password && is_post_type_viewable($post->post_type) && get_permalink($post)===$url;
+}
+// Fit relevant passages from the selected pages into the reply context.
+function ccat_current_page($id, $path) {
+    if (!is_string($path) || !str_starts_with($path,'/') || str_starts_with($path,'//')) return '';
+    $path = rtrim(explode('?',explode('#',$path)[0])[0],'/');
+    foreach (ccat_pages($id) as $url) {
+        if (wp_parse_url($url,PHP_URL_QUERY)!==null) continue;
+        if (rtrim((string)wp_parse_url($url,PHP_URL_PATH),'/') === $path) return $url;
+    }
+    return '';
+}
+
+function ccat_website_context($id,$query,$current='') {
+    $terms = array_unique(preg_split('/[^\p{L}\p{N}]+/u',strtolower($query),-1,PREG_SPLIT_NO_EMPTY));
+    $terms = array_diff($terms,['the','and','for','are','what','does','can','you','with','that','have','how','your','any','about','from','they','this']);
+    $candidates = [];
+    $linked=get_post_meta($id,'_ccat_page_ids',true);
+    foreach (ccat_pages($id) as $url) {
+        if (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url)) continue;
+        $state = get_post_meta($id,ccat_source_key($url),true);
+        if (empty($state['text'])) continue;
+        $chunks=[];
+        foreach (explode("\n",$state['text']) as $line) {
+            $parts=explode("\n",wordwrap($line,1400,"\n"));
+            foreach ($parts as $part) {
+                if (trim($part)!=='') $chunks[]=(count($parts)>1?'[excerpt] ':'').trim($part);
+            }
+        }
+        foreach ($chunks as $index=>$chunk) {
+            $score = $url===$current ? 3 : 0;
+            foreach ($terms as $term) {
+                if (strlen($term)<2) continue;
+                $score += min(4,substr_count(strtolower($chunk),$term)) + (stripos($url,$term)!==false ? 2 : 0);
+            }
+            $candidates[] = ['score'=>$score,'index'=>$index,'text'=>$url."\n".$chunk];
+        }
+    }
+    usort($candidates,function ($a,$b) {return ($b['score']<=>$a['score']) ?: ($a['index']<=>$b['index']);});
+    return implode("\n\n",array_column(array_slice($candidates,0,12),'text'));
+}
