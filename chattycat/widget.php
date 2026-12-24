@@ -10,8 +10,8 @@ $label=$cfg['bot_name']?:$bot->post_title; ?>
 body { font:16px/1.45 Arial,sans-serif; margin:0; height:100dvh; display:flex; flex-direction:column; background:white; color:#181818; --accent:#f95608 }
 #log { flex:1; min-height:44px; padding:0 16px; overflow:auto; overflow-wrap:anywhere }
 #starters:not([hidden]) {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; padding:7px 12px 12px; max-height:42dvh; min-height:52px; overflow:auto}
-#starters button {max-width:100%; min-height:36px; padding:8px 11px; overflow-wrap:anywhere; line-height:1.3; background:var(--cc-starter_bg); color:var(--cc-starter_text); border-color:var(--cc-starter_border); font-size:var(--cc-starter-size); font-weight:var(--cc-starter-weight); border-radius:var(--cc-starter-radius)}
-#starters button:is(:hover,:focus-visible) {background:var(--cc-starter_hover); color:var(--cc-starter_hover_text)}
+#starters button,.choices button {max-width:100%; min-height:36px; padding:8px 11px; overflow-wrap:anywhere; line-height:1.3; background:var(--cc-starter_bg); color:var(--cc-starter_text); border-color:var(--cc-starter_border); font-size:var(--cc-starter-size); font-weight:var(--cc-starter-weight); border-radius:var(--cc-starter-radius)}
+#starters button:is(:hover,:focus-visible),.choices button:is(:hover,:focus-visible) {background:var(--cc-starter_hover); color:var(--cc-starter_hover_text)}
 p { background:#f3f3f3; border-radius:12px; padding:12px; max-width:92%; white-space:pre-wrap }
 p.visitor { background:color-mix(in srgb,var(--accent) 17%,white); margin-left:auto }
 form { display:flex; gap:8px; padding:12px; border-top:1px solid #ddd }
@@ -46,6 +46,11 @@ form input {border-radius:var(--cc-field-radius,8px)}
 #status {color:var(--cc-muted)}
 #ccat-caution {padding:0 12px 7px;color:var(--cc-muted);font-size:12px;line-height:1.35}
 #log a:focus-visible,button:focus-visible,input:focus-visible {outline-color:var(--cc-focus)}
+.choices{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:6px 0 12px}
+#ccat-diagnostic{margin:0 12px;max-height:32dvh;overflow:auto;flex-shrink:0;font:12px/1.45 system-ui;color:#233b37;background:#f0f7f4;border-radius:8px;padding:6px 10px;overflow-wrap:anywhere}
+#ccat-diagnostic summary{cursor:pointer;font-weight:600}
+#ccat-diagnostic dt{font-weight:700;margin-top:5px}
+#ccat-diagnostic dd{margin:0}
 </style></head>
 <body data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
 <?php if (!empty($preview_nonce)): ?>
@@ -57,6 +62,7 @@ form input {border-radius:var(--cc-field-radius,8px)}
 <button id="new-chat" type="button" hidden><?php echo esc_html($words['new_chat']); ?></button>
 </div>
 <div id="log" role="log" aria-live="polite"></div>
+<?php if (!empty($preview_nonce)): ?><details id="ccat-diagnostic" hidden><summary>Answer diagnostics</summary><dl></dl></details><?php endif; ?>
 <div id="status" role="status"></div>
 <?php $starters=ccat_starters($cfg['starters']??''); if ($starters): ?>
 <div id="starters" hidden role="group" aria-label="<?php echo esc_attr($words['common']); ?>">

@@ -14,7 +14,7 @@ function ccat_event_labels() {
 function ccat_security_page_url() { return admin_url('admin.php?page=ccat-security'); }
 function ccat_security_recent($public=false,$after=0) {
     global $wpdb;
-    if (get_option('ccat_metric_schema')!=='3') return [];
+    if (!in_array(get_option('ccat_metric_schema'),['3','4'],true)) return [];
     $events=ccat_activity(); $turns=ccat_table();
     $scope=$public?' AND a.preview=0':'';
     $since=gmdate('Y-m-d H:i:s',time()-30*DAY_IN_SECONDS);

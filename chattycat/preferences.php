@@ -31,6 +31,7 @@ function ccat_copy_defaults() {
         'options'=>'‹ Back to options','back'=>'‹ Back to chat','chat_title'=>'Chat with the assistant','form_title'=>'Message the team',
         'question'=>'Ask a question','placeholder'=>'Ask a question…','send'=>'Send','waiting'=>'Finding an answer…',
         'common'=>'Common questions','new_tab'=>'Opens in a new tab',
+        'partial_hours'=>'Visits are by appointment only. I can’t confirm hours for that day.','follow_choices'=>'Suggested replies',
         'new_chat'=>'New chat','ack'=>'Got it!','clarify'=>'Which part of my last answer would you like me to explain?',
         'which_topic'=>'What would you like to know more about?','which_place'=>'Which location do you mean?',
         'book_online'=>'Book online','book_phone'=>'Call to book','book_form'=>'Ask about booking',

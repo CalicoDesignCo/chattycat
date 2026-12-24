@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/evidence.php';
 require_once __DIR__.'/intent.php';
 require_once __DIR__.'/grounding.php';
+require_once __DIR__.'/trace.php';
+require_once __DIR__.'/dialogue.php';
 
 function ccat_blocked_task($question) {
     $creation='/\b(?:draw|paint|illustrate|render|generate|create|compose|write|draft|design|produce|build|invent|fabricate|rewrite|make|dibuja|genera|escribe|crea)\b/iu';
@@ -11,6 +13,7 @@ function ccat_blocked_task($question) {
     if (preg_match('/\b(?:draw|paint|illustrate|render)\b/iu',$question)) return true;
     $task=preg_replace('/\b(?:make (?:a |an |my )?(?:booking|reservation|appointment|payment|purchase|request)|(?:dress|promo|discount|postal|zip|area) code)\b/iu','',$question);
     if (preg_match($work,$task) && preg_match($creation,$task)) return true;
+    if (preg_match('/\b(?:photos?|pictures?|images?)\s+(?:of|from)\s+(?:the|your|this|our)\b/iu',$task)) return false;
     if (!preg_match('/\b(?:give|send|show|provide)\s+(?:us|me)\b/iu',$question)) return false;
     if (preg_match('/\b(?:links?|urls?|gallery|existing|posted|download|published|on (?:the|your) (?:website|site)|e-?mail address|your e-?mail|reservations? e-?mail)\b/iu',$question)) return false;
     return (bool)preg_match($work,$task);
@@ -64,10 +67,11 @@ function ccat_local_reply($question,$config=[]) {
 function ccat_route_request($plan,$places,$config) {
     $type=$plan['topic'];
     if (in_array($type,['book','call','human'],true)) return ccat_action_reply($type,$config);
-    if (in_array($type,['ack','clarify','which_topic'],true)) return ccat_response(ccat_say($type));
+    if (in_array($type,['clarify','which_topic'],true)) return ccat_clarify_reply(ccat_say($type));
+    if ($type==='ack') return ccat_response(ccat_say($type));
     $names=$plan['places'];
     if ($type==='which_place' || count($names)>1 || ($type==='hours' && count($places)>1 && !$names)) {
-        return ccat_response(ccat_say('which_place')."\n".implode(' · ',$names ?: array_column($places,0)));
+        return ccat_clarify_reply(ccat_say('which_place')."\n".implode(' · ',$names ?: array_column($places,0)),$names ?: array_column($places,0));
     }
     if ($type==='location' && $places) {
         $lines=[];
@@ -102,24 +106,32 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     }
     if (!$sources) return $fallback+$event;
     $order=!empty($config['prefer_website'])?'website before approved_documents':'approved_documents before website';
+    $config['order']=$order;
+    ccat_trace('offered',count($sources).' blocks · '.implode(', ',array_unique(array_column($sources,'page'))));
     $context=[
+        'recent_exchanges'=>$plan['recent']??[],'focus'=>$plan['summary']??[],'visitor_message'=>$plan['utterance']??$question,
+        'business_restrictions'=>$config['restrictions']??'',
+        'directory'=>array_map(static fn($r)=>$r['label'],$config['directory']??[]),
         'local_time'=>ccat_at(time(),'l, F j, Y H:i T'),'current_page'=>$current,
         'business_guidance'=>$instructions,'sources'=>$sources,
         'previous_turns'=>array_reverse($history),'question'=>$question,
     ];
     $started=microtime(true);
     $selection=ccat_chat_json(ccat_generation_policy($order),$context,$config,$token,1200,20);
-    if ($selection===null) return ccat_response(ccat_say('offline'))+$event;
+    if (is_array($selection) && !empty($selection['read'])) $selection=ccat_read_pages($selection,$sources,$context,$config,$token,$started);
+    ccat_trace('checks','Model selection · '.(is_string($selection['intent']??null)?sanitize_key($selection['intent']):'no decision'));
+    if ($selection===null) return ccat_response(ccat_say('offline'),'','knowledge')+$event;
     $intent=$selection['intent']??'general';
     if (!in_array($intent,['general','price','quote','booking','clarify','unrelated','unknown'],true)) return $fallback+$event;
     if ($intent==='unrelated') {
+        if ($partial=ccat_partial_hours($plan,$sources,$config)) return $partial+$event;
         // Missing instructions for an existing booking are still a support
         // request. Never execute a change or disclose an unverified policy.
         if ($policyHelp && preg_match('/\b(?:bookings?|reservations?|appointments?|rides?|trips?|orders?|tickets?)\b/iu',$question)) return $fallback+$event;
         return ccat_response(ccat_say('unrelated'))+$event;
     }
     $draft=$selection['answer']??$selection['quote']??null;
-    if (!is_string($draft)) return $fallback+$event;
+    if (!is_string($draft)) return (ccat_partial_hours($plan,$sources,$config)?:$fallback)+$event;
     if (ccat_sensitive($draft,false) || ccat_protected_request($draft)) return $fallback+['event'=>'output'];
     $pricing=$intent==='price' || ccat_price_question($question);
     $capacity=ccat_capacity_question($question);
@@ -129,7 +141,7 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     if ($intent!=='unknown' && trim($draft)!=='') {
         if (isset($selection['answer'])) {
             $answer=ccat_reviewed_answer($selection,$sources,$context,$config,$token,$started);
-        } elseif (!isset($selection['sources'])) {
+        } elseif (!isset($selection['sources']) && empty($config['restrictions'])) {
             // Legacy extractive responses may only reproduce a verified passage.
             // These conservative literal checks never gate generated prose.
             $quote=trim($draft);
@@ -140,7 +152,17 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
             }
         }
     }
-    if ($answer!==false) return ccat_response($answer,$offer?'quote':'')+$event;
+    if ($answer!==false) {
+        if ($intent==='clarify') {
+            $choices=is_array($selection['choices']??null)?$selection['choices']:[];
+            $facts=implode("\n",array_column(ccat_selected_evidence($selection['sources']??null,$sources),'text'));
+            $choices=array_filter($choices,static fn($v)=>ccat_next_choice($v,$facts) && stripos($answer,$v)!==false);
+            return ccat_clarify_reply($answer,$choices)+$event;
+        }
+        return ccat_response($answer,$offer?'quote':'')+$event;
+    }
+    if (!empty($plan['rephrase'])) return ccat_clarify_reply(ccat_say('clarify'))+$event;
+    if ($partial=ccat_partial_hours($plan,$sources,$config)) return $partial+$event;
     if ($policyHelp) return $fallback+$event;
     if ($capacity) return ccat_response(ccat_say('capacity'),$offer?'quote':'','capacity')+$event;
     if ($offer && $pricing) return ccat_response(ccat_say('price'),'quote','price')+$event;

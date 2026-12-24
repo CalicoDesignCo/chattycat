@@ -53,7 +53,7 @@ function ccat_page_text($html) {
     if ($text === '') throw new RuntimeException('No readable text.');
     return $text;
 }
-function ccat_sync_page($id, $url) {
+function ccat_sync_page($id, $url,$timeout=10) {
     if (get_post_type($id)!=='ccat_local_bot' || !in_array($url,ccat_pages($id),true)) return 'Page is no longer selected.';
     $key = ccat_source_key($url);
     $old = get_post_meta($id,$key,true);
@@ -64,7 +64,7 @@ function ccat_sync_page($id, $url) {
         return 'Unavailable or no longer public. Scan again.';
     }
     try {
-        $res = wp_safe_remote_get($url,['timeout'=>10,'redirection'=>0,'limit_response_size'=>2097153,'headers'=>['Accept'=>'text/html','Cache-Control'=>'no-cache','Pragma'=>'no-cache']]);
+        $res = wp_safe_remote_get($url,['timeout'=>$timeout,'redirection'=>0,'limit_response_size'=>2097153,'headers'=>['Accept'=>'text/html','Cache-Control'=>'no-cache','Pragma'=>'no-cache']]);
         if (is_wp_error($res)) throw new RuntimeException($res->get_error_message());
         $status = wp_remote_retrieve_response_code($res);
         if ($status!==200) throw new RuntimeException('HTTP '.$status.'. For redirects, select the final page URL.');
@@ -72,6 +72,9 @@ function ccat_sync_page($id, $url) {
         $body = wp_remote_retrieve_body($res);
         if (strlen($body)>2097152) throw new RuntimeException('Page exceeds the 2 MB download limit.');
         $state['text'] = ccat_page_text($body);
+        [$state['title'],$state['markdown'],$visible]=ccat_clean_html($body);
+        $state['allow_public']=$visible && !preg_match('/\b(noindex|none|nosnippet|private|no-store)\b/i',implode(' ',(array)wp_remote_retrieve_header($res,'x-robots-tag')).' '.implode(' ',(array)wp_remote_retrieve_header($res,'cache-control')));
+        $state['revision']=isset($linked[$url])?get_post_field('post_modified_gmt',$linked[$url]):'';
         $state['success'] = time();
         $state['error'] = '';
     } catch (RuntimeException $error) {
@@ -133,7 +136,7 @@ function ccat_search_terms($query) {
 }
 
 function ccat_website_context($id,$query,$current='',$topic=null) {
-    $terms=ccat_search_terms($query);
+    $terms=ccat_search_terms(ccat_library_search($query));
     // Expanded search terms (e.g. "opening") must not reclassify a resolved request.
     $hours=($topic??ccat_request_type($query))==='hours';
     $subject=ccat_search_terms(preg_replace(ccat_day_pattern(),'',preg_replace('/\b(?:when|hours?|open|closing|close|closed|opening|appointment|schedule|time|business|location|branch)\b/iu','',$query)));
@@ -153,7 +156,7 @@ function ccat_website_context($id,$query,$current='',$topic=null) {
         $branch=false;
         foreach ($subject as $term) if (strlen($term)>2 && stripos(wp_parse_url($url,PHP_URL_PATH)?:'',$term)!==false) $branch=true;
         foreach ($chunks as $index=>$chunk) {
-            $score = $url===$current ? 3 : 0;
+            $score = $url===$current ? 5 : 0;
             foreach ($terms as $term) {
                 if (strlen($term)<2) continue;
                 $score += min(4,substr_count(strtolower($chunk),$term)) + (stripos($url,$term)!==false ? 2 : 0);
@@ -167,5 +170,10 @@ function ccat_website_context($id,$query,$current='',$topic=null) {
         }
     }
     usort($candidates,function ($a,$b) {return ($b['score']<=>$a['score']) ?: ($a['index']<=>$b['index']);});
-    return implode("\n\n",array_column(array_slice($candidates,0,12),'text'));
+    $best=array_column(array_slice($candidates,0,16),'text');
+    if ($current) {
+        $onPage=array_filter($candidates,static fn($x)=>str_starts_with($x['text'],$current."\n"));
+        $best=array_unique(array_merge(array_column(array_slice($onPage,0,3),'text'),$best));
+    }
+    return implode("\n\n",$best);
 }

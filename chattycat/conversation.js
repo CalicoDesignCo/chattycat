@@ -14,6 +14,7 @@
     const origin = document.body.dataset.origin;
     const fresh = () => ({session:crypto.randomUUID(), turns:[], draft:''});
     let conversation = fresh();
+    let diagnostic = null;
     const reset = document.getElementById('new-chat');
     const routes = JSON.parse(document.body.dataset.routes||'{}');
     const words=JSON.parse(document.body.dataset.words||'{}');
@@ -115,6 +116,34 @@
             } else line.textContent = turn.text;
             log.append(line);
         }
+        const details=document.getElementById('ccat-diagnostic');
+        if (details) {
+            details.hidden=!diagnostic;
+            const list=details.querySelector('dl');
+            list.replaceChildren();
+            for(const [key,value] of Object.entries(diagnostic||{})){
+                const title=document.createElement('dt'), content=document.createElement('dd');
+                title.textContent=key;
+                content.textContent=value;
+                list.append(title,content);
+            }
+        }
+        const latest=conversation.turns.at(-1);
+        if (latest?.role==='assistant' && Array.isArray(latest.choices) && latest.choices.length && !conversation.pending) {
+            const group=document.createElement('div');
+            group.className='choices';group.setAttribute('role','group');
+            group.setAttribute('aria-label',words.follow_choices||'Suggested replies');
+            for (const label of latest.choices.slice(0,5)) {
+                const b=document.createElement('button');
+                b.type='button';b.textContent=label;
+                b.addEventListener('click',()=>{
+                    if(conversation.pending || latest!==conversation.turns.at(-1))return;
+                    field.value=label;form.requestSubmit();
+                });
+                group.append(b);
+            }
+            log.append(group);
+        }
         field.value = conversation.draft;
         reset.hidden = !conversation.turns.length && !conversation.pending && !field.value;
         if (starters) starters.hidden = Boolean(conversation.turns.length || conversation.pending);
@@ -123,9 +152,10 @@
         if (retry) retry.hidden = !last || send.disabled;
         status.textContent = send.disabled ? words.waiting : '';
     }
-    function finish(id, text, action='',tag='') {
+    function finish(id, text, action='',tag='',extra={}) {
         if (conversation.pending?.id !== id) return;
-        conversation.turns.push({role:'assistant',text:mask(text,false),action,tag});
+        diagnostic=extra.diagnostics||null;
+        conversation.turns.push({role:'assistant',text:mask(text,false),action,tag,choices:extra.choices||[]});
         conversation.turns = conversation.turns.slice(-100);
         delete conversation.pending;
         render();
@@ -143,7 +173,7 @@
         while (conversation.pending?.id === id && Date.now() - started < 45000) {
             try {
                 const result = await request({lookup:id});
-                if (result.answer) return finish(id, result.answer, result.action,result.tag);
+                if (result.answer) return finish(id, result.answer, result.action,result.tag,result);
             } catch { /* Retry while the original request completes. */ }
             await new Promise(resolve => setTimeout(resolve,2000));
         }
@@ -176,7 +206,7 @@
         finally { retry.disabled = false; }
     });
     reset.addEventListener('click', () => {
-        conversation=fresh();
+        conversation=fresh();diagnostic=null;
         last=null;
         render();
         notify('ccat:state');
@@ -196,6 +226,7 @@
         if (!question || conversation.pending) return;
         const id = crypto.randomUUID();
         last = null;
+        diagnostic=null;
         conversation.pending = {id, started:Date.now()};
         conversation.turns.push({role:'visitor', text:question});
         conversation.draft = '';
@@ -208,7 +239,7 @@
             if (conversation.pending?.id !== id) return;
             if (result.pending) return recover(conversation.pending);
             if (retry && result.answer) last = {payload,answer:result.answer,action:result.action};
-            finish(id, result.answer || result.message || words.again,result.action,result.tag);
+            finish(id, result.answer || result.message || words.again,result.action,result.tag,result);
         } catch { if (conversation.pending?.id === id) recover(conversation.pending); }
     });
     notify('ccat:ready');

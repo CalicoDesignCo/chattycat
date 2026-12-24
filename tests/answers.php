@@ -48,3 +48,8 @@ check_answer(!ccat_draft_safe('We are by appointment only.',$selected),'advance 
 check_answer(!ccat_draft_safe('Appointments are required.',$selected),'no unsupported appointment requirement');
 check_answer(!ccat_draft_safe('No walk-ins.',$selected),'no unsupported walk-in policy');
 check_answer(ccat_draft_safe('Visits are by appointment only.',[['text'=>'By appointment only.']]),'keep an explicit appointment rule');
+check_answer(!ccat_blocked_task('Can you show me photos of your fleet?'),'let visitors find existing fleet photos');
+check_answer(ccat_blocked_task('Create new pictures of your fleet'),'keep image generation out of scope');
+check_answer(ccat_next_choice('Central','Choose Central or West') && !ccat_next_choice('Fake','Choose Central or West'),'offer only verified choices');
+check_answer(!ccat_next_choice('https://invalid.test/','https://invalid.test/'),'suggestions cannot supply URLs');
+check_answer(ccat_route_request(['topic'=>'hours','places'=>[]],$places,[])['choices']===['Central','North'],'configured branch buttons');

@@ -12,9 +12,15 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Knowledge and visibility
+
+Run **Knowledge Base → Sync Now** after upgrading to build private Markdown snapshots. Previously selected pages remain available. **AI Visibility** checks local sitemap and robots files, lists new URLs for review and downloads the knowledge library. Preview each public page before choosing to serve it. Public Markdown and the optional llms.txt index are off by default and independent of the widget. ChattyCat checks for an existing index before enabling its own. Keep one index provider. There is no ranking guarantee.
+
+**Settings → Guardrails** adds private Markdown business restrictions and optional cost estimates with rates you provide. Template exports include restrictions only when checked. Preview shows source selection, model request counts and checks. Stats reports clarification outcomes. Recent context is limited to ten exchanges in the same thread and mode, filtered and capped at 12,000 bytes.
+
 ## Natural responses
 
-ChattyCat can combine approved FAQs, pages and documents into one conversational reply. WordPress checks the citations and sensitive details. A separate OpenAI request checks the proposed wording against the cited passages. Each generated reply can use two paid requests, both counted against the daily cap. Unverified drafts are withheld. Keep limitations near the facts they qualify and review the results in preview. Automated verification can make mistakes.
+ChattyCat can combine approved FAQs, pages and documents into one conversational reply. WordPress checks the citations and sensitive details. A separate OpenAI request checks the proposed wording against the cited passages. Each generated reply can use up to three paid requests with optional page retrieval, all counted against the daily cap. Unverified drafts are withheld. Keep limitations near the facts they qualify and review the results in preview. Automated verification can make mistakes.
 
 ## Conversation setup
 
@@ -40,6 +46,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.1.0** adds conversation context, suggested replies, source diagnostics, business restrictions and separate private and public Markdown.
 - **1.0.2** keeps cancellation help available after an incorrect topic classification and checks evidence for appointment rules.
 - **1.0.1** adds natural responses with source review and improves branch clarification, appointment-only schedules and cancellation handoffs.
 - **1.0.0** adds contextual follow-ups, booking and call actions, stronger evidence checks, New chat, one-click questions and optional limit emails.

@@ -6,7 +6,7 @@ function ccat_verify_admin() {
 }
 add_action('admin_enqueue_scripts',function(){
     $page=$_GET['page']??'';
-    if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-inbox','ccat-security'],true) || !current_user_can('manage_options')) return;
+    if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-visibility','ccat-inbox','ccat-security'],true) || !current_user_can('manage_options')) return;
     if ($page==='chattycat') {
         wp_enqueue_media();
         wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
@@ -20,7 +20,7 @@ function ccat_head($title,$page) {
     $status=$c['preview']?'Private preview':($c['enabled']?'Public chat':'Chat off');
     echo '<div class="wrap cat-dash" data-nonce="'.esc_attr(wp_create_nonce('ccat_panel')).'"><div class="cat-mast"><div class="cat-brand"><span class="dashicons dashicons-format-chat"></span> ChattyCat</div><span class="cat-state">'.esc_html($status).'</span></div>';
     echo '<h1>'.esc_html($title).'</h1><nav class="cat-nav" aria-label="ChattyCat">';
-    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-inbox'=>'Conversations','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
+    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-visibility'=>'AI Visibility','ccat-inbox'=>'Conversations','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
         echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
     echo '</nav>';
     if (isset($_GET['saved'])) echo '<div class="cat-success" role="status">Changes saved.</div>';
@@ -53,7 +53,8 @@ function ccat_settings_page() {
     <form id="ccat-config" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_save'); ?>
     <input type="hidden" name="action" value="ccat_save"><input type="hidden" name="dashboard" value="1">
-    <div class="cat-tabs"><?php foreach (['general'=>'General','actions'=>'Booking &amp; Actions','design'=>'Design','copy'=>'Widget text','email'=>'QA email','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
+    <div class="cat-tabs"><?php foreach (['general'=>'General','actions'=>'Booking &amp; Actions','design'=>'Design','copy'=>'Widget text','email'=>'QA email','guardrails'=>'Guardrails','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
+    <?php ccat_guard_panel($c); ?>
     <div data-panel="general"><section class="cat-card"><h2>Site and visibility</h2>
     <div class="cat-grid"><?php
     ccat_input('name','Business name',get_post_field('post_title',$id,'raw'));
@@ -62,7 +63,7 @@ function ccat_settings_page() {
     ?><div><?php
     ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
     ccat_input('limit_email','Admin alert email',$c['limit_email'],'email');
-    ?><small>AI replies can use two requests including review. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
+    ?><small>AI replies can use up to three requests including page selection and review. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);
@@ -129,6 +130,7 @@ function ccat_settings_page() {
     ?></div></section></div>
     <div data-panel="templates" hidden><section class="cat-card"><h2>Setup templates</h2>
     <p>Transfer design, labels, common questions, model, greeting, form type and instructions. Review client details before sharing. Site credentials, recipients, avatar, page URLs, retention and form IDs stay local.</p>
+    <label><input type="checkbox" id="ccat-include-rules"> Include business restrictions in export</label>
     <label><input type="checkbox" id="ccat-include-faq"> Include approved FAQs in export</label>
     <p><button type="button" class="button" id="ccat-export">Export template</button></p>
     <label>Upload template <input type="file" accept=".json,application/json" id="ccat-import"></label>

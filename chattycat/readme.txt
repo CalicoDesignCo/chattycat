@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,11 +21,17 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 4. Select public sources in Knowledge Base, add FAQ answers with qualifications on the same line, save and sync. Test the answers and contact route. Configure retention, privacy and reports before enabling public chat.
 5. Later stable releases appear under Dashboard > Updates. Click Check again to refresh. Administrators choose whether to use automatic updates.
 
+== Knowledge, privacy and visibility ==
+
+Sync Now builds structured Markdown from approved WordPress pages. Previous snapshots can still answer questions. AI Visibility lists sitemap candidates for review. Scans check a bounded number of same-site files and report robots rules. Crawlers and citations are never guaranteed. Keep an existing llms.txt provider if detected. Both public outputs start disabled. A published page must be individually selected. Updated pages require a successful sync. Remove approval or turn off publishing to withdraw copies and clear any external caches. Download private knowledge only to a secure location.
+
+AI can request up to three pages from a short index of approved sources in one additional lookup. Live refresh is optional and limited to one stale WordPress page per site per ten minutes. Settings > Guardrails supports private Markdown restrictions. Model-enforced instructions are fallible. Fixed actions are controlled separately by Booking & Actions. Admin diagnostics show checks and token estimates if rates have been entered. Statistics count an answer or route after a clarification, without inferring customer satisfaction.
+
 == Natural answers and usage ==
 
-ChattyCat can summarize several approved passages in its own words. The server matches the cited passages to the current site and checks numbers and destinations. A second OpenAI request checks the proposed answer against the cited evidence for relevance, support and safety. Unverified drafts are withheld. Review can still make mistakes. Test your FAQs and critical policies in administrator preview.
+ChattyCat can summarize several approved passages in its own words. The server matches the cited passages to the current site and checks numbers and destinations. A separate OpenAI request checks the proposed answer against the cited evidence for relevance, support and safety. Unverified drafts are withheld. Review can still make mistakes. Test your FAQs and critical policies in administrator preview.
 
-A generated factual reply can use two paid requests, both counted against the daily limit. An insufficient remaining budget can prevent review. Configured booking, contact and location actions run locally without OpenAI.
+A generated factual reply can use up to three paid requests with optional page retrieval, all counted against the daily limit. An insufficient remaining budget can prevent review. Configured booking, contact and location actions run locally without OpenAI.
 
 == Conversation and booking ==
 
@@ -52,11 +58,15 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 == External services ==
 
 * Adding an enabled Google Doc authorizes the server to retrieve the public document from docs.google.com and Google text export servers. ChattyCat stores its copy locally and may send relevant text to OpenAI. Google receives the request for the selected document. See https://policies.google.com/terms and https://policies.google.com/privacy.
-* When a question needs AI, WordPress sends the question, relevant approved text, guidance, selected page context, local time and recent conversation context to OpenAI. For review, WordPress sends the resolved question, local time, proposed answer, intent and cited passages to the same provider. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
+* When a question needs AI, WordPress sends the question, relevant approved text, guidance, selected page context, local time and up to ten recent exchanges (12,000 bytes), a bounded page directory and any private business restrictions to OpenAI. For review, WordPress sends the resolved question, local time, proposed answer, intent, prior topic, business restrictions and cited passages to the same provider. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
 * WordPress contacts api.github.com to check releases and github.com to download the selected update. These requests do not include chat transcripts or the OpenAI key. See https://docs.github.com/en/site-policy/github-terms/github-terms-of-service and https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement.
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 1.1.0 =
+* Adds ten-turn context, verified choices, clarification tracking, preview diagnostics and private business restrictions.
+* Adds a Markdown library with an opt-in public channel, sitemap discovery and crawler checks.
 
 = 1.0.2 =
 * Offer team help when the model mistakes a booking cancellation for an unrelated request.

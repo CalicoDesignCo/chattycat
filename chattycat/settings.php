@@ -35,6 +35,7 @@ add_action('admin_menu',function () {
     add_menu_page('ChattyCat','ChattyCat','manage_options','chattycat','ccat_settings_page','dashicons-format-chat');
     add_submenu_page('chattycat','Settings','Settings','manage_options','chattycat','ccat_settings_page');
     add_submenu_page('chattycat','Knowledge Base','Knowledge Base','manage_options','ccat-knowledge','ccat_library_page');
+    add_submenu_page('chattycat','AI Visibility','AI Visibility','manage_options','ccat-visibility','ccat_visibility_page');
     add_submenu_page('chattycat','ChattyCat Stats','Stats','manage_options','ccat-stats','ccat_stats_page');
 });
 add_action('admin_post_ccat_save',function () {
@@ -66,6 +67,8 @@ function ccat_save_settings($data) {
     if ($config['inbox'] && !is_email($config['inbox'])) return new WP_Error('inbox','Enter one valid inbox address.');
     $config['model'] = trim($data['model'] ?? '');
     if (!preg_match('/^gpt-[a-z0-9.-]+$/D',$config['model'])) return new WP_Error('model','Enter a GPT text model ID.');
+    $guard=ccat_guard_save($config,$data,$prior);
+    if (is_wp_error($guard)) return $guard;
     $config['enabled'] = !empty($data['enabled']);
     $config['preview'] = !empty($data['preview']);
     if ($config['enabled'] && $config['preview']) return new WP_Error('mode','Choose either administrator preview or public chat.');

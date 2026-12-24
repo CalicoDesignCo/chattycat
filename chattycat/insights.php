@@ -4,7 +4,7 @@ function ccat_activity(){global $wpdb;return $wpdb->prefix.'ccat_metrics';}
 function ccat_clicks(){global $wpdb;return $wpdb->prefix.'ccat_clicks';}
 add_action('init',function(){
     global $wpdb;
-    if (get_option('ccat_metric_schema')==='3') return;
+    if (get_option('ccat_metric_schema')==='4') return;
     require_once ABSPATH.'wp-admin/includes/upgrade.php';
     $activity=ccat_activity(); $clicks=ccat_clicks(); $charset=$wpdb->get_charset_collate();
     dbDelta("CREATE TABLE $activity (
@@ -12,6 +12,7 @@ add_action('init',function(){
         gap varchar(20) NOT NULL DEFAULT '',
         preview tinyint NOT NULL DEFAULT 0,
         review tinyint NOT NULL DEFAULT 0,
+        dialogue varchar(16) NOT NULL DEFAULT '',
         guard_event varchar(20) NOT NULL DEFAULT '',
         KEY guard_recent (guard_event,turn_id),
         PRIMARY KEY  (turn_id)
@@ -26,7 +27,7 @@ add_action('init',function(){
         KEY by_time (created)
     ) $charset;");
     foreach ([$activity,$clicks] as $table) if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table) return;
-    if ($wpdb->get_var("SHOW COLUMNS FROM $activity LIKE 'review'") && $wpdb->get_var("SHOW COLUMNS FROM $activity LIKE 'guard_event'")) update_option('ccat_metric_schema','3',false);
+    if ($wpdb->get_var("SHOW COLUMNS FROM $activity LIKE 'review'") && $wpdb->get_var("SHOW COLUMNS FROM $activity LIKE 'guard_event'") && $wpdb->get_var("SHOW COLUMNS FROM $activity LIKE 'dialogue'")) update_option('ccat_metric_schema','4',false);
 });
 function ccat_click_tag($turn,$session) {
     return $turn.'.'.hash_hmac('sha256',$turn.'|'.$session,wp_salt('nonce'));
@@ -91,7 +92,8 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     global $wpdb;
     $table=ccat_table();$a=ccat_activity();$clicks=ccat_clicks();
     $zone=ccat_zone();
-    $stats=['chats'=>0,'messages'=>0,'daily'=>[],'clicks'=>[],'keywords'=>[],'gaps'=>[],'logs'=>[]];
+    $pending=[];$stats=['asked'=>0,'resolved'=>0,'escalated'=>0,'unresolved'=>0];
+    $stats+=['chats'=>0,'messages'=>0,'daily'=>[],'clicks'=>[],'keywords'=>[],'gaps'=>[],'logs'=>[]];
     if ($client) $stats+=['topics'=>[],'needs'=>[],'followups'=>0,'flags'=>0,'open'=>0];
     $day=(new DateTimeImmutable('@'.$from))->setTimezone($zone)->setTime(0,0);
     while ($day->getTimestamp()<$to && count($stats['daily'])<367) {
@@ -104,7 +106,7 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
         $scopeSql.=$ids?$wpdb->prepare(" AND t.recipient IN (".implode(',',array_fill(0,count($ids),'%s')).")",$ids):" AND 1=0";
     }
     $bounds=[gmdate('Y-m-d H:i:s',$from),gmdate('Y-m-d H:i:s',$to)];
-    $extra=$logs?',t.answer':'';
+    $extra=($logs?',t.answer':'').(get_option('ccat_metric_schema')==='4'?',m.dialogue':",'' AS dialogue");
     $stop=array_flip(explode(' ','the and how what why who are can you your have has had with for does did where from there that about them when could would this please want need any get into which will more some our they not was were per one now let yes like should tell know thank thanks help hello much also may just really very those these their yours his she him her its out but all then than been being through here other'));
     $sessions=[];$cursor=0;
     do {
@@ -122,6 +124,15 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
                 ccat_client_classify($stats,$row,$id);
                 continue;
             }
+            if ($row->dialogue==='ask') {
+                if (empty($pending[$id])) $stats['asked']++;
+                $pending[$id]=true;
+            } else {
+                if (isset($pending[$id]) && $row->dialogue==='answered' && !$row->gap) $stats['resolved']++;
+                if ($row->dialogue==='escalated') $stats['escalated']++;
+                unset($pending[$id]);
+            }
+            if ($row->gap) $stats['unresolved']++;
             $row->question=ccat_mask($row->question);
             if ($logs) {
                 $row->answer=ccat_mask($row->answer,false);
@@ -175,6 +186,9 @@ function ccat_stats_page() {
     echo '</div><section class="cat-card"><h2>Unique chats by day</h2><div class="cat-chart" tabindex="0" role="list" aria-label="Daily unique conversations">';
     $max=max(1,max($s['daily']?:[0]));
     foreach ($s['daily'] as $day=>$n) printf('<div role="listitem" title="%s" aria-label="%s"><b>%d</b><i style="height:%dpx;opacity:%s"></i><small>%s</small></div>',esc_attr($day.' · '.$n),esc_attr($day.' · '.$n.' chats'),$n,round(138*$n/$max),$n?'1':'.2',esc_html(substr($day,5)));
+    echo '</div></section>';
+    echo '<section class="cat-card"><h2>Clarifications</h2><p>Since 1.1.0 · Consecutive questions count as one clarification. A resolution is an answer or route after clarification in this period. This measures bot behavior, not visitor satisfaction.</p><div class="cat-kpis">';
+    foreach (['asked'=>'Clarifications','resolved'=>'Answered after asking','escalated'=>'Escalated','unresolved'=>'Unresolved questions'] as $key=>$label) echo '<div class="cat-kpi">'.$label.'<b>'.number_format_i18n($s[$key]).'</b></div>';
     echo '</div></section>';
     ccat_gap_panel($s['gaps'],$d,$scope);
     echo '<div class="cat-halves">';

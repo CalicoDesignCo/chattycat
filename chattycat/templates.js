@@ -16,6 +16,7 @@
     document.getElementById('ccat-export').addEventListener('click', () => {
         const settings = {};
         for (const name of [...fields,...optional]) settings[name] = input(name).type==='checkbox'?String(+input(name).checked):input(name).value;
+        if (document.getElementById('ccat-include-rules')?.checked) settings.restrictions=input('restrictions').value;
         if (document.getElementById('ccat-include-faq').checked) settings.faq = input('faq').value;
         try {normalizeColors(settings)} catch {
             result.textContent='Correct the highlighted hex color in Design before exporting.';
@@ -37,7 +38,7 @@
             const keys = Object.keys(settings);
             normalizeColors(settings);
             if (format !== 'chattycat-1' || !fields.every(name => keys.includes(name)) ||
-                !keys.every(name => [...fields,...optional,'faq'].includes(name) && typeof settings[name] === 'string') ||
+                !keys.every(name => [...fields,...optional,'faq','restrictions'].includes(name) && typeof settings[name] === 'string') ||
                 !/^#[a-f0-9]{6}$/i.test(settings.color) || !/^\d{1,4}$/.test(settings.delay) ||
                 Number(settings.delay)>3600 || !['gravity','elementor','link'].includes(settings.provider) ||
                 !/^gpt-[a-z0-9.-]+$/.test(settings.model)) throw Error();
@@ -54,7 +55,7 @@
                 document.getElementById('cat-import-review').hidden=false;
                 form.dispatchEvent(new Event('change'));
             }
-            result.textContent = 'Template loaded for review. Check instructions, questions, contact form and business details before saving.';
+            result.textContent = 'Template loaded for review. Review Guardrails, instructions, questions, contact form and business details before saving.';
         } catch {
             result.textContent = 'Choose a valid ChattyCat JSON template under 256 KB.';
         }
