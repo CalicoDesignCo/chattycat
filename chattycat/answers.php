@@ -112,7 +112,12 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     if ($selection===null) return ccat_response(ccat_say('offline'))+$event;
     $intent=$selection['intent']??'general';
     if (!in_array($intent,['general','price','quote','booking','clarify','unrelated','unknown'],true)) return $fallback+$event;
-    if ($intent==='unrelated') return ccat_response(ccat_say('unrelated'))+$event;
+    if ($intent==='unrelated') {
+        // Missing instructions for an existing booking are still a support
+        // request. Never execute a change or disclose an unverified policy.
+        if ($policyHelp && preg_match('/\b(?:bookings?|reservations?|appointments?|rides?|trips?|orders?|tickets?)\b/iu',$question)) return $fallback+$event;
+        return ccat_response(ccat_say('unrelated'))+$event;
+    }
     $draft=$selection['answer']??$selection['quote']??null;
     if (!is_string($draft)) return $fallback+$event;
     if (ccat_sensitive($draft,false) || ccat_protected_request($draft)) return $fallback+['event'=>'output'];

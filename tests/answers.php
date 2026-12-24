@@ -44,3 +44,7 @@ check_answer(!ccat_draft_safe('The answer is correct.',[]),'require sources');
 $history=[(object)['question'=>'what about downtown?','answer'=>'Which location do you mean?'],(object)['question'=>'location','answer'=>'Central and North']];
 $branch=ccat_plan_request('Central',$places,$history);
 check_answer($branch['topic']==='location' && $branch['places']===['Central'],'preserve the original request through branch clarification');
+check_answer(!ccat_draft_safe('We are by appointment only.',$selected),'advance arrangements do not establish appointment-only hours');
+check_answer(!ccat_draft_safe('Appointments are required.',$selected),'no unsupported appointment requirement');
+check_answer(!ccat_draft_safe('No walk-ins.',$selected),'no unsupported walk-in policy');
+check_answer(ccat_draft_safe('Visits are by appointment only.',[['text'=>'By appointment only.']]),'keep an explicit appointment rule');

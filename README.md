@@ -40,6 +40,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.0.2** keeps cancellation help available after an incorrect topic classification and checks evidence for appointment rules.
 - **1.0.1** adds natural responses with source review and improves branch clarification, appointment-only schedules and cancellation handoffs.
 - **1.0.0** adds contextual follow-ups, booking and call actions, stronger evidence checks, New chat, one-click questions and optional limit emails.
 - **0.9.0** adds Google Docs, first-setup Select All, a streamlined content picker and scheduled client PDFs.

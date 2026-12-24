@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,10 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 1.0.2 =
+* Offer team help when the model mistakes a booking cancellation for an unrelated request.
+* Require evidence for appointment and walk-in rules, even when a service can be arranged in advance.
 
 = 1.0.1 =
 * Writes natural responses from multiple approved sources and checks generated answers against the evidence. Each AI call counts toward the daily limit.
