@@ -74,7 +74,9 @@ function ccat_clarify_reply($text,$choices=[]) {
 }
 function ccat_stuck($config) {
     $r=ccat_action_routes($config);
-    return ccat_response(ccat_say('unknown'),$r['human']?'human':($r['call']?'call':''),'knowledge')+['dialogue'=>'escalated'];
+    $reply=ccat_unknown_reply($config);
+    if(!$reply['action'])$reply['action']=$r['human']?'human':($r['call']?'call':'');
+    return $reply+['dialogue'=>'escalated'];
 }
 function ccat_finish_dialogue($reply,$plan,$config) {
     if (($reply['dialogue']??'')==='ask' && ($plan['pending']??0)>=2) return ccat_stuck($config);

@@ -1,14 +1,13 @@
-## ChattyCat by Calico Design 1.6.1
+## ChattyCat by Calico Design 1.7.0
 
-- In **Coverage → Review recommended**, select passages, a page or all matching recommendations. Use **Save and skip selected** or **Save and add selected for bot**. Adding passages refreshes each affected page once. Changed text and failures are flagged for review.
-- **Knowledge Base → Sync Now** shows discovery activity, a progress bar, a live count of successful syncs and a separate failure list. The summary stays visible after completion.
+* Open and close the chat panel smoothly from any of six positions. Set side and vertical margins in Design. The panel and thinking dots respect reduced motion.
+* Place a ChattyCat Button in Elementor and style it for desktop, tablet and mobile. Multiple buttons share one conversation. Settings can hide the bubble and timed greeting while Elementor is active.
+* Customize the waiting dots and the Message a human button in Design. When an answer is unavailable, the visitor can open the configured contact form or contact link.
 
-### Upgrading from 1.1.0
+### Setup and upgrades
 
-This release also includes the intervening updates to source discovery, full-library search, approved reference links, private testing logs, replay, custom corrections, information gaps, conversation management and the chat widget.
+Install **chattycat.zip** or choose **Update now** in WordPress. Back up the plugin and database first. The default bubble remains visible at the bottom right. Existing site settings, contact routes, knowledge sources and conversations carry over. There is no database migration in this release.
 
-Back up the site and database. Install **chattycat.zip**, review Knowledge Base selections, then run **Sync Now**. Eligible new public content can join scheduled refreshes automatically. Exclude pages for chatbot and public Markdown use independently. Publishing stays under AI Visibility.
+For a custom launcher, place **ChattyCat Button** in an Elementor page or shared template, verify it opens the chat, then optionally enable **Hide default chat bubble and timed greeting** in ChattyCat → Settings. Visitors need a button wherever you want them to start chatting. If Elementor is inactive the standalone bubble stays available. Set the position, margins, dot size and colors, and human contact button styling in **Settings → Design**.
 
-Existing conversation modes are preserved. New installations default to Core security only. Choose Standard checks under Settings → Guardrails to use private instructions, business restrictions and additional review. Test privately before turning on public chat.
-
-Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Local validation covers the packaged plugin on WordPress 6.8.13 with PHP 8.3, upgrade from 1.1.0, bulk review, sync failures and browser interaction. Model responses in automated tests are simulated.
+Requires WordPress 6.2+, PHP 8.0+, DOM and HTTPS. Elementor is optional.

@@ -73,7 +73,8 @@ function ccat_settings_page() {
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);
-    ?></div><p><a target="_blank" rel="noopener" href="<?php echo esc_url(home_url('/')); ?>">Open website ↗</a> · Preview replies stay local. The contact form is real.</p></section>
+    ccat_toggle('hide_bubble','Hide default chat bubble and timed greeting',$c);
+    ?></div><p>To open chat from a custom button, place the ChattyCat Button widget in Elementor. When Elementor is active, hiding the bubble leaves only your custom buttons available. Place a button on every page where visitors should be able to start a chat.</p><p><a target="_blank" rel="noopener" href="<?php echo esc_url(home_url('/')); ?>">Open website ↗</a> · Preview replies stay local. The contact form is real.</p></section>
     <section class="cat-card"><div class="cat-row"><h2>OpenAI connection</h2><span class="cat-tag"><?php echo $ready?'Key saved':'Key needed'; ?></span></div>
     <div class="cat-grid"><?php
     ccat_input('api_key','Project API key','','password','autocomplete="new-password" placeholder="'.($ready?'Leave blank to keep saved key':'Enter project key').'"');
@@ -170,11 +171,31 @@ function ccat_design_panel($c) {
     <?php ccat_toggle('text_launcher','Use a text button instead of the chat icon',$c); ?>
     <button type="button" id="cat-edit-launch" class="button-link">Edit “Chat now” in translations</button>
     <div class="cat-swatches"><?php ccat_color_input('color','Launcher and menu accent',$c['color']); ?></div>
+    </section><section class="cat-card"><h2>Bubble position</h2>
+    <p>Margins are measured from the selected edges. Center positions ignore the side margin. The widget adjusts to fit smaller screens.</p>
+    <div class="cat-grid"><?php
+    ccat_select('design[position]','Position',$design['position'],ccat_positions());
+    $sizing=static function($keys)use($design){
+        foreach($keys as $key){
+            $spec=ccat_dimensions()[$key];
+            ccat_input('design['.$key.']',$spec[0].' (px)',$design[$key],'number','required min="'.($spec[3]??0).'" max="'.$spec[2].'" step="1"');
+        }
+    };
+    $sizing(['edge_x','edge_y']); ?></div>
+    </section><section class="cat-card"><h2>Thinking dots</h2>
+    <p>Dots show that a reply is in progress. The waiting text in Widget text is read by screen readers.</p>
+    <div class="cat-grid"><?php $sizing(['dot_size']); ?></div>
+    <div class="cat-swatches"><?php ccat_color_input('design[dots_active]','Active dot',$design['dots_active']);ccat_color_input('design[dots_idle]','Inactive dots',$design['dots_idle']); ?></div>
+    </section><section class="cat-card"><h2>Message a human button</h2>
+    <p>Appears under an unknown answer when a human form or contact link is available. Edit its label in Widget text.</p>
+    <div class="cat-grid"><?php $sizing(['handoff_width','handoff_radius','handoff_x','handoff_y']); ?></div>
+    <div class="cat-swatches"><?php foreach(['bg'=>'Background','text'=>'Text','border'=>'Border','hover'=>'Hover background','hover_text'=>'Hover text','focus'=>'Focus ring'] as $k=>$label)
+        ccat_color_input('design[handoff_'.$k.']',$label,$design['handoff_'.$k]); ?></div>
     </section><section class="cat-card"><h2>Corner radius</h2>
     <p>Set each radius in pixels. Use 0 for square corners.</p>
     <div class="cat-grid"><?php
     foreach (ccat_dimensions() as $key=>[$label,,$max]) {
-        if (!str_ends_with($key,'_radius')) continue;
+        if ($key==='handoff_radius' || !str_ends_with($key,'_radius')) continue;
         ccat_input('design['.$key.']',$label.' (px)',$design[$key],'number','required min="0" max="'.$max.'" step="1"');
     }
     ?></div>
@@ -183,7 +204,7 @@ function ccat_design_panel($c) {
     ccat_input('design[form_button_width]','Border width (px)',$design['form_button_width'],'number','required min="0" max="8" step="1"');
     ccat_color_input('design[form_button_border]','Submit border color',$design['form_button_border']);
     ?></div></section><section class="cat-card"><h2>Typography</h2><p>Use the website font or a family already loaded by the site. Custom fonts use the family name.</p>
-    <?php foreach (['body'=>'Chat and menu','header'=>'Heading','form'=>'Human form'] as $k=>$label) {
+    <?php foreach (['body'=>'Chat and menu','header'=>'Heading','form'=>'Human form','handoff'=>'Message a human button'] as $k=>$label) {
         echo '<h3>'.$label.'</h3><div class="cat-grid">';
         ccat_select("design[{$k}_font]",'Family',$design[$k.'_font'],ccat_fonts());
         ccat_input("design[{$k}_custom]",'Custom family',$design[$k.'_custom']);
@@ -196,6 +217,7 @@ function ccat_design_panel($c) {
     ?></div><p>These buttons use the chat font. Edit the questions in Widget text.</p></section><section class="cat-card"><h2>Colors</h2>
     <p>Type or paste a hex value like #24364B, or select a swatch. Three-digit values also work.</p>
     <?php foreach (ccat_colors() as $heading=>$palette) {
+        if(isset($palette['dots_active']) || isset($palette['handoff_bg']))continue;
         echo '<h3>'.$heading.'</h3><div class="cat-swatches">';
         foreach ($palette as $k=>$v) {
             if ($k==='form_button_border') continue;
@@ -213,6 +235,8 @@ function ccat_design_panel($c) {
         <header></header>
         <div class="cat-mock-chat">
             <span>How much is it?</span><p></p><button type="button" class="cat-mock-quote" disabled></button>
+            <div class="cat-mock-wait" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <button type="button" class="cat-mock-handoff"></button>
             <div id="cat-starter-preview"></div>
             <div class="cat-mock-compose"><div class="cat-mock-field"></div><button type="button" class="cat-mock-send" disabled></button></div>
         </div>

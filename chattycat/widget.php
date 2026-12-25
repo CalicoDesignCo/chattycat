@@ -51,6 +51,21 @@ form input {border-radius:var(--cc-field-radius,8px)}
 #ccat-diagnostic summary{cursor:pointer;font-weight:600}
 #ccat-diagnostic dt{font-weight:700;margin-top:5px}
 #ccat-diagnostic dd{margin:0}
+#status.waiting{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;white-space:nowrap}
+#ccat-dots:not([hidden]){display:flex;align-items:center;gap:5px;padding:8px 16px;flex:none}
+#ccat-dots:not([hidden]) i{width:var(--cc-dot-size);height:var(--cc-dot-size);border-radius:50%;background:var(--cc-dots_idle);animation:ccat-think 1.25s ease-in-out infinite}
+#ccat-dots:not([hidden]) i:nth-child(2){animation-delay:.14s}
+#ccat-dots:not([hidden]) i:nth-child(3){animation-delay:.28s}
+#ccat-dots:not([hidden]) i:nth-child(4){animation-delay:.42s}
+#ccat-dots:not([hidden]) i:nth-child(5){animation-delay:.56s}
+@keyframes ccat-think{0%,58%,100%{background:var(--cc-dots_idle)}24%{background:var(--cc-dots_active)}}
+@media(prefers-reduced-motion:reduce){#ccat-dots:not([hidden]) i{animation:none}#ccat-dots:not([hidden]) i:nth-child(-n+3){background:var(--cc-dots_active)}}
+#log .handoff{display:block;max-width:100%;margin:9px 0 0;overflow-wrap:anywhere;white-space:normal;
+background:var(--cc-handoff_bg);color:var(--cc-handoff_text);border:var(--cc-handoff-width) solid var(--cc-handoff_border);
+border-radius:var(--cc-handoff-radius);padding:var(--cc-handoff-y) var(--cc-handoff-x);
+font:var(--cc-handoff-weight) var(--cc-handoff-size)/1.35 var(--cc-handoff-face)}
+#log .handoff:hover{background:var(--cc-handoff_hover);color:var(--cc-handoff_hover_text)}
+#log .handoff:focus-visible{outline:2px solid var(--cc-handoff_focus);outline-offset:2px}
 </style></head>
 <body data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
 <?php if(!empty($c13_test)): ?>
@@ -69,6 +84,7 @@ form input {border-radius:var(--cc-field-radius,8px)}
 <div id="log" role="log" aria-live="polite"></div>
 <?php if (!empty($preview_nonce)): ?><details id="ccat-diagnostic" hidden><summary>Answer diagnostics</summary><dl></dl></details><?php endif; ?>
 <div id="status" role="status"></div>
+<div id="ccat-dots" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
 <?php $starters=ccat_starters($cfg['starters']??''); if ($starters): ?>
 <div id="starters" hidden role="group" aria-label="<?php echo esc_attr($words['common']); ?>">
 <?php foreach ($starters as [$caption,$prompt]): ?>

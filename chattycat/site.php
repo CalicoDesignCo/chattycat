@@ -63,3 +63,11 @@ add_action('wp_footer',function () {
     $c13_grant=ccat13_grant();
     require __DIR__.'/launcher.php';
 });
+
+add_action('elementor/widgets/register',static function($manager) {
+    require_once __DIR__.'/elementor-button.php';
+    $manager->register(new CCat_Elementor_Button());
+});
+add_action('elementor/preview/enqueue_styles',static function(){
+    wp_enqueue_style('ccat-site',plugins_url('launcher.css',__FILE__),[],CCAT_PLUGIN_VERSION);
+});

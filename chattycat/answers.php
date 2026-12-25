@@ -39,6 +39,10 @@ function ccat_safe_material($text,$separator,&$removed) {
 function ccat_response($answer,$action='',$gap='') {
     return ['answer'=>$answer,'action'=>$action,'gap'=>$gap];
 }
+function ccat_unknown_reply($config,$text=null) {
+    $action=(ccat_form_ready($config) || ccat_contact_link($config))?'handoff':'';
+    return ccat_response($text??ccat_say('unknown'),$action,'knowledge');
+}
 function ccat_quote_request($question) {
     return (bool)preg_match('/\b(?:how much|how expensive|what do you charge|pricing|prices?|costs?|rates?|fares?|quotes?|estimates?|get a price|book(?:ing)?|reserve|reservations?|availability|available)\b/iu',$question);
 }
@@ -102,7 +106,7 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     if (ccat_sensitive($current,false)) { $current=''; $removed=true; }
     $docs=ccat_safe_material($docs,"\n",$removed);
     $event=$removed?['event'=>'source']:[];
-    $fallback = ccat_response(ccat_say('unknown'),'','knowledge');
+    $fallback = ccat_unknown_reply($config);
     $sources=ccat_source_map($faq,$website,$docs);
     $policyHelp=(bool)preg_match('/\b(?:cancel\w*|refund\w*|reschedul\w*|change (?:a|my|the) (?:booking|reservation|appointment))\b/iu',$question);
     if ($policyHelp) {

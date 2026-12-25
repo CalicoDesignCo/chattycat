@@ -62,11 +62,33 @@
             path: location.pathname, contactReady: Boolean(action('human')), accent: root.style.getPropertyValue('--ccat-accent')
         }, hub.origin);
     }
-    function render() {
+    let opener=toggle, motion=null;
+    const triggers='button[data-ccat-launch]';
+    function showPanel(animate) {
+        motion?.cancel();
+        motion=null;
+        panel.inert=!state.open;
+        if (!animate || !panel.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            panel.hidden=!state.open;
+            return;
+        }
+        panel.hidden=false;
+        const rise=root.dataset.position.startsWith('top') ? -12 : 12;
+        const frames=[{opacity:0,transform:'translateY('+rise+'px) scale(.94)'},{opacity:1,transform:'none'}];
+        const current=panel.animate(state.open ? frames : frames.reverse(),{
+            duration:state.open ? 240 : 165,easing:state.open?'cubic-bezier(.18,.78,.28,1)':'ease-in'
+        });
+        motion=current;
+        current.onfinish=()=>{
+            if(motion===current){ panel.hidden=!state.open;motion=null; }
+        };
+    }
+    function render(animate=false) {
         if (test)state.view='chat';
         if (state.view === 'human' && !find('[data-view=human]')) state.view = 'choices';
         root.hidden = false;
-        panel.hidden = !state.open;
+        showPanel(animate);
+        for(const button of document.querySelectorAll(triggers)) button.setAttribute('aria-expanded',String(state.open));
         if (state.dismissed || state.open) teaser.hidden = true;
         toggle.setAttribute('aria-expanded', String(state.open));
         toggle.setAttribute('aria-label', state.open ? words.close : (find('.ccat-launch-label') ? words.launch : words.open));
@@ -81,10 +103,26 @@
         save();
     }
     function minimize() {
+        const wasOpen=state.open;
         state.open = false;
-        render();
-        toggle.focus();
+        render(wasOpen);
+        const back=opener.isConnected && !opener.hidden ? opener : document.querySelector(triggers) || toggle;
+        back.focus({preventScroll:true});
     }
+    function focusPanel(){
+        if (state.view==='choices') action('chat').focus({preventScroll:true});
+        else find('iframe:not([hidden])')?.focus({preventScroll:true});
+    }
+    document.addEventListener('click',event=>{
+        const button=event.target.closest(triggers);
+        if(!button)return;
+        opener=button;
+        const wasOpen=state.open;
+        state.dismissed=true;
+        state.open=true;
+        render(!wasOpen);
+        focusPanel();
+    });
     root.addEventListener('click', event => {
         const button = event.target.closest('button[data-action]');
         if (!button) return;
@@ -95,6 +133,8 @@
             contact.click();
             return;
         }
+        const wasOpen=state.open;
+        if(!wasOpen)opener=toggle;
         state.open = true;
         if (name === 'chat' || name === 'human') {
             state.fromChat = false;
@@ -104,9 +144,8 @@
             state.view = state.view === 'human' && state.fromChat ? 'chat' : 'choices';
             state.fromChat = false;
         }
-        render();
-        if (state.view === 'choices') action('chat').focus();
-        else find('iframe:not([hidden])').focus();
+        render(!wasOpen);
+        focusPanel();
     });
     root.addEventListener('keydown', event => {
         if (event.key === 'Escape') minimize();
@@ -141,7 +180,7 @@
         window.addEventListener('pageshow',ev=>{if(ev.persisted && !sessionStorage.getItem('ccat13:pilot')) location.reload()});
     }
     render();
-    if (!state.dismissed && action('open').lastElementChild.textContent.trim()) {
+    if (!toggle.hidden && !state.dismissed && action('open').lastElementChild.textContent.trim()) {
         const due = state.firstVisit + Number(root.dataset.delay) * 1000;
         setTimeout(() => {
             if (!state.dismissed && !state.open) teaser.hidden = false;

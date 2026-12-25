@@ -55,6 +55,9 @@ function ccat_record_click($req) {
     $row=$wpdb->get_row($wpdb->prepare("SELECT t.answer,r.action_name FROM $table t JOIN $receipts r ON r.turn_id=t.id WHERE t.id=%d AND t.session=%s AND t.bot=%d",$turn,$session,$bot->ID));
     if (!$row) return ccat_error('No matching reply.',404);
     $valid=$target==='quote' && $row->action_name==='quote';
+    if ($row->action_name==='handoff' && $target==='contact_team') {
+        $valid=isset(ccat_action_routes(ccat_site_config())['human']['contact_team']);
+    }
     if (!$valid && in_array($row->action_name,['book','call','human'],true)) {
         $valid=isset(ccat_action_routes(ccat_site_config())[$row->action_name][$target]);
     }

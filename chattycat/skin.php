@@ -6,7 +6,7 @@ function ccat_skin($c) {
     foreach (ccat_colors() as $group) foreach ($group as $k=>$v) {
         $css.='--cc-'.$k.':'.(sanitize_hex_color($design[$k])?:$v).';';
     }
-    foreach (['header','body','form'] as $k) {
+    foreach (['header','body','form','handoff'] as $k) {
         $family=$design[$k.'_font'];
         if ($family==='custom') $family=$design[$k.'_custom'];
         $family=preg_replace('/[^\pL\pN _-]/u','',$family);
@@ -14,7 +14,7 @@ function ccat_skin($c) {
         $css.='--cc-'.$k.'-size:'.(int)$design[$k.'_size'].'px;--cc-'.$k.'-weight:'.(int)$design[$k.'_weight'].';';
     }
     foreach (ccat_dimensions() as $key=>[,, $max]) {
-        $css.='--cc-'.str_replace('_','-',$key).':'.min($max,max(0,(int)$design[$key])).'px;';
+        $css.='--cc-'.str_replace('_','-',$key).':'.min($max,max(ccat_dimensions()[$key][3]??0,(int)$design[$key])).'px;';
     }
     return $css.'--cc-starter-size:'.(int)$design['starter_size'].'px;--cc-starter-weight:'.(int)$design['starter_weight'].';';
 }

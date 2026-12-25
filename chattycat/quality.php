@@ -77,12 +77,12 @@ function ccat13_corrected($rule,$sources,$context,$config,$token) {
     if(!$pool || !ccat_draft_safe($rule['answer'],$pool) || ccat14_private_echo($rule['answer'],$context)) {
         ccat_trace('review_path','Withheld before review');
         ccat_trace('checks','Correction or sources declined locally');
-        return ccat_response(ccat_say('unknown'),'','knowledge');
+        return ccat_unknown_reply($config);
     }
     ccat_trace('selected',implode(', ',array_keys($pool)).' '.$rule['source']);
     ccat_trace('review_path','Independent review · Custom Correction');
     if(!ccat_verify_draft($rule['answer'],$pool,$context,$config,$token,'general',min(12,ccat12_limits()['seconds']),true))
-        return ccat_response(ccat_say('unknown'),'','knowledge');
+        return ccat_unknown_reply($config);
     ccat_trace('outcome','Verified Custom Correction');
     return ccat_response($rule['source']?$rule['answer']."\n".$rule['source']:ccat15_linked($rule['answer'],$sources,[],$rule['question'],$config));
 }

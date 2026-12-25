@@ -12,7 +12,7 @@
             settings[name]='#'+(digits.length===3?digits.replace(/./g,c=>c+c):digits);
         }
     }
-    const optional=Array.from(form.elements).map(x=>x.name).filter(x=>/^(?:bot_name|welcome|starters|text_launcher|design\[[a-z_]+\]|words\[[a-z_]+\])$/.test(x));
+    const optional=Array.from(form.elements).map(x=>x.name).filter(x=>/^(?:bot_name|welcome|starters|text_launcher|hide_bubble|design\[[a-z_]+\]|words\[[a-z_]+\])$/.test(x));
     document.getElementById('ccat-export').addEventListener('click', () => {
         const settings = {};
         for (const name of [...fields,...optional]) settings[name] = input(name).type==='checkbox'?String(+input(name).checked):input(name).value;

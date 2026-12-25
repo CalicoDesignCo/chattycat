@@ -40,6 +40,12 @@ Review the preselected public content on first setup. Saving an empty or partial
 
 **Stats → Client PDF reports** supports downloads for the selected dates and separate email delivery to individually addressed recipients. The default schedule covers the previous month on the 2nd at 8 AM local time. Enable it explicitly. Client reports summarize retained public traffic without transcripts. The WordPress host generates PDFs locally and needs writable temporary storage.
 
+## Launchers and contact options
+
+Use Settings → Design to choose the top or bottom edge and left, center or right alignment. Centered positions ignore the side margin. Set the dot size and active and inactive colors, then preview the contact button typography, colors, border, padding and radius. The waiting text remains available to screen readers. A missing answer can offer the existing human contact route without opening a form automatically.
+
+In Elementor, drop **ChattyCat Button** into a page or shared template. Set the text, icon, responsive sizing, spacing, typography, border, shadow and interaction colors. All buttons open the same chat. After testing, you can hide the default bubble and timed greeting under Settings. Place a button on each page where visitors should be able to start a chat. The standard bubble stays available when Elementor is inactive.
+
 ## Updates and recovery
 
 The first updater-enabled version is **0.8.1**. If upgrading from an earlier standalone version, upload this ZIP once and select **Replace current with uploaded**. The installed path remains `chattycat/chattycat.php`. Later releases appear in **Dashboard → Updates**. Use **Check again** for a fresh lookup. Automatic installation is a per-site WordPress choice. No GitHub token is required on client websites.
@@ -52,6 +58,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.7.0** adds animated opening and closing, the Elementor button and optional bubble, six positions with margins, thinking dots and a configurable contact button for unknown answers.
 - **1.6.1** adds bulk review decisions, automatic page sync after approval and visible progress and failure counts during refresh.
 - **1.2.0 through 1.6.0** bring full-library ranking, separate public Markdown controls, automatic source discovery, private testing history, replay, corrections, conversation modes, improved source links and progressively displayed replies. See [the detailed changelog](chattycat/readme.txt).
 - **1.1.0** adds conversation context, suggested replies, source diagnostics, business restrictions and separate private and public Markdown.

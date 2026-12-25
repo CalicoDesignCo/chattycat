@@ -203,3 +203,15 @@
 #cc161-failures ul{max-height:220px;overflow:auto}
 .cc161-failed span,#cc161-failures{color:#89381a}
 @media(max-width:782px){.cc161-tools .button{flex:1 0 100%}.cc161-source,.cc16-reviews>.cc161-passage{padding-left:32px}}
+
+.cat-mock-wait{display:flex;align-items:center;gap:5px;padding:8px 16px;flex:none}
+.cat-mock-wait i{width:var(--dot-size);height:var(--dot-size);border-radius:50%;background:var(--dots-idle);animation:ccat-think 1.25s ease-in-out infinite}
+.cat-mock-wait i:nth-child(2){animation-delay:.14s}
+.cat-mock-wait i:nth-child(3){animation-delay:.28s}
+.cat-mock-wait i:nth-child(4){animation-delay:.42s}
+.cat-mock-wait i:nth-child(5){animation-delay:.56s}
+@keyframes ccat-think{0%,58%,100%{background:var(--dots-idle)}24%{background:var(--dots-active)}}
+@media(prefers-reduced-motion:reduce){.cat-mock-wait i{animation:none}.cat-mock-wait i:nth-child(-n+3){background:var(--dots-active)}}
+.cat-mock .cat-mock-handoff{display:block;width:auto;max-width:100%;margin:8px 0 12px;overflow-wrap:anywhere;line-height:1.35}
+.cat-mock .cat-mock-handoff:hover{background:var(--handoff-hover)!important;color:var(--handoff-hover_text)!important}
+.cat-mock .cat-mock-handoff:focus-visible{outline:2px solid var(--handoff-focus);outline-offset:2px}

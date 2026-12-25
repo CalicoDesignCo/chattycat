@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 function ccat_defaults() {
     return [
-        'conversation_mode'=>'security', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'words'=>[],'design'=>[],
+        'conversation_mode'=>'security', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'hide_bubble'=>0,'words'=>[],'design'=>[],
         'sync'=>'daily','sync_time'=>'03:00','sync_weekday'=>1,'sync_day'=>1,
         'expires'=>0,'key_months'=>0,'key_start'=>0,'keep_months'=>12,'keep_count'=>5000,
         'starters'=>'','form_widget'=>'',
@@ -89,6 +89,8 @@ function ccat_mask($text,$visitor=true) {
 function ccat_colors() {
     return [
         'Launcher and flyout'=>['bubble'=>'#ffffff','flyout'=>'#ffffff','flyout_text'=>'#171717','focus'=>'#2472ca'],
+        'Thinking dots'=>['dots_active'=>'#116756','dots_idle'=>'#c4d5d3'],
+        'Message a human button'=>['handoff_bg'=>'#193a3b','handoff_text'=>'#ffffff','handoff_border'=>'#193a3b','handoff_hover'=>'#116756','handoff_hover_text'=>'#ffffff','handoff_focus'=>'#2472ca'],
         'Panel and menu'=>['header'=>'#090909','heading'=>'#ffffff','surface'=>'#ffffff','text'=>'#171717','muted'=>'#575757','border'=>'#d6dbe2','card'=>'#ffffff'],
         'Common question buttons'=>['starter_bg'=>'#505763','starter_text'=>'#ffffff','starter_border'=>'#505763','starter_hover'=>'#303743','starter_hover_text'=>'#ffffff'],
         'Conversation'=>['bot_bg'=>'#f3f3f3','bot_text'=>'#181818','user_bg'=>'#e7edf5','user_text'=>'#171717','links'=>'#155889','field'=>'#ffffff','field_text'=>'#171717','hint'=>'#626a74','send_bg'=>'#141414','send_text'=>'#ffffff','cta_text'=>'#ffffff','cta_bg'=>'#141414'],
@@ -105,8 +107,19 @@ function ccat_hex($input) {
     return '#'.$digits;
 }
 // Each value describes its control, default pixel value and allowed maximum.
+function ccat_positions(){
+    return ['bottom-right'=>'Bottom right','bottom-left'=>'Bottom left','bottom-center'=>'Bottom center',
+        'top-right'=>'Top right','top-left'=>'Top left','top-center'=>'Top center'];
+}
 function ccat_dimensions() {
     return [
+        'edge_x'=>['Side margin',20,500],
+        'edge_y'=>['Top or bottom margin',18,500],
+        'dot_size'=>['Dot diameter',8,24,3],
+        'handoff_width'=>['Border width',1,8],
+        'handoff_radius'=>['Corner radius',16,100],
+        'handoff_x'=>['Horizontal padding',12,48],
+        'handoff_y'=>['Vertical padding',6,32],
         'launcher_radius'=>['Text launcher',28,100],
         'icon_radius'=>['Chat icon',29,100],
         'choice_radius'=>['Menu buttons',10,100],
@@ -122,7 +135,9 @@ function ccat_dimensions() {
 function ccat_design($cfg) {
     $defaults=array_merge(...array_values(ccat_colors()));
     $defaults['form_button']=$defaults['cta_bg']=$cfg['color']??'#141414';
-    foreach (['header','body','form'] as $area) $defaults+=[$area.'_font'=>'inherit',$area.'_custom'=>'',$area.'_size'=>13,$area.'_weight'=>$area==='header'?600:400];
+    $defaults['position']='bottom-right';
+    foreach (['header','body','form','handoff'] as $area) $defaults+=[$area.'_font'=>'inherit',$area.'_custom'=>'',$area.'_size'=>13,$area.'_weight'=>$area==='header'?600:400];
+    $defaults['handoff_weight']=600;
     $defaults['form_button_border']=$cfg['design']['form_button']??$defaults['form_button'];
     $defaults+=['starter_size'=>13,'starter_weight'=>600];
     foreach (ccat_dimensions() as $key=>$spec) $defaults[$key]=$spec[1];
@@ -149,7 +164,7 @@ function ccat_save_more(&$c,$d,$prior) {
     }
     $c['zone']=$d['zone']??'site';
     if ($c['zone']!=='site' && !in_array($c['zone'],timezone_identifiers_list(),true)) return new WP_Error('zone','Choose a valid time zone.');
-    foreach (['text_launcher','include_logs','security_mail'] as $key) $c[$key]=empty($d[$key])?0:1;
+    foreach (['text_launcher','hide_bubble','include_logs','security_mail'] as $key) $c[$key]=empty($d[$key])?0:1;
     foreach (['bot_name','welcome'] as $key) $c[$key]=sanitize_text_field($d[$key]??'');
     $id=absint($d['avatar_id']??0);
     if ($id && !wp_attachment_is_image($id)) return new WP_Error('avatar','Select an image in the Media Library.');
@@ -164,10 +179,15 @@ function ccat_save_more(&$c,$d,$prior) {
     $dimensions=ccat_dimensions();
     foreach (ccat_design($prior) as $k=>$value) {
         $v=$d['design'][$k]??$value;
-        if (str_ends_with($k,'_font')) $design[$k]=isset(ccat_fonts()[$v])?$v:'inherit';
+        if ($k==='position') {
+            if(!is_string($v) || !isset(ccat_positions()[$v]))return new WP_Error('position','Choose a valid chat position.');
+            $design[$k]=$v;
+        }
+        elseif (str_ends_with($k,'_font')) $design[$k]=isset(ccat_fonts()[$v])?$v:'inherit';
         elseif (isset($dimensions[$k])) {
             [$label,,$max]=$dimensions[$k];
-            if (!ctype_digit((string)$v) || (int)$v>$max) return new WP_Error('dimensions',$label.' must be a whole number between 0 and '.$max.' pixels.');
+            $min=$dimensions[$k][3]??0;
+            if (!is_scalar($v) || !ctype_digit((string)$v) || (int)$v<$min || (int)$v>$max) return new WP_Error('dimensions',$label.' must be a whole number between '.$min.' and '.$max.' pixels.');
             $design[$k]=(int)$v;
         }
         elseif (str_ends_with($k,'_size')) $design[$k]=min(28,max(12,(int)$v));

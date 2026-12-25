@@ -147,6 +147,13 @@ if(form){
   paint('.cat-mock-chat',d('surface'),d('text'));paint('span',d('user_bg'),d('user_text'));
   paint('p',d('bot_bg'),d('bot_text'),input('welcome').value||word('hello'));
   paint('.cat-mock-quote',d('cta_bg'),d('cta_text'),word('quote'));
+  paint('.cat-mock-handoff',d('handoff_bg'),d('handoff_text'),word('human'),'handoff');
+  const handoff=one('.cat-mock-handoff');
+  Object.assign(handoff.style,{border:d('handoff_width')+'px solid '+d('handoff_border'),borderRadius:d('handoff_radius')+'px',padding:d('handoff_y')+'px '+d('handoff_x')+'px'});
+  for(const k of ['hover','hover_text','focus'])handoff.style.setProperty('--handoff-'+k,d('handoff_'+k));
+  const dots=one('.cat-mock-wait');
+  dots.style.setProperty('--dot-size',d('dot_size')+'px');
+  for(const k of ['active','idle'])dots.style.setProperty('--dots-'+k,d('dots_'+k));
   paint('.cat-mock-field',d('field'),d('hint'),word('placeholder'));
   paint('.cat-mock-send',d('send_bg'),d('send_text'),word('send'));
   paint('.cat-mock-human',d('form_bg'),d('form_text'),'','form');
@@ -158,7 +165,7 @@ if(form){
   one('.cat-mock-field').style.border='1px solid '+d('border');
   for(const el of many('.cat-mock-input'))Object.assign(el.style,{backgroundColor:d('form_field'),color:d('form_placeholder'),border:'1px solid '+d('form_border'),borderRadius:d('form_field_radius')+'px'});
   const launch=one('.cat-mock-launch');
-  launch.hidden=!input('text_launcher').checked;
+  launch.hidden=input('hide_bubble').checked||!input('text_launcher').checked;
   launch.textContent=word('launch');
   Object.assign(launch.style,{backgroundColor:val(input('color')),color:d('bubble'),fontFamily:font('body'),fontSize:d('body_size')+'px',borderRadius:d('launcher_radius')+'px'});
   const area=one('#cat-starter-preview');

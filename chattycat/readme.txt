@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 1.6.1
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -75,6 +75,11 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 1.7.0 =
+* Open and close the chat panel smoothly from any of six positions. Set side and vertical margins in Design. The panel and thinking dots respect reduced motion.
+* Place a ChattyCat Button in Elementor and style it for desktop, tablet and mobile. Multiple buttons share one conversation. Settings can hide the bubble and timed greeting while Elementor is active.
+* Customize the waiting dots and the Message a human button in Design. When an answer is unavailable, the visitor can open the configured contact form or contact link.
 
 = 1.6.1 =
 * Review recommendations in bulk. Select individual passages, all recommendations on a page or all matching the current filters. Keeping passages refreshes each affected page once.

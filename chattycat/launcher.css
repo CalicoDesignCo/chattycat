@@ -1,15 +1,37 @@
 #ccat-site {
     position: fixed;
     z-index: 2147483000;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    right: 20px;
-    display: grid;
-    justify-items: end;
+    --bar:0px;
+    --safe-x:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+    --x:max(var(--safe-x),min(var(--cc-edge-x,20px),max(0px,100vw - 300px)));
+    --y:min(var(--cc-edge-y,18px),max(0px,100dvh - 420px));
+    --top:max(var(--bar),env(safe-area-inset-top,0px));
+    --bottom:env(safe-area-inset-bottom,0px);
+    --anchor-x:right;
+    --anchor-y:bottom;
+    bottom:calc(var(--y) + var(--bottom));
+    right:var(--x);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    pointer-events:none;
+    max-height:calc(100vh - var(--y) - 10px);
+    max-height:calc(100dvh - var(--y) - var(--top) - var(--bottom) - 10px);
+    max-width:calc(100vw - var(--x) - max(10px,var(--safe-x)));
     gap: 16px;
     color: #171717;
     font: 16px/1.4 Arial, sans-serif;
     text-align: left;
 }
+body.admin-bar #ccat-site{--bar:var(--wp-admin--admin-bar--height,32px)}
+#ccat-site[data-position^="top"]{--anchor-y:top;bottom:auto;top:calc(var(--y) + var(--top))}
+#ccat-site[data-position^="top"] [data-action=toggle]{order:-1}
+#ccat-site[data-position^="top"] .ccat-teaser::after{top:-6px;bottom:auto}
+#ccat-site[data-position^="top"] [data-action=close]{transform:rotate(180deg)}
+#ccat-site[data-position$="left"]{--anchor-x:left;right:auto;left:var(--x);align-items:flex-start}
+#ccat-site[data-position$="left"] .ccat-teaser::after{left:22px;right:auto}
+#ccat-site[data-position$="center"]{--anchor-x:center;--x:max(10px,var(--safe-x));right:auto;left:50%;transform:translateX(-50%);align-items:center;max-width:calc(100vw - 2 * var(--x))}
+#ccat-site[data-position$="center"] .ccat-teaser::after{left:calc(50% - 7px);right:auto}
 #ccat-site [hidden], #ccat-site[hidden] { display: none !important; }
 #ccat-site * { box-sizing: border-box; }
 #ccat-site button {
@@ -19,11 +41,13 @@
     font: inherit;
     color: inherit;
 }
+#ccat-site > :is(button,section,div){pointer-events:auto}
 #ccat-site button:focus-visible { outline: 3px solid #2472ca; outline-offset: -3px; }
 #ccat-site [data-action=toggle] {
     background: var(--ccat-accent);
     color: white;
     border-radius: var(--cc-icon-radius,29px);
+    flex:none;
     width: 58px;
     height: 58px;
     display: grid;
@@ -34,7 +58,10 @@
     background: white;
     box-shadow: 0 8px 38px #0003;
     border-radius: 12px;
-    width: min(350px, 100vw - 40px);
+    width: min(350px, 100vw - 24px);
+    max-width:100%;
+    min-height:0;
+    transform-origin:var(--anchor-x) var(--anchor-y);
 }
 #ccat-site .ccat-teaser { position: relative; width: min(300px, 100vw - 40px); }
 #ccat-site .ccat-teaser::after {
@@ -47,7 +74,7 @@
     background: white;
     transform: rotate(45deg);
 }
-#ccat-site [data-action=open] { display: flex; gap: 12px; align-items: center; padding: 15px 38px 15px 12px; overflow-wrap: anywhere; }
+#ccat-site [data-action=open] { max-height:40dvh;overflow:auto;display: flex; gap: 12px; align-items: center; padding: 15px 38px 15px 12px; overflow-wrap: anywhere; }
 #ccat-site [data-action=dismiss] { position: absolute; top: 0; right: 0; font-size: 21px; padding: 5px 11px; }
 #ccat-site :is(img,[aria-hidden=true]:is(span)) {
     flex: none;
@@ -83,7 +110,7 @@
 #ccat-site a {color:var(--cc-links)}
 #ccat-site .ccat-teaser,#ccat-site .ccat-teaser::after {background:var(--cc-flyout);color:var(--cc-flyout_text)}
 #ccat-site [data-action=toggle] {color:var(--cc-bubble)}
-#ccat-site [data-action=toggle]:has(.ccat-launch-label) {width:auto;min-width:82px;max-width:min(280px,100vw - 42px);height:auto;min-height:50px;padding:12px 22px;border-radius:var(--cc-launcher-radius,28px);text-align:center;overflow-wrap:anywhere;font-weight:600}
+#ccat-site [data-action=toggle]:has(.ccat-launch-label) {width:auto;min-width:82px;max-width:min(280px,100%);height:auto;min-height:50px;padding:12px 22px;border-radius:var(--cc-launcher-radius,28px);text-align:center;overflow-wrap:anywhere;font-weight:600}
 #ccat-site button:focus-visible {outline-color:var(--cc-focus)}
 #ccat-site .ccat-choices button:hover {border-color:var(--ccat-accent)}
 #ccat-site .ccat-title strong {overflow-wrap:anywhere;min-width:0}
@@ -91,3 +118,10 @@
 #ccat-site .ccat-credit a {display:inline-block;font:inherit;font-size:12px;line-height:1.4;padding:8px 12px;color:var(--cc-muted);text-decoration:underline;text-underline-offset:2px}
 #ccat-site .ccat-credit a:is(:hover,:focus-visible) {color:var(--cc-links)}
 #ccat-site .ccat-credit a:focus-visible {outline:2px solid var(--cc-focus);outline-offset:-2px}
+
+.ccat-elementor{display:flex;justify-content:flex-start}
+.ccat-elementor button[data-ccat-launch]{display:inline-flex;align-items:center;justify-content:center;gap:.6em;max-width:100%;cursor:pointer;white-space:normal;overflow-wrap:anywhere;font:inherit;color:#fff;background:#193a3b;border:0 solid;border-radius:6px;padding:.75em 1.25em;transition:color .18s,background-color .18s,border-color .18s}
+.ccat-elementor button:focus-visible{outline:2px solid #2472ca;outline-offset:3px}
+.ccat-elementor .ccat-button-icon{display:inline-flex;line-height:1;flex:none}
+.ccat-elementor .ccat-button-icon svg{fill:currentColor;width:1em;height:1em}
+@media(prefers-reduced-motion:reduce){.ccat-elementor button[data-ccat-launch]{transition:none}}

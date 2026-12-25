@@ -119,6 +119,15 @@
     }
     // Restored turns only hold the action name. Destinations come from this site.
     function renderActions(line,turn) {
+        if (turn.action==='handoff' && contactReady && routes.human?.contact_team) {
+            const button=document.createElement('button');
+            button.type='button';
+            button.className='handoff';
+            button.textContent=words.human;
+            button.addEventListener('click',()=>{ track(turn,'contact_team'); notify('ccat:human'); });
+            line.append(button);
+            return;
+        }
         if (!['book','human','call'].includes(turn.action)) return;
         for (const [id,route] of Object.entries(routes[turn.action]||{})) {
             const link = Boolean(route.href);
@@ -261,6 +270,8 @@
         send.disabled = Boolean(conversation.pending);
         if(compare)compare.hidden=!pilot?.raw||!comparison||send.disabled;
         if (retry) retry.hidden = !last || send.disabled;
+        document.getElementById('ccat-dots').hidden=!send.disabled;
+        status.classList.toggle('waiting',send.disabled);
         status.textContent = send.disabled ? words.waiting : '';
     }
     function finish(id, text, action='',tag='',extra={}) {
