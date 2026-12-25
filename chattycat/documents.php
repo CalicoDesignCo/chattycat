@@ -106,7 +106,8 @@ function ccat_doc_text($url) {
     if (!$lines) throw new RuntimeException('No readable text found. Check the document.');
     return implode("\n",$lines);
 }
-function ccat_sync_doc($id,$url) {
+function ccat_sync_doc($id,$url,&$synced=null) {
+    $synced=false;
     if (get_post_type($id)!=='ccat_local_bot' || !isset(ccat_docs($id)[$url])) return 'Document is not enabled.';
     $key=ccat_doc_key($url);
     $old=get_post_meta($id,$key,true);
@@ -131,6 +132,7 @@ function ccat_sync_doc($id,$url) {
     if ($old==='') add_post_meta($id,$key,wp_slash($state),true);
     else update_post_meta($id,$key,wp_slash($state),$old);
     $current=get_post_meta($id,$key,true);
+    $synced=empty($state['error']) && !empty($state['success']) && $current==$state;
     return ccat_source_status(is_array($current)?$current:[]);
 }
 add_action('ccat_sync_doc','ccat_sync_doc',10,2);

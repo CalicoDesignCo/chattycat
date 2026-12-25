@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 function ccat_site_config() {
     $legacy = array_intersect_key((array)get_option('ccat_site_config',[]), array_flip(['greeting','delay','color','provider','avatar','form','contact']));
     $saved=get_option('ccat_local_config',null);
+    if(!isset($saved['conversation_mode']) && (is_array($saved) || (!get_option('ccat16_fresh') && ccat_bot_id())))$saved['conversation_mode']='reviewed';
     // Older sites without explicit limits had unlimited history. Do not start deleting on upgrade.
     if (is_array($saved)) $saved+=['keep_months'=>0,'keep_count'=>0];
     return wp_parse_args($saved??[], $legacy + [
@@ -35,6 +36,9 @@ add_action('admin_menu',function () {
     add_menu_page('ChattyCat','ChattyCat','manage_options','chattycat','ccat_settings_page','dashicons-format-chat');
     add_submenu_page('chattycat','Settings','Settings','manage_options','chattycat','ccat_settings_page');
     add_submenu_page('chattycat','Knowledge Base','Knowledge Base','manage_options','ccat-knowledge','ccat_library_page');
+    add_submenu_page('chattycat','Coverage','Coverage','manage_options','ccat-coverage','ccat12_coverage');
+    add_submenu_page('chattycat','Testing','Testing','manage_options','ccat-testing','ccat12_lab');
+    add_submenu_page('chattycat','Performance & Limits','Performance & Limits','manage_options','ccat-limits','ccat12_performance');
     add_submenu_page('chattycat','AI Visibility','AI Visibility','manage_options','ccat-visibility','ccat_visibility_page');
     add_submenu_page('chattycat','ChattyCat Stats','Stats','manage_options','ccat-stats','ccat_stats_page');
 });

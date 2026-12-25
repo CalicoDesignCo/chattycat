@@ -26,7 +26,7 @@ function ccat_page_text($html) {
         throw new RuntimeException('Page could not be read.');
     }
     $xpath = new DOMXPath($dom);
-    foreach ($xpath->query('//script|//style|//noscript|//nav|//footer|//form|//template|//svg|//*[@hidden]') as $node) {
+    foreach ($xpath->query('//script|//style|//noscript|//nav|//footer|//form|//template|//svg|//textarea|//input|//select|//button|//*[@hidden]|//*[@data-nosnippet]|//*[@aria-hidden="true"]') as $node) {
         $node->parentNode->removeChild($node);
     }
     // Calico review carousels contain guest comments, not approved business facts.
@@ -53,13 +53,14 @@ function ccat_page_text($html) {
     if ($text === '') throw new RuntimeException('No readable text.');
     return $text;
 }
-function ccat_sync_page($id, $url,$timeout=10) {
-    if (get_post_type($id)!=='ccat_local_bot' || !in_array($url,ccat_pages($id),true)) return 'Page is no longer selected.';
+function ccat_sync_page($id, $url,$timeout=10,&$synced=null) {
+    $synced=false;
+    if (get_post_type($id)!=='ccat_local_bot' || !ccat16_wanted($id,$url)) return 'Page is no longer selected.';
     $key = ccat_source_key($url);
     $old = get_post_meta($id,$key,true);
     $state = is_array($old) ? $old : [];
     $linked=get_post_meta($id,'_ccat_page_ids',true);
-    if (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url)) {
+    if (!ccat16_post_ok($linked[$url]??0,$url)) {
         delete_post_meta($id,$key);
         return 'Unavailable or no longer public. Scan again.';
     }
@@ -71,21 +72,34 @@ function ccat_sync_page($id, $url,$timeout=10) {
         if (stripos(wp_remote_retrieve_header($res,'content-type'),'text/html')!==0) throw new RuntimeException('Select an HTML page.');
         $body = wp_remote_retrieve_body($res);
         if (strlen($body)>2097152) throw new RuntimeException('Page exceeds the 2 MB download limit.');
+        if(preg_match('~<body[^>]*class=["\x27][^"\x27]*\b(?:logged-in|woocommerce-account|post-password-required)\b|class=["\x27]post-password-form|id=["\x27]wpadminbar~i',$body)){
+            $status=403;throw new RuntimeException('Protected or personalized response.');
+        }
         $state['text'] = ccat_page_text($body);
+        $state['v16']=1;
+        $state['source_url']=$url;
+        $state['source_id']=(int)($linked[$url]??0);
         [$state['title'],$state['markdown'],$visible]=ccat_clean_html($body);
-        $state['allow_public']=$visible && !preg_match('/\b(noindex|none|nosnippet|private|no-store)\b/i',implode(' ',(array)wp_remote_retrieve_header($res,'x-robots-tag')).' '.implode(' ',(array)wp_remote_retrieve_header($res,'cache-control')));
+        if(!$visible || preg_match('/\b(noindex|none|nosnippet)\b/i',(string)wp_remote_retrieve_header($res,'x-robots-tag'))){
+            $status=403;throw new RuntimeException('Indexing restricted by website.');
+        }
+        ccat12_public_snapshot($res,$visible,(int)($linked[$url]??0),$state);
+        $state['index']=ccat12_index($state);
         $state['revision']=isset($linked[$url])?get_post_field('post_modified_gmt',$linked[$url]):'';
         $state['success'] = time();
         $state['error'] = '';
     } catch (RuntimeException $error) {
+        $state=is_array($old)?$old:[];
+        if(isset($status) && in_array($status,[401,403,404,410],true)) $state=[];
         $state['error'] = $error->getMessage();
     }
     $state['attempt'] = time();
-    if (!in_array($url,ccat_pages($id),true)) return 'Page removed during sync.';
+    if (!ccat16_wanted($id,$url) || !ccat16_post_ok($linked[$url]??0,$url)) return 'Page removed during sync.';
     // A slower request must not overwrite a snapshot another worker has just saved.
     if ($old === '') add_post_meta($id,$key,wp_slash($state),true);
     else update_post_meta($id,$key,wp_slash($state),$old);
     $saved = get_post_meta($id,$key,true);
+    $synced=empty($state['error']) && !empty($state['success']) && $saved==$state;
     return ccat_source_status(is_array($saved) ? $saved : []);
 }
 function ccat_source_status($state) {
@@ -97,10 +111,11 @@ add_action('ccat_schedule_sources',function () {
     $config=ccat_site_config();
     ccat_schedule_library($config);
     if ($config['sync']==='manual') return;
+    ccat16_scan();
     $ids = get_posts(['post_type'=>'ccat_local_bot','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
     $when = time();
     foreach ($ids as $id) {
-        foreach (['ccat_sync_doc'=>array_keys(ccat_docs($id)),'ccat_sync_source'=>ccat_pages($id)] as $hook=>$urls) {
+        foreach (['ccat_sync_doc'=>array_keys(ccat_docs($id))] as $hook=>$urls) {
             foreach ($urls as $url) {
                 if (!wp_next_scheduled($hook,[$id,$url])) wp_schedule_single_event($when,$hook,[$id,$url]);
                 $when += 3;
@@ -117,7 +132,7 @@ register_deactivation_hook(__DIR__.'/chattycat.php',function () {
 
 function ccat_visible_post($id,$url) {
     $post=get_post($id);
-    return $post && $post->post_status==='publish' && !$post->post_password && is_post_type_viewable($post->post_type) && get_permalink($post)===$url;
+    return $post && $post->post_status==='publish' && !$post->post_password && is_post_type_viewable($post->post_type) && get_post_meta($id,'_yoast_wpseo_meta-robots-noindex',true)!=='1' && get_permalink($post)===$url;
 }
 // Fit relevant passages from the selected pages into the reply context.
 function ccat_current_page($id, $path) {
@@ -147,7 +162,8 @@ function ccat_website_context($id,$query,$current='',$topic=null) {
         $state = get_post_meta($id,ccat_source_key($url),true);
         if (empty($state['text'])) continue;
         $chunks=[];
-        foreach (explode("\n",$state['text']) as $line) {
+        foreach (array_intersect_key(explode("\n",$state['text']),ccat12_index_for($state,$url)['lines']) as $line) {
+            $line=ccat16_filename($line);
             $parts=explode("\n",wordwrap($line,1400,"\n"));
             foreach ($parts as $part) {
                 if (trim($part)!=='') $chunks[]=(count($parts)>1?'[excerpt] ':'').trim($part);

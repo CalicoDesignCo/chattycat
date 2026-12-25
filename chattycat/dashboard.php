@@ -6,12 +6,14 @@ function ccat_verify_admin() {
 }
 add_action('admin_enqueue_scripts',function(){
     $page=$_GET['page']??'';
-    if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-visibility','ccat-inbox','ccat-security'],true) || !current_user_can('manage_options')) return;
+    if (!in_array($page,['chattycat','ccat-knowledge','ccat-gaps','ccat-stats','ccat-visibility','ccat-inbox','ccat-security','ccat-coverage','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
     if ($page==='chattycat') {
         wp_enqueue_media();
         wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
     }
     wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION);
+    if(in_array($page,['ccat-testing','ccat-coverage','ccat-limits'],true)) wp_enqueue_script('ccat-workbench',plugins_url('workbench.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    wp_enqueue_script('ccat-studio',plugins_url('studio.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
     wp_enqueue_script('ccat-admin',plugins_url('admin.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
 });
 function ccat_head($title,$page) {
@@ -20,9 +22,13 @@ function ccat_head($title,$page) {
     $status=$c['preview']?'Private preview':($c['enabled']?'Public chat':'Chat off');
     echo '<div class="wrap cat-dash" data-nonce="'.esc_attr(wp_create_nonce('ccat_panel')).'"><div class="cat-mast"><div class="cat-brand"><span class="dashicons dashicons-format-chat"></span> ChattyCat</div><span class="cat-state">'.esc_html($status).'</span></div>';
     echo '<h1>'.esc_html($title).'</h1><nav class="cat-nav" aria-label="ChattyCat">';
-    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-visibility'=>'AI Visibility','ccat-inbox'=>'Conversations','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
+    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-coverage'=>'Coverage','ccat-corrections'=>'Custom Corrections','ccat-testing'=>'Testing','ccat-limits'=>'Performance & Limits','ccat-visibility'=>'AI Visibility','ccat-inbox'=>'Conversations','ccat-gaps'=>'Information Gaps','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
         echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
     echo '</nav>';
+    if(!empty($_GET['cleared']))echo '<div class="notice notice-success inline"><p>Operation completed for this site.</p></div>';
+    if(ccat15_direct($c)){
+        echo '<div class="notice notice-warning inline"><p><strong>Core security only</strong> · Optional answer checks are off for this site until changed. <a href="'.esc_url(admin_url('admin.php?page=chattycat#guardrails')).'">Review conversation mode</a></p></div>';
+    }
     if (isset($_GET['saved'])) echo '<div class="cat-success" role="status">Changes saved.</div>';
 }
 function ccat_input($name,$label,$value,$type='text',$attrs='') {
@@ -63,7 +69,7 @@ function ccat_settings_page() {
     ?><div><?php
     ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
     ccat_input('limit_email','Admin alert email',$c['limit_email'],'email');
-    ?><small>AI replies can use up to three requests including page selection and review. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
+    ?><small>Core security only uses at most one model request per visitor message. Standard checks can use up to four. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);
@@ -116,7 +122,7 @@ function ccat_settings_page() {
     ?><p>Reports cover activity since the last report or schedule change. Use an authenticated sender. SMTP settings may override this address. WP-Cron runs due jobs when WordPress receives traffic.</p></section>
     <?php ccat_manual_panel($c); ?></div>
     <div data-panel="privacy" hidden><section class="cat-card"><h2>API key lifetime</h2>
-    <p>Guardrails are always active. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-security')); ?>">Review security events</a></p>
+    <p>Core security stays active in both conversation modes. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-security')); ?>">Review security events</a></p>
     <?php ccat_toggle('security_mail','Email the WordPress administrator about new public security events (at most once per day, no chat text)',$c); ?>
     <p>Administrators can replace the key. The saved value is never displayed. Expiration erases this site’s encrypted copy and disables public chat. It cannot revoke a key at OpenAI or erase backups.</p>
     <?php ccat_input('key_months','Delete key after months (0 keeps it)',$c['key_months'],'number','min="0" max="120"');
@@ -139,7 +145,7 @@ function ccat_settings_page() {
     <label>Imported instructions<textarea name="ccat_instructions" rows="4"><?php echo esc_textarea(get_post_meta($id,'_ccat_instructions',true)); ?></textarea></label>
     <label>FAQs after import<textarea name="faq" rows="5"><?php echo esc_textarea(get_post_field('post_content',$id,'raw')); ?></textarea></label></div></section></div>
     <div class="cat-actions"><button type="submit" class="button button-primary">Save ChattyCat settings</button><span>Applies to this website only</span></div>
-    </form></div><?php
+    </form><?php ccat16_warning('reset'); ?></div><?php
 }
 function ccat_color_input($name,$label,$value) {
     $value=ccat_hex($value);

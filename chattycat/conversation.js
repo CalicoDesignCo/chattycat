@@ -31,6 +31,56 @@
     }
     let page = '';
     let contactReady = false;
+    const trial=document.getElementById('c13-test');
+    const pilot=trial?JSON.parse(sessionStorage.getItem('ccat13:pilot')||'null'):null;
+    let comparison=null,terminated=false;
+    async function testRequest(data){
+        const response=await fetch(trial.dataset.url,{method:'POST',credentials:'same-origin',body:new URLSearchParams({
+            action:'ccat13_front',nonce:trial.dataset.nonce,payload:JSON.stringify({...data,id:pilot.id})
+        })});
+        const json=await response.json();
+        if(!json.success) throw Error(typeof json.data==='string'?json.data:'Test unavailable. Reopen Testing.');
+        return json.data;
+    }
+    function testPairs(){
+        const pairs=[];
+        for(let i=0;i<conversation.turns.length-1;i++){
+            const t=conversation.turns[i],a=conversation.turns[i+1];
+            if(t.role==='visitor' && a.role==='assistant')pairs.push({question:t.text,answer:a.text,dialogue:a.dialogue,gap:a.gap});
+        }
+        return pairs.slice(-10);
+    }
+    const compare=document.getElementById('c13-compare');
+    if(trial){
+        const restore=document.getElementById('c13-restore');
+        const stop=async()=>{
+            if(terminated)return;terminated=true;
+            sessionStorage.removeItem('ccat13:pilot');
+            if(pilot)sessionStorage.removeItem('ccat13:'+pilot.id);
+            document.body.replaceChildren(document.createTextNode('Preview ended · Your saved site mode applies.'));
+            parent.postMessage({type:'ccat:stop'},origin);
+        };
+        restore.onclick=async()=>{
+            restore.disabled=true;
+            try{await fetch(trial.dataset.url,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'ccat13_launch',nonce:trial.dataset.nonce,stop:1})})}finally{stop()}
+        };
+        function clock(){
+            if(!pilot || trial.dataset.grant!==pilot.id || Date.now()>=pilot.until*1000 || !sessionStorage.getItem('ccat13:pilot'))return stop();
+            const seconds=Math.ceil((pilot.until*1000-Date.now())/1000);
+            trial.querySelector('time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+        }
+        clock();setInterval(clock,1000);window.addEventListener('pageshow',clock);
+        compare.onclick=async()=>{
+            if(!comparison || terminated)return;
+            const key=comparison;compare.disabled=true;
+            try{
+                const res=await testRequest({...key,normal:true});
+                if(comparison!==key || terminated)return;
+                diagnostic={'With checks on':res.answer,'With checks off':conversation.turns.at(-1).text,'Checks on · usage':res.diagnostics.Usage,'Checks on · result':res.diagnostics.Checks,...diagnostic};
+                render();document.getElementById('ccat-diagnostic').open=true;
+            }catch(e){status.textContent=e.message}finally{compare.disabled=false}
+        };
+    }
     const retry = document.getElementById('retry');
     let last = null;
     function notify(type) {
@@ -43,6 +93,7 @@
         for (const match of text.matchAll(pattern)) {
             const value = match[0].replace(/[.,;!?)]+$/, '');
             const phone = !/^https:/i.test(value);
+            if (trial && pilot?.raw && (phone || !turn.titles?.[value])) continue;
             const a = document.createElement('a');
             if (phone) {
                 const digits = value.replace(/\D/g,'');
@@ -53,10 +104,11 @@
                 try { url = new URL(value); } catch { continue; }
                 if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) continue;
                 a.href = url.href;
-                a.target = '_blank';
+                a.target = '_top';
                 a.rel = 'noopener noreferrer';
                 const source = match.index > 0 && text[match.index-1] === '\n';
-                a.textContent = source ? words.source : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
+                const fallback = url.pathname.split('/').filter(Boolean).pop()?.replace(/[-_]+/g,' ') || url.hostname;
+                a.textContent = source ? (turn.titles?.[value] || fallback) : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
                 if (source) a.className = 'source';
             }
             a.addEventListener('click',()=>track(turn,phone?a.getAttribute('href'):value));
@@ -76,7 +128,9 @@
             el.textContent = words[route.label] + (route.number?' · '+route.number:'');
             if (link) {
                 el.href=route.href;
-                if (route.href.startsWith('https:')) {
+                if (route.href.startsWith('https:') && new URL(route.href).origin === origin) {
+                    el.target='_top';el.rel='noreferrer';
+                } else if (route.href.startsWith('https:')) {
                     el.target='_blank';
                     el.rel='noopener noreferrer';
                     el.setAttribute('aria-label',el.textContent+' · '+words.new_tab);
@@ -89,7 +143,54 @@
             line.append(el);
         }
     }
-    function render() {
+    // Reveal only a newly completed answer. The full, checked transcript is
+    // retained immediately for navigation, retry recovery and follow-ups.
+    let revealFrame=0;
+    function revealReply(line,choices,follow) {
+        const parts=[...line.childNodes].map(node=>({node,chars:Array.from(node.textContent)}));
+        const length=parts.reduce((n,p)=>n+p.chars.length,0);
+        if(!length || !window.requestAnimationFrame || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+        line.setAttribute('aria-busy','true');
+        if(choices)choices.hidden=true;
+        for(const p of parts){
+            if(p.node.nodeType===3)p.node.data='';
+            else p.node.hidden=true;
+        }
+        const start=performance.now(), duration=Math.min(4200, length*12);
+        let drawn=0, lastScroll=log.scrollTop;
+        function frame(now){
+            if(!line.isConnected)return;
+            const done=now-start>=duration;
+            const n=done?length:Math.max(1,Math.floor(length*(now-start)/duration));
+            if(n!==drawn){
+                let remaining=n;
+                for(const {node,chars} of parts){
+                    if(node.nodeType===3)node.data=chars.slice(0,Math.max(0,remaining)).join('');
+                    else node.hidden=remaining<chars.length;
+                    remaining-=chars.length;
+                }
+                drawn=n;
+            }
+            if(done){
+                line.removeAttribute('aria-busy');
+                if(choices)choices.hidden=false;
+            }
+            if(Math.abs(log.scrollTop-lastScroll)>2)follow=false;
+            if(follow){
+                // Follow short replies until the first line reaches the top.
+                const delta=line.getBoundingClientRect().top-log.getBoundingClientRect().top-12;
+                log.scrollTop=Math.min(log.scrollHeight,log.scrollTop+Math.max(0,delta));
+                lastScroll=log.scrollTop;
+            }
+            if(!done)revealFrame=requestAnimationFrame(frame);
+        }
+        frame(start);
+    }
+    function render(newAnswer=false) {
+        if(revealFrame){cancelAnimationFrame(revealFrame);revealFrame=0;}
+        const previous=log.scrollTop;
+        const follow=log.scrollHeight-previous-log.clientHeight<32;
+        let answerLine,choices;
         log.replaceChildren();
         if(document.body.dataset.welcome){
             const hello=document.createElement('p');
@@ -103,6 +204,7 @@
                 // The transcript includes the phone. Render it once, on its action button.
                 const number=Object.values(routes[turn.action]||{}).find(route=>route.number)?.number;
                 const text=number && turn.text.endsWith('\n'+number) ? turn.text.slice(0,-number.length-1) : turn.text;
+                answerLine=line;
                 answerText(line, text,turn);
                 renderActions(line,turn);
                 if (turn.action === 'quote' && contactReady) {
@@ -142,26 +244,40 @@
                 });
                 group.append(b);
             }
+            choices=group;
             log.append(group);
         }
         field.value = conversation.draft;
         reset.hidden = !conversation.turns.length && !conversation.pending && !field.value;
         if (starters) starters.hidden = Boolean(conversation.turns.length || conversation.pending);
-        log.scrollTop = log.scrollHeight;
+        if(latest?.role==='assistant' && answerLine && log.getBoundingClientRect){
+            log.scrollTop=previous;
+            if(!newAnswer || follow){
+                const delta=answerLine.getBoundingClientRect().top-log.getBoundingClientRect().top-12;
+                log.scrollTop=Math.max(0,log.scrollTop+delta);
+            }
+            if(newAnswer)revealReply(answerLine,choices,follow);
+        }else log.scrollTop = log.scrollHeight;
         send.disabled = Boolean(conversation.pending);
+        if(compare)compare.hidden=!pilot?.raw||!comparison||send.disabled;
         if (retry) retry.hidden = !last || send.disabled;
         status.textContent = send.disabled ? words.waiting : '';
     }
     function finish(id, text, action='',tag='',extra={}) {
         if (conversation.pending?.id !== id) return;
         diagnostic=extra.diagnostics||null;
-        conversation.turns.push({role:'assistant',text:mask(text,false),action,tag,choices:extra.choices||[]});
+        conversation.turns.push({role:'assistant',text:mask(text,false),action,tag,dialogue:extra.dialogue,gap:extra.gap,titles:extra.titles||{},choices:extra.choices||[]});
         conversation.turns = conversation.turns.slice(-100);
         delete conversation.pending;
-        render();
+        render(true);
         notify('ccat:state');
     }
     async function request(payload,method='reply') {
+        if(trial) {
+            if(!pilot||terminated||payload.lookup||method!=='reply')return {message:'Start a fresh test.'};
+            comparison={question:payload.question,page:payload.page,pairs:testPairs()};
+            try{return await testRequest(comparison)}catch(e){comparison=null;return {message:e.message}}
+        }
         const response = await fetch(method==='reply'?form.dataset.endpoint:form.dataset.endpoint.replace(/reply$/,method),{
             method:'POST', credentials:form.dataset.nonce ? 'same-origin' : 'omit', keepalive:true,
             headers:{'Content-Type':'application/json', ...(form.dataset.nonce ? {'X-WP-Nonce':form.dataset.nonce} : {})},
@@ -170,6 +286,7 @@
         return response.json();
     }
     async function recover({id, started}) {
+        if(trial)return finish(id,'Test interrupted by navigation. Please ask again.');
         while (conversation.pending?.id === id && Date.now() - started < 45000) {
             try {
                 const result = await request({lookup:id});
@@ -206,7 +323,7 @@
         finally { retry.disabled = false; }
     });
     reset.addEventListener('click', () => {
-        conversation=fresh();diagnostic=null;
+        conversation=fresh();diagnostic=null;comparison=null;
         last=null;
         render();
         notify('ccat:state');
@@ -223,7 +340,7 @@
     form.addEventListener('submit', async event => {
         event.preventDefault();
         const question = mask(field.value.trim());
-        if (!question || conversation.pending) return;
+        if (terminated || !question || conversation.pending) return;
         const id = crypto.randomUUID();
         last = null;
         diagnostic=null;
@@ -236,6 +353,7 @@
         try {
             const payload = {question, page, request_id:id};
             const result = await request(payload);
+            if(terminated)return;
             if (conversation.pending?.id !== id) return;
             if (result.pending) return recover(conversation.pending);
             if (retry && result.answer) last = {payload,answer:result.answer,action:result.action};

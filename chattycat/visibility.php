@@ -1,25 +1,46 @@
 <?php
 defined('ABSPATH') || exit;
 
-// This public channel uses only explicitly selected, currently published,
-// anonymously retrieved WordPress pages. No FAQ, document or chat is eligible.
-function ccat_public_pages($opts,$all=false) {
-    $id=ccat_bot_id();
-    if (!$all && empty($opts['approved'])) return [];
-    if (!$id || !get_option('blog_public') || get_post_meta($id,'_ccat_origin',true)!==ccat_origin()) return [];
+// Never use private exports for public output.
+function ccat16_public_text($text) {
+    $lines=[];
+    foreach(explode("\n",$text) as $line){
+        $line=preg_replace_callback('~(?:https?://|//|www\.|mailto:|tel:)[^\s<>()]+~iu',static fn($m)=>ccat16_url_ok($m[0])?$m[0]:'',$line);
+        $line=trim(preg_replace('/\(\s*\)/','',$line));
+        if($line==='' || ccat_sensitive($line,false) || ccat_protected_request($line) ||
+           preg_match('~(?:\b[\w.-]+\.(?:com|org|net|io|co|edu|gov|app|ai|dev)\b|[^\s@]+@[^\s@]+|javascript:|data:|<[^>]+>)~iu',str_replace(ccat_origin(),'',$line)))continue;
+        $lines[]=$line;
+    }
+    return implode("\n\n",$lines);
+}
+function ccat16_public_reason($url,$pid,$s,$policy) {
+    if(!get_option('blog_public'))return 'Site indexing disabled';
+    if(!ccat16_marked($url,$pid,$policy))return 'Excluded in Knowledge Base';
+    if(!ccat16_post_ok($pid,$url))return 'Restricted or unpublished';
+    if(!empty($s['error']))return 'Sync failed · '.$s['error'];
+    if(empty($s['markdown']))return 'Waiting for verified text';
+    if($pid && ($s['revision']??'')!==get_post_field('post_modified_gmt',$pid))return 'Changed · waiting for refresh';
+    if(!empty($s['static_md']) && !defined('Calico\PageCache\SETTINGS'))return 'Static verification unavailable';
+    if(empty($s['allow_public']) && empty($s['static_md']))return $s['public_reason']??'No verified public copy';
+    if(!$policy['auto'] && !isset($policy['md'][ccat16_key($url,$pid)]) && !empty($s['static_md']) &&
+       (get_option('ccat_visibility',[])['static'][$pid]??'')!==($s['static_hash']??''))return 'Static text changed · review Markdown selection';
+    if(!ccat16_public_text($s['static_md']??$s['markdown']) || !ccat16_public_text(wp_strip_all_tags($pid?get_the_title($pid):($s['title']??''))))return 'No eligible title or text after screening';
+    return '';
+}
+function ccat_public_pages($opts,$all=false,$only=null) {
+    $id=ccat_bot_id();$list=[];
+    if(!$id || !get_option('blog_public') || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return [];
     $linked=get_post_meta($id,'_ccat_page_ids',true);
-    $list=[];
-    foreach (ccat_pages($id) as $url) {
-        $pid=(int)($linked[$url]??0);
-        if (!$pid || (!$all && !in_array($pid,$opts['approved']??[],true)) || !ccat_visible_post($pid,$url)
-            || wp_parse_url($url,PHP_URL_QUERY)!==null || ccat_sensitive($url,false)
-            || get_post_meta($pid,'_yoast_wpseo_meta-robots-noindex',true)==='1') continue;
-        $state=get_post_meta($id,ccat_source_key($url),true);
-        if (empty($state['markdown']) || !empty($state['error']) || empty($state['allow_public'])
-            || empty($state['revision']) || $state['revision']!==get_post_field('post_modified_gmt',$pid)) continue;
-        $title=wp_strip_all_tags(get_the_title($pid));
-        if (ccat_sensitive($title,false) || ccat_protected_request($title)) continue;
-        $list[$pid]=['url'=>$url,'label'=>$title?:$url,'markdown'=>ccat_markdown($url,$state)];
+    $policy=ccat16_policy();
+    foreach(ccat16_all($id) as $url){
+        $pid=(int)($linked[$url]??0);$key=$pid?:'u'.hash('sha256',$url);
+        if($only!==null && (string)$only!==(string)$key)continue;
+        $s=get_post_meta($id,ccat_source_key($url),true);
+        if(ccat16_public_reason($url,$pid,$s,$policy))continue;
+        $title=ccat16_public_text(wp_strip_all_tags($pid?get_the_title($pid):($s['title']??'')));
+        $md=ccat16_public_text($s['static_md']??$s['markdown']??'');
+        if(!$md || !$title)continue;
+        $list[$key]=['url'=>$url,'label'=>$title,'static'=>$s['static_hash']??'','markdown'=>ccat_markdown($url,['title'=>$title,'markdown'=>$md])];
     }
     return $list;
 }
@@ -39,7 +60,7 @@ function ccat_index_markdown($pages,$opts) {
 }
 function ccat_public_output($opts,$pid=0) {
     if ($pid ? empty($opts['pages']) : !ccat_owns_index($opts)) return '';
-    $pages=ccat_public_pages($opts);
+    $pages=ccat_public_pages($opts,false,$pid?:null);
     if (!$pages) return '';
     return $pid?($pages[$pid]['markdown']??''):ccat_index_markdown($pages,$opts);
 }
@@ -47,7 +68,7 @@ add_action('wp_head',function(){
     $opts=get_option('ccat_visibility',[]);
     if (empty($opts['pages']) || !is_singular()) return;
     $pid=get_queried_object_id();
-    if ($pid && in_array($pid,$opts['approved']??[],true) && isset(ccat_public_pages($opts)[$pid]))
+    if ($pid && isset(ccat_public_pages($opts,false,$pid)[$pid]))
         echo '<link rel="alternate" type="text/markdown" href="'.esc_url(add_query_arg('chattycat_markdown',$pid,home_url('/'))).'">'."\n";
 });
 add_action('template_redirect',function(){
@@ -56,7 +77,7 @@ add_action('template_redirect',function(){
     if (!$markdown && $path!==wp_parse_url(home_url('/llms.txt'),PHP_URL_PATH)) return;
     $opts=get_option('ccat_visibility',[]);
     if (!$markdown && (!ccat_owns_index($opts) || isset($_GET['ccat_index_probe']))) return;
-    $pid=$markdown && is_string($_GET['chattycat_markdown'])?absint($_GET['chattycat_markdown']):0;
+    $pid=$markdown && is_string($_GET['chattycat_markdown']) && preg_match('/^(?:[1-9][0-9]*|u[a-f0-9]{64})$/D',$_GET['chattycat_markdown'])?$_GET['chattycat_markdown']:0;
     $text=$markdown && !$pid?'':ccat_public_output($opts,$pid);
     if (!$text && !$markdown) return;
     nocache_headers();
@@ -128,7 +149,7 @@ function ccat_visibility_scan($options) {
     foreach (['OAI-SearchBot','GPTBot','Googlebot','Bingbot'] as $agent)
         $reports[$agent]=$code===200?ccat_robot_summary($robots,$agent):'HTTP '.($code?:'unavailable');
     preg_match_all('/^sitemap:\s*(https:\/\/\S+)/im',$robots,$links);
-    $pages=[];$found='';$partial=false;$started=microtime(true);
+    $pages=[];$found='';$partial=false;$reason='';$started=microtime(true);
     foreach (array_unique(array_merge(array_slice($links[1],0,2),[home_url('/sitemap_index.xml'),home_url('/wp-sitemap.xml'),home_url('/sitemap.xml')])) as $map) {
         if (!ccat_valid_source($map,ccat_origin()) || !preg_match('~sitemap[^/?]*\.xml$~i',$map) || microtime(true)-$started>10) continue;
         [$rc,$xml]=ccat_fetch_public_file($map);
@@ -137,26 +158,23 @@ function ccat_visibility_scan($options) {
         $found=$map;
         if ($root[0]==='urlset') $pages=$root[1];
         else foreach ($root[1] as $i=>$child) {
-            if ($i>=12 || microtime(true)-$started>12) {$partial=true;break;}
+            if ($i>=12 || microtime(true)-$started>12) {$partial=true;$reason=$i>=12?'Child sitemap limit reached.':'Discovery time limit reached.';break;}
             if (!preg_match('~\.xml$~i',$child)) continue;
             [$rc,$xml]=ccat_fetch_public_file($child);
             $part=$rc===200?ccat_sitemap_urls($xml):[];
             if (($part[0]??'')==='urlset') $pages=array_merge($pages,$part[1]);
-            else $partial=true;
+            else {$partial=true;$reason='A sitemap could not be read or was too large.';}
             if (count($pages)>=3000) {$partial=true;break;}
         }
         break;
     }
+    if(count($pages)>=3000){$partial=true;$reason='URL limit reached.';}
     update_option('ccat_discovery',['checked'=>time(),'probe'=>$probe,'existing'=>$existing,'robots'=>$reports,
-        'sitemap'=>$found,'urls'=>array_slice(array_unique($pages),0,3000),'partial'=>$partial],false);
+        'sitemap'=>$found,'urls'=>array_slice(array_unique($pages),0,3000),'partial'=>$partial,'reason'=>$reason],false);
     if ($existing && !empty($options['index'])) {
         $saved=get_option('ccat_visibility',[]);$saved['index']=false;update_option('ccat_visibility',$saved,false);
     }
 }
-add_action('ccat_schedule_sources',function(){
-    $o=get_option('ccat_visibility',[]);
-    if (!empty($o['discover']) || !empty($o['index'])) ccat_visibility_scan($o);
-},20);
 function ccat_visibility_admin() {
     if (!current_user_can('manage_options')) wp_die('Administrator access required.');
     check_admin_referer('ccat_visibility');
@@ -165,11 +183,16 @@ function ccat_visibility_admin() {
     if ($op==='scan') ccat_visibility_scan($o);
     elseif ($op==='save') {
         if (empty($_POST['complete'])) wp_die('Incomplete request. Reduce the selection and try again.');
-        $approved=array_intersect(array_map('absint',(array)($_POST['approved']??[])),array_keys(ccat_public_pages($o,true)));
         if (!empty($_POST['index'])) ccat_visibility_scan($o);
         $check=get_option('ccat_discovery',[]);
         if (!empty($_POST['index']) && ($check['existing']??true)) wp_die('Existing or unverified llms.txt. ChattyCat will not take ownership.');
-        $o=['approved'=>array_values($approved),'checked'=>$check['checked']??0];
+        $policy=ccat16_policy();
+        if(!$policy['auto'] && !empty($_POST['adopt'])){
+            $policy['auto']=true;
+            update_option('ccat16_policy',$policy,false);
+            if(ccat_site_config()['sync']!=='manual' && !wp_next_scheduled('ccat16_scan'))wp_schedule_single_event(time()+5,'ccat16_scan');
+        }
+        $o['checked']=$check['checked']??0;
         foreach (['index','pages','live','discover','track'] as $key) $o[$key]=!empty($_POST[$key]);
         update_option('ccat_visibility',$o,false);
     } elseif (in_array($op,['public','private'],true)) {
@@ -186,7 +209,7 @@ add_action('admin_post_ccat_visibility','ccat_visibility_admin');
 function ccat_visibility_page() {
     ccat_head('AI Visibility','ccat-visibility');
     $o=get_option('ccat_visibility',[]);$scan=get_option('ccat_discovery',[]);
-    $all=ccat_public_pages($o,true);$pages=ccat_public_pages($o);
+    $pages=ccat_public_pages($o);
     $missing=array_diff($scan['urls']??[],ccat_pages(ccat_bot_id()));
     $form=static function(){
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ccat_visibility">';
@@ -200,24 +223,25 @@ function ccat_visibility_page() {
     <p><strong><?php echo esc_html($scan['probe']); ?></strong> · <?php echo esc_html(ccat_at($scan['checked'],'M j, Y H:i')); ?></p>
     <ul class="cat-list"><?php foreach ($scan['robots'] as $agent=>$rules) echo '<li><b>'.esc_html($agent).'</b><span>'.esc_html($rules).'</span></li>'; ?></ul>
     <p><?php echo esc_html($scan['sitemap']?:'No supported sitemap found'); ?> · <?php echo count($scan['urls']); ?> URLs found <?php echo $scan['partial']?'(partial scan)':''; ?></p>
-    <details><summary><?php echo count($missing); ?> URLs outside the knowledge base</summary><p>Review before adding them in Knowledge Base. A sitemap never grants approval.</p>
+    <details><summary><?php echo count($missing); ?> URLs outside the knowledge base</summary><p>The next sync checks these against access rules and saved exclusions.</p>
     <textarea readonly rows="6" aria-label="Discovered URLs"><?php echo esc_textarea(implode("\n",$missing)); ?></textarea></details>
     <?php endif; ?></section>
-    <section class="cat-card"><h2>Downloads</h2><p>Private downloads include approved FAQs and active document text. Keep them internal. Public downloads include only the saved public selection below.</p>
+    <section class="cat-card"><h2>Downloads</h2><p>Private downloads include approved FAQs and active document text. Keep them internal. Public downloads contain verified website text. Review exclusions in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Knowledge Base</a>.</p>
     <button class="button" name="operation" value="private">Download full knowledge base</button>
-    <button class="button" name="operation" value="public">Download public Markdown</button>
+    <button class="button" name="operation" value="public" <?php disabled(!$pages); ?>>Download public Markdown (<?php echo count($pages); ?>)</button>
+    <?php if(!$pages)echo '<p>No public copies yet. Run Sync Now in Knowledge Base and check Coverage for reasons.</p>'; ?>
     <p>Requests since tracking began · Markdown <?php echo (int)get_option('ccat_md_requests'); ?> · Index <?php echo (int)get_option('ccat_index_requests'); ?>. Includes human readers. No IP addresses stored.</p></section></form>
     <?php $form(); ?>
     <section class="cat-card"><h2>Access and refresh</h2>
     <p>Publishing is independent of chat visibility. Both publishing options start off. Only selected WordPress pages with a current public snapshot are eligible. Website sync refreshes both libraries.</p>
-    <?php foreach (['discover'=>'Check sitemap and robots rules on scheduled sync','live'=>'Allow one stale approved page to refresh during a chat lookup (at most once per site every ten minutes)','pages'=>'Serve selected pages as public Markdown with alternate links','index'=>'Publish /llms.txt when no other service owns it','track'=>'Count public Markdown and index requests'] as $k=>$label): ?>
+    <?php foreach (['live'=>'Allow one stale approved page to refresh during a chat lookup (at most once per site every ten minutes)','pages'=>'Serve selected pages as public Markdown with alternate links','index'=>'Publish /llms.txt when no other service owns it','track'=>'Count public Markdown and index requests'] as $k=>$label): ?>
     <label class="cat-toggle"><input type="checkbox" name="<?php echo esc_attr($k); ?>" value="1" <?php checked(!empty($o[$k]) || ($k==='track' && !isset($o[$k]))); disabled($k==='index' && !empty($scan['existing'])); ?>><?php echo esc_html($label); ?></label>
     <?php endforeach; ?></section>
-    <section class="cat-card"><h2>Public page selection <small><?php echo count($pages); ?> approved</small></h2>
-    <p>Review each preview before publishing. Sync Now in Knowledge Base creates Markdown for previously synced pages. Unpublished, changed and failed pages are withheld. Site rules, private FAQs, Google Docs and conversations are excluded.</p>
-    <?php if (!$all) echo '<p>No eligible Markdown yet. Save your page choices and run Sync Now.</p>'; ?>
-    <?php foreach ($all as $pid=>$row): ?>
-    <div class="ccat-publish"><label class="cat-toggle"><input type="checkbox" name="approved[]" value="<?php echo (int)$pid; ?>" <?php checked(isset($pages[$pid])); ?>><?php echo esc_html($row['label']); ?></label>
+    <section class="cat-card"><h2>Public Markdown · <?php echo count($pages); ?> ready</h2>
+    <?php if(!ccat16_policy()['auto']): ?><label class="cat-toggle"><input type="checkbox" name="adopt" value="1"> Automatically include verified public pages, including future additions. This expands the saved selection and any live publication. Explicit exclusions in Knowledge Base stay excluded.</label><?php endif; ?>
+    <p>Use the Markdown checkboxes in Knowledge Base to exclude pages. Google Docs, private instructions, conversations and FAQs stay internal.</p>
+    <?php foreach ($pages as $pid=>$row): ?>
+    <div class="ccat-publish"><b><?php echo esc_html($row['label']); ?></b>
     <details><summary>Preview Markdown</summary><pre><?php echo esc_html($row['markdown']); ?></pre>
     <?php if (isset($pages[$pid]) && !empty($o['pages'])) echo '<a href="'.esc_url(add_query_arg('chattycat_markdown',$pid,home_url('/'))).'">View public copy</a>'; ?></details></div>
     <?php endforeach; ?>

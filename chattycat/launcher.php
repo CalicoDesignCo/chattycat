@@ -3,7 +3,7 @@ $words=ccat_words($config);
 $l=static function($key)use($words){return esc_html($words[$key]);};
 $portrait = $avatar ? '<img alt="" src="'.esc_url($avatar).'">' : '<span aria-hidden="true">?</span>';
 ?>
-<div id="ccat-site" hidden data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-delay="<?php echo (int)$config['delay']; ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" style="<?php echo esc_attr(ccat_skin($config)); ?>">
+<div id="ccat-site" hidden data-pilot="<?php echo esc_attr($c13_grant['id']??''); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-delay="<?php echo (int)$config['delay']; ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" style="<?php echo esc_attr(ccat_skin($config)); ?>">
     <div class="ccat-teaser" hidden>
         <button type="button" data-action="open"><?php echo $portrait; ?><span><?php echo esc_html($config['greeting']); ?></span></button>
         <button type="button" data-action="dismiss" aria-label="<?php echo $l('dismiss'); ?>">×</button>

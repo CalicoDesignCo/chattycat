@@ -14,13 +14,19 @@ OpenAI charges for applicable usage. ChattyCat stores conversations locally and 
 
 ## Knowledge and visibility
 
-Run **Knowledge Base → Sync Now** after upgrading to build private Markdown snapshots. Previously selected pages remain available. **AI Visibility** checks local sitemap and robots files, lists new URLs for review and downloads the knowledge library. Preview each public page before choosing to serve it. Public Markdown and the optional llms.txt index are off by default and independent of the widget. ChattyCat checks for an existing index before enabling its own. Keep one index provider. There is no ranking guarantee.
+Run **Knowledge Base → Sync Now** after upgrading. Discovery checks eligible published content and same-site sitemap URLs. The progress bar shows processed sources, the successful sync count and failures. Scheduled sites also queue discovery on publication or edits. Manual-only sites discover additions during Sync Now. Previously excluded pages stay excluded.
 
-**Settings → Guardrails** adds private Markdown business restrictions and optional cost estimates with rates you provide. Template exports include restrictions only when checked. Preview shows source selection, model request counts and checks. Stats reports clarification outcomes. Recent context is limited to ten exchanges in the same thread and mode, filtered and capped at 12,000 bytes.
+**Coverage → Review recommended** shows passages that deserve a second look. In **Page priorities**, select passages, a whole page or all matching recommendations. Saving additions syncs the affected pages once each. Protected text stays blocked. Review decisions apply to chatbot retrieval.
+
+**AI Visibility** offers a separate download of verified public website text. Use the Markdown checkboxes in Knowledge Base to exclude pages. Enabled Google Docs and private FAQs stay out of the public copy. Online Markdown and the optional llms.txt index start off. Existing limited publications require an explicit choice to expand automatically. Keep one index provider. Search engine rankings and citations are never guaranteed.
+
+**Settings → Guardrails** controls conversation mode. New installations and explicit resets default to **Core security only**. Upgrades preserve the existing mode, including the earlier Standard default. Core mode keeps sensitive information, site access and file generation checks. Private instructions, business restrictions, automatic action routing and extra review apply in **Standard checks**. Automated checks can miss mistakes. Use only visitor-safe content.
 
 ## Natural responses
 
-ChattyCat can combine approved FAQs, pages and documents into one conversational reply. WordPress checks the citations and sensitive details. A separate OpenAI request checks the proposed wording against the cited passages. Each generated reply can use up to three paid requests with optional page retrieval, all counted against the daily cap. Unverified drafts are withheld. Keep limitations near the facts they qualify and review the results in preview. Automated verification can make mistakes.
+ChattyCat can combine approved FAQs, pages and documents in a conversational reply. Core mode generally uses one model request. Standard checks can use up to four for retrieval, review and repair. Model requests count toward the daily allowance. Each turn ranks the available library and sends a limited set of excerpts. Recent context is capped at ten exchanges and 12,000 bytes. Links require a requested destination, supporting site evidence or an approved route or correction.
+
+Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics, replay questions and test site-specific **Custom Corrections** before approval. Use **Information Gaps** to track missing answers. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
 
 ## Conversation setup
 
@@ -46,6 +52,8 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **1.6.1** adds bulk review decisions, automatic page sync after approval and visible progress and failure counts during refresh.
+- **1.2.0 through 1.6.0** bring full-library ranking, separate public Markdown controls, automatic source discovery, private testing history, replay, corrections, conversation modes, improved source links and progressively displayed replies. See [the detailed changelog](chattycat/readme.txt).
 - **1.1.0** adds conversation context, suggested replies, source diagnostics, business restrictions and separate private and public Markdown.
 - **1.0.2** keeps cancellation help available after an incorrect topic classification and checks evidence for appointment rules.
 - **1.0.1** adds natural responses with source review and improves branch clarification, appointment-only schedules and cancellation handoffs.

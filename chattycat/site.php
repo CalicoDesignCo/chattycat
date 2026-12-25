@@ -60,5 +60,6 @@ add_action('wp_footer',function () {
     $native = ccat_form_ready($config);
     $link = ccat_contact_link($config);
     $avatar = $config['avatar'] ?: get_site_icon_url(96);
+    $c13_grant=ccat13_grant();
     require __DIR__.'/launcher.php';
 });

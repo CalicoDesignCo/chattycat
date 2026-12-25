@@ -8,6 +8,11 @@ async function api(action,fields={}){
  if(!data.success)throw Error(data.data||'Request failed. Reload the page and try again.');
  return data.data;
 }
+for(const zone of many('.cc16-danger')){
+ const f=one('form',zone);
+ one('[data-cancel]',zone).onclick=()=>{f.reset();zone.open=false};
+ f.addEventListener('submit',e=>{if(!confirm(one('p',zone).textContent+' This cannot be undone. Continue?'))e.preventDefault()});
+}
 for(const row of many('[data-clock]')){
  const select=one('select',row);
  function change(){many('label',row).forEach((label,i)=>label.hidden=i===1?!['daily','weekly','monthly'].includes(select.value):i===2?select.value!=='weekly':i===3?select.value!=='monthly':false)}
@@ -16,6 +21,21 @@ for(const row of many('[data-clock]')){
 const form=one('#ccat-config');
 if(form){
  const input=name=>form.elements.namedItem(name);
+ const mode=input('conversation_mode'), warning=one('#ccat-mode-warning'), consent=input('confirm_security_only');
+ if(mode && warning){
+  const showMode=()=>{
+   const direct=mode.value==='security';
+   warning.hidden=!direct;
+   if(consent){
+    consent.required=direct;
+    consent.disabled=!direct;
+    if(!direct)consent.checked=false;
+   }
+  };
+  mode.addEventListener('change',showMode);
+  one('#ccat-restore-mode')?.addEventListener('click',()=>{mode.value='reviewed';showMode();mode.focus()});
+  showMode();
+ }
  const formStatus=one('#cat-form-count'), picker=input('form_choice'), provider=input('provider');
  let catalog=JSON.parse(formStatus.dataset.catalog);
  const choices={};
@@ -165,10 +185,12 @@ root.addEventListener('click',async e=>{
  const control=e.target.closest('[data-review]');
  if(!control)return;
  const row=control.closest('[data-gap]');
+ if(control.dataset.review==='delete'&&!confirm('Delete these matching gap occurrences in the current filters? The original conversations and corrections will stay.'))return;
  const controls=many('button,input',box);controls.forEach(el=>el.disabled=true);
  box.setAttribute('aria-busy','true');
  try{
-  const result=await api('ccat_review_gap',{...box.dataset,op:control.dataset.review,hash:row.dataset.gap,last:row.dataset.last});
+  const result=await api('ccat_review_gap',{...box.dataset,op:control.dataset.review,confirm:control.dataset.review==='delete'?'1':'',hash:row.dataset.gap,last:row.dataset.last});
+  if(control.dataset.review==='delete'){location.reload();return;}
   const fresh=new DOMParser().parseFromString(result.html,'text/html').getElementById('cat-review');
   if(!fresh)throw Error('Reload to check your changes.');
   box.replaceWith(fresh);
@@ -187,20 +209,81 @@ function mark(control,items){
  const count=items.filter(i=>i.checked).length;
  control.indeterminate=count>0&&count<items.length;control.checked=count>0&&count===items.length;control.disabled=!items.length;
 }
-function count(){
- mark(one('#cat-all'),shown(lib));
+const extra=one('#c13-extra'), undo=one('#c13-undo'), stack=[],query=one('#cat-search');
+const extras=()=>extra.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const md=()=>many('[data-md]',lib);
+const snapshot=()=>({md:new Set(md().filter(p=>p.checked).map(p=>p.value)),selected:new Set(pages().filter(p=>p.checked).map(p=>p.value)),urls:extra.value});
+let prior=snapshot(),initial=snapshot();
+const item=p=>p.closest('.c13-row'), kids=(row,items)=>items.filter(p=>item(p).dataset.chain.split(' ').includes(row.dataset.id));
+function lamp(el,items,why=''){
+ const n=items.filter(p=>item(p).dataset.ready==='1').length;
+ el.dataset.lit=n===0?'red':n===items.length?'green':'orange';
+ const text=(items.length>1?n+' of '+items.length+' available · ':why==='Saved availability'?(n?'Available · ':'Unavailable · '):'')+why;
+ el.title=text;el.setAttribute('aria-label',text);
+}
+function paint(){
+ const all=pages();
+ const overall=one('.cat-tools .c13-dot');if(overall)lamp(overall,all,'Saved availability');
+ for(const type of many('.cat-type')){
+  const list=many('[data-page]',type);
+  const n=list.filter(p=>p.checked).length;
+  one('[data-tally]',type).textContent=n+'/'+list.length+' selected';
+  for(const light of many('summary .c13-dot,.c13-parent .c13-dot',type))lamp(light,list,'Saved availability');
+  for(const p of list){
+   const el=item(p),children=el.querySelector('.c13-kids')?kids(el,list):[];
+   lamp(one('.c13-dot',el),[p,...children],(children.length?'Parent page · ':'')+el.dataset.why);
+   el.classList.toggle('pending',p.checked!==initial.selected.has(p.value));
+  }
+ }
+ const now=snapshot(), included=new Set([...now.selected,...extras()]);
+ for(const btn of many('[data-remove-page]'))btn.textContent=included.has(btn.closest('li').dataset.url)?'Remove from Knowledge Base':'Undo removal';
+ for(const btn of many('[data-restore]'))btn.disabled=included.has(btn.dataset.restore);
+ let n=all.filter(p=>initial.selected.has(p.value)!==p.checked).length+md().filter(p=>initial.md.has(p.value)!==p.checked).length;
+ one('#c13-dirty').textContent=(query.value?'Bulk controls affect filtered rows only. ':'')+(n||extra.value!==initial.urls?'Unsaved changes · '+n+' page selections'+(extra.value!==initial.urls?' and additional URLs':'')+'. Save changes to apply.':'');
+ undo.disabled=!stack.length;
+}
+function refresh(){
  for(const type of many('.cat-type'))mark(one('[data-group]',type),shown(type));
+ mark(one('#cat-all'),shown(lib));
  one('#cat-total').textContent=pages().filter(p=>p.checked).length+' of '+pages().length+' selected';
+ prior=snapshot();paint();
+}
+function applySelection(items,on){
+ const affected=items.filter(p=>p.checked!==on);
+ if(!affected.length || (!on&&affected.length>1&&!confirm('Remove '+affected.length+' pages from the bot on save? WordPress content stays on the site.'))){refresh();return}
+ stack.push(prior);for(const p of affected)p.checked=on;refresh();
 }
 lib.onchange=e=>{
- if(e.target.matches('#cat-all,[data-group]'))for(const p of shown(e.target.closest('.cat-type')||lib))p.checked=e.target.checked;
- count();
+ if(e.target.matches('#cat-all,[data-group]'))return applySelection(shown(e.target.closest('.cat-type')||lib),e.target.checked);
+ if(e.target.matches('[data-page],#c13-extra,[data-md]')){stack.push(prior);refresh()}
 };
-one('#cat-search').oninput=function(){
+root.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-bulk],[data-restore],[data-remove-page]');if(!btn)return;
+ e.preventDefault();
+ if(btn.hasAttribute('data-bulk')){
+  const scope=btn.closest('.cat-type')||lib,row=btn.closest('[data-id]'),items=shown(scope);
+  applySelection(row?kids(row,items):items,btn.dataset.bulk==='1');return;
+ }
+ const u=btn.dataset.restore||btn.closest('li').dataset.url;
+ const p=pages().find(p=>p.value===u);
+ stack.push(prior);
+ if(p)p.checked=!p.checked;
+ else{const urls=new Set(extras());if(urls.has(u))urls.delete(u);else urls.add(u);extra.value=Array.from(urls).join('\n')}
+ refresh();
+});
+lib.addEventListener('click',e=>{
+ const b=e.target.closest('[data-md-bulk]');if(!b)return;
+ stack.push(prior);md().filter(p=>!p.closest('.c13-row')?.hidden).forEach(p=>p.checked=b.dataset.mdBulk==='1');refresh();
+});
+undo.onclick=()=>{
+ const s=stack.pop();if(!s)return;
+ md().forEach(p=>p.checked=s.md.has(p.value));pages().forEach(p=>p.checked=s.selected.has(p.value));extra.value=s.urls;refresh();
+};
+query.oninput=function(){
  const q=this.value.toLowerCase().trim();
- for(const el of many('.cat-page'))el.hidden=!el.textContent.toLowerCase().includes(q);
+ for(const el of many('.cat-page'))el.closest('.c13-row').hidden=el.hidden=!el.textContent.toLowerCase().includes(q);
  for(const t of many('.cat-type')){t.hidden=!shown(t).length;if(q&&!t.hidden)t.open=true}
- count();
+ refresh();
 };
 one('#cat-scan').onclick=async function(){
  this.disabled=true;
@@ -209,11 +292,13 @@ one('#cat-scan').onclick=async function(){
   const fresh=doc.getElementById('cat-catalog');if(!fresh)throw Error();
   const selection=new Map(pages().map(i=>[i.value,i.checked]));
   one('#cat-catalog').replaceWith(fresh);
+  for(const p of md())if(initial.md.has(p.value)||prior.md.has(p.value)||selection.has(p.value))p.checked=prior.md.has(p.value);
   for(const item of pages())if(selection.has(item.value))item.checked=selection.get(item.value);
   one('#cat-search').oninput();this.textContent='Scan again';
  }catch{this.textContent='Scan failed. Retry'}finally{this.disabled=false}
 };
-lib.addEventListener('submit',()=>one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked).map(p=>p.value)));count();
+lib.addEventListener('submit',()=>{const field=one('#cc16-selection');if(field)field.value=JSON.stringify(Object.fromEntries(md().map(p=>[p.value,p.checked])))});
+lib.addEventListener('submit',()=>one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked).map(p=>p.value)));refresh();
 const addDoc=one('#cat-add-doc'),docList=one('#cat-doc-list');
 if(addDoc&&docList){
  let index=docList.children.length;
@@ -230,18 +315,89 @@ if(addDoc&&docList){
  });
  update();
 }
+async function refreshLights(){
+ const response=await fetch(location.href,{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+ if(!doc.getElementById('cat-catalog'))throw Error();
+ // Refresh saved rows without discarding unsaved text, timing or selection edits.
+ const summary=one('#cc161-summary',doc);
+ if(summary&&one('#cc161-summary'))one('#cc161-summary').replaceWith(summary);
+ const freshStatus=one('#ccat-source-status',doc);
+ if(freshStatus){
+  one('#ccat-source-status').replaceWith(freshStatus);
+  for(const b of many('[data-sync-doc]'))b.onclick=()=>sync(false,b.closest('li'));
+ }
+ if(!one('#c13-dirty').textContent){
+  const open=many('.cat-type',lib).map(t=>t.open);
+  one('#cat-catalog').replaceWith(one('#cat-catalog',doc));
+  many('.cat-type',lib).forEach((t,i)=>{if(i<open.length)t.open=open[i]});
+  const more=one('#cc161-extra-controls',doc);
+  if(more)one('#cc161-extra-controls').replaceWith(more);
+  const saved=one('#c13-extra',doc);
+  if(saved)extra.value=saved.value;
+  initial=snapshot();stack.length=0;refresh();return;
+ }
+ const rows=new Map(many('#cat-catalog [data-page]',doc).map(p=>[p.value,item(p).dataset]));
+ for(const p of pages()){
+  const fresh=rows.get(p.value);
+  item(p).dataset.ready=fresh?.ready||'0';
+  item(p).dataset.why=fresh?.why||'Unavailable · Scan the website again';
+ }
+ paint();
+}
 async function sync(rebuild,single=null){
  if(rebuild&&!confirm('Clear previous copies and fetch each saved source again? Unavailable sources will be left out until they sync.'))return;
- const rows=single?[single]:many('#ccat-source-status li'),status=one('#ccat-progress');
- const set=v=>{for(const button of many('#ccat-sync,#ccat-rebuild,[data-sync-doc]'))button.disabled=v};set(true);
- let failures=0;
- for(const [i,row] of rows.entries()){
-  status.textContent='Refreshing '+(i+1)+' of '+rows.length;
-  const label=one('span',row);
-  try{label.textContent=await api('ccat_sync_page',{url:row.dataset.url,doc:row.dataset.doc||'0',rebuild:rebuild?'1':'0'});if(!label.textContent.startsWith('Last successful')||label.textContent.includes('failed'))failures++}
-  catch(e){label.textContent=e.message;failures++}
- }
- status.textContent=(rows.length-failures)+' refreshed · '+failures+' need attention';set(false);
+ const panel=one('#cc161-progress'),status=one('#ccat-progress'),percent=one('#cc161-percent');
+ const meter=one('#cc161-meter'),errors=one('#cc161-failures'),failed=one('ul',errors);
+ const set=v=>{for(const button of many('#ccat-sync,#ccat-rebuild,[data-sync-doc],#cat-scan,#ccat-library [type=submit]'))button.disabled=v};
+ set(true);
+ panel.hidden=false;panel.classList.remove('cc161-warning');failed.replaceChildren();errors.hidden=true;errors.open=false;
+ meter.hidden=false;meter.removeAttribute('value');percent.textContent='';
+ status.textContent=single?'Preparing document…':'Scanning for new public pages…';
+ try{
+  let rows=single?[single]:many('#ccat-source-status li');
+  if(!single){
+   const urls=await api('ccat16_discover',{});
+   const known=new Map(rows.filter(r=>!r.dataset.doc).map(r=>[r.dataset.url,r]));
+   const docs=rows.filter(r=>r.dataset.doc);
+   rows=[...new Set(urls)].map(url=>{
+    if(known.has(url))return known.get(url);
+    const row=document.createElement('li');row.dataset.url=url;row.append(document.createTextNode(url),document.createElement('span'));
+    one('#ccat-source-status').append(row);return row;
+   }).concat(docs);
+  }
+  let done=0,ok=0;
+  const total=rows.length;
+  meter.max=Math.max(total,1);meter.hidden=!total;
+  function progress(){
+   meter.value=done;
+   const count=ok+' of '+total+' synced';
+   percent.textContent=Math.floor(done*100/total)+'% processed';
+   status.textContent=(done===total?'Finished · ':'Syncing · ')+count+(done>ok?' · '+(done-ok)+' failed':'');
+  }
+  if(!total)status.textContent='No eligible sources to sync. Check your saved selections.';
+  else progress();
+  for(const row of rows){
+   const label=one('span',row);
+   label.textContent='Syncing…';row.classList.remove('cc161-failed');
+   try{
+    const result=await api('ccat_sync_page',{detail:'1',url:row.dataset.url,doc:row.dataset.doc||'0',rebuild:rebuild?'1':'0'});
+    if(!result.ok)throw Error(result.message);
+    label.textContent=result.message;ok++;
+   }catch(e){
+    label.textContent=e.message;row.classList.add('cc161-failed');
+    const line=document.createElement('li');
+    line.textContent=(one('a',row)?.textContent||row.dataset.url)+' · '+e.message;
+    failed.append(line);errors.hidden=false;panel.classList.add('cc161-warning');
+   }
+   done++;progress();
+  }
+  if(!single)try{await refreshLights()}catch{status.textContent+=' · Reload to refresh availability.'}
+ }catch(e){
+  meter.hidden=true;panel.classList.add('cc161-warning');
+  status.textContent='Scan failed. '+e.message;
+ }finally{set(false)}
 }
 for(const button of many('[data-sync-doc]'))button.onclick=()=>sync(false,button.closest('li'));
 one('#ccat-sync').onclick=()=>sync(false);one('#ccat-rebuild').onclick=()=>sync(true);

@@ -46,7 +46,7 @@ function ccat_receipt_response($key,$fingerprint,$bot,$session) {
         return new WP_REST_Response(['pending'=>true],202);
     }
     if ($row->answer===null) return ccat_error('This reply is unavailable. Please ask again.',409);
-    return rest_ensure_response(['answer'=>ccat_mask($row->answer,false),'action'=>$row->action_name,'reused'=>true,'tag'=>ccat_click_tag((int)$row->turn_id,$session)]);
+    return rest_ensure_response(['answer'=>ccat_mask($row->answer,false),'action'=>$row->action_name,'titles'=>ccat12_titles($bot,$row->answer),'reused'=>true,'tag'=>ccat_click_tag((int)$row->turn_id,$session)]);
 }
 
 function ccat_claim_message($key,$fingerprint,$bot,$session) {

@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,27 +23,39 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 
 == Knowledge, privacy and visibility ==
 
-Sync Now builds structured Markdown from approved WordPress pages. Previous snapshots can still answer questions. AI Visibility lists sitemap candidates for review. Scans check a bounded number of same-site files and report robots rules. Crawlers and citations are never guaranteed. Keep an existing llms.txt provider if detected. Both public outputs start disabled. A published page must be individually selected. Updated pages require a successful sync. Remove approval or turn off publishing to withdraw copies and clear any external caches. Download private knowledge only to a secure location.
+Sync Now and scheduled refreshes check published WordPress content plus same-site sitemap candidates. A limited sitemap scan does not limit WordPress discovery. Knowledge Base controls chatbot use and public Markdown separately. Public downloads use only verified site text. The two publishing switches in AI Visibility start disabled. An existing limited publication stays limited until you adopt automatic inclusion. Existing llms.txt providers keep control. Public copies are withdrawn on failed verification. Clear external caches after removing a page. Keep private downloads secure.
 
-AI can request up to three pages from a short index of approved sources in one additional lookup. Live refresh is optional and limited to one stale WordPress page per site per ten minutes. Settings > Guardrails supports private Markdown restrictions. Model-enforced instructions are fallible. Fixed actions are controlled separately by Booking & Actions. Admin diagnostics show checks and token estimates if rates have been entered. Statistics count an answer or route after a clarification, without inferring customer satisfaction.
+Coverage lists reasons for exclusions, failed refreshes, protected passages and recommendations. Ambiguous editorial wording stays searchable until an administrator accepts a skip. You can keep or undo individual decisions. Changed wording reopens review. Protected text cannot be approved. Review decisions affect chatbot retrieval only. Under Page priorities, choose Review recommended, select passages or entire pages and save the selected decisions together. Adding passages automatically syncs the affected pages. Only unchanged passages retain their decisions. Sync Now shows progress and lists failures separately from successful refreshes.
+
+With Standard checks, AI can request a new library search or selected pages from a ranked directory in one additional lookup. Live refresh is optional and limited to one stale WordPress page per site per ten minutes. Settings > Guardrails supports private Markdown restrictions. Model-enforced instructions are fallible. Standard checks use the fixed actions configured under Booking & Actions. Admin diagnostics show checks and token estimates if rates have been entered. Statistics count an answer or route after a clarification, without inferring customer satisfaction.
+
+== Conversation mode ==
+
+New sites and explicit resets use Core security only. Existing sites retain their saved or inherited mode. Use Settings > Guardrails to change it. Core security only leaves optional checks off until you change the setting again. Templates cannot switch modes. Changing mode does not turn on public chat.
+
+Core security only uses one conversational request. Security checks and an exact match to an active, approved correction can resolve a turn locally. Otherwise the model receives the business name, current question, approved current page, recent conversation and relevant website, FAQ and document excerpts. It can respond without matching sources. Private instructions and business restrictions stay saved and are omitted from these requests.
+
+AI handles greetings, booking questions, spelling, follow-ups and clarification. This mode does not automatically replace a reply with a booking, call or contact action. The visitor can still choose the separate human form when configured. WordPress checks requested destinations and adds references only for directly supported website excerpts or approved corrections. The model supplies evidence IDs in the same request. A related page, an FAQ or a Google Doc alone does not qualify for a website reference. These checks are approximate and may omit a useful link or miss a mismatch. The model can make mistakes about prices, availability, policies and health. Check actual conversations and use approved corrections for recurring issues.
+
+Both modes protect credentials, site access, private records and internal instructions, check for sensitive text, and block file, image and code generation. These checks are fallible. Keep confidential data out of the knowledge base. No tools or private account access are provided to the model. Inspect visitor replies and the saved conversation mode in Conversations. Normal administrator previews are labeled separately. Private Testing sessions are logged separately under Conversations > Test, with replay, masking and diagnostics. Visitor reports, mail and statistics exclude those tests. Use fictional questions. Manage gaps in Information Gaps. Bulk deletion and Settings > Reset ChattyCat require administrator confirmation and are permanent.
 
 == Natural answers and usage ==
 
-ChattyCat can summarize several approved passages in its own words. The server matches the cited passages to the current site and checks numbers and destinations. A separate OpenAI request checks the proposed answer against the cited evidence for relevance, support and safety. Unverified drafts are withheld. Review can still make mistakes. Test your FAQs and critical policies in administrator preview.
+Standard checks answer ordinary questions conversationally in one model request when local checks pass. The plugin checks cited source IDs, numbers, contact details, privacy and signs of an unrelated answer. Only WordPress attaches approved links and actions. Local checks cannot establish the truth of every sentence. Pricing, availability, capacity, policies, health and safety claims, ambiguous evidence, explicit site restrictions and corrections get a separate review. Required reviews fail closed. Test important answers in private preview.
 
-A generated factual reply can use up to three paid requests with optional page retrieval, all counted against the daily limit. An insufficient remaining budget can prevent review. Configured booking, contact and location actions run locally without OpenAI.
+In Standard checks, configured actions can run without a model call. An explicit request for more evidence may add a lookup and review. A sensitive reply rejected for insufficient support can use a second search and a reviewed revision, up to four calls total within the existing time and daily limits. Ordinary answers are never automatically rewritten. The admin-only comparison uses its own extra calls.
 
 == Conversation and booking ==
 
 Select New chat to start a separate thread in the same tab. This resets the active history and draft, restores starter questions and leaves the previous log subject to normal retention. It does not reset the site's daily allowance. Starter buttons send immediately. Typed questions still wait for Send.
 
-Use Settings > Booking & Actions to supply a public HTTPS booking URL, booking phone, or active human form. A separate public phone handles calls. Enter one verified location per line as Name | Address and use that same name in each relevant hours entry. Keep day, place, service and times together. Without booking options, the assistant uses the site's human contact route when available. These actions do not check live availability or place a reservation.
+For automatic actions in Standard checks, use Settings > Booking & Actions to supply a public HTTPS booking URL, booking phone, or active human form. A separate public phone handles calls. Enter one verified location per line as Name | Address and use that same name in each relevant hours entry. Keep day, place, service and times together. Without booking options, the assistant uses the site's human contact route when available. These actions do not check live availability or place a reservation.
 
 To enable daily limit alerts, enter an Admin alert email directly below the daily AI request limit in General. WordPress tries to mail that address immediately on reaching the limit and hourly via WP-Cron while still capped. Increasing the limit above current usage or reaching midnight UTC clears the alert. Blank disables this feature. Mail delivery and cron timing depend on the host.
 
 == Knowledge Base and client PDFs ==
 
-The first Knowledge Base setup checks every eligible public page and post. Review and save to approve them. Later visits preserve your choices, including an empty selection. The picker omits Listing Items/Components. Approve new posts individually or use Select all.
+Eligible new pages, posts and public custom post types are selected automatically. Listing Items/Components are excluded. Save exclusions independently for the bot and Markdown. Scheduled sites queue discovery after publication or edits. Manual-only sites pick up changes on Sync Now. A successful fetch is required before a new page is searchable.
 
 Use Add Google Doc to add up to 20 single-tab documents that allow anonymous text export or are published to the web. Only use content suitable for visitors. Keep each answer and all conditions together in a short paragraph of up to 1,000 UTF-8 bytes. Large files (over 2 MB downloaded or 256 KB extracted text) and private documents are unsupported. FAQs have first priority. Choose whether the model should prefer document text or website text if they disagree. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed document sync excludes its content until a successful refresh. Disable or remove a document and save to clear its copy immediately.
 
@@ -58,11 +70,51 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 == External services ==
 
 * Adding an enabled Google Doc authorizes the server to retrieve the public document from docs.google.com and Google text export servers. ChattyCat stores its copy locally and may send relevant text to OpenAI. Google receives the request for the selected document. See https://policies.google.com/terms and https://policies.google.com/privacy.
-* When a question needs AI, WordPress sends the question, relevant approved text, guidance, selected page context, local time and up to ten recent exchanges (12,000 bytes), a bounded page directory and any private business restrictions to OpenAI. For review, WordPress sends the resolved question, local time, proposed answer, intent, prior topic, business restrictions and cited passages to the same provider. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
+* When a question needs AI, WordPress sends the question, business name, relevant approved text, selected page context and up to ten recent exchanges (12,000 bytes) to OpenAI. Standard checks can also send local time, guidance, a bounded page directory and private business restrictions. For review, WordPress sends the resolved question, local time, proposed answer, intent, prior topic, business restrictions and cited passages to the same provider. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
 * WordPress contacts api.github.com to check releases and github.com to download the selected update. These requests do not include chat transcripts or the OpenAI key. See https://docs.github.com/en/site-policy/github-terms/github-terms-of-service and https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement.
 * Conversations are stored in this site's WordPress database. Reports can include transcripts when configured. Browser session storage keeps the conversation across pages. Contact forms use their own delivery settings.
 
 == Changelog ==
+
+= 1.6.1 =
+* Review recommendations in bulk. Select individual passages, all recommendations on a page or all matching the current filters. Keeping passages refreshes each affected page once.
+* Follow discovery and sync progress in Knowledge Base. See successful syncs, failures and a persistent summary of the completed run.
+
+= 1.6.0 =
+* Select new eligible pages automatically, preserve exclusions and separate public Markdown from chatbot access.
+* Review recommended passage skips and keep protected data blocked.
+* Record private tests separately. Add numbered conversations, Information Gaps and confirmed deletion and reset controls.
+* Default new sites to Core security only. Preserve existing mode and design settings.
+* Limit reference links to requested destinations and supported sources. Reveal new replies progressively with reduced-motion support and preserve reading position.
+* Use 13 px for new chat, menu, human form and starter text. Remove the chat footer warning while retaining sensitive-data checks.
+
+= 1.5.0 =
+* Adds a site-wide Core security only mode with explicit administrator confirmation, a persistent warning and a return to Standard checks.
+* Uses the 1.4.0 private test request in Core security only. Skips local conversation routing and keeps core security, approved page links, saved corrections and conversation logging.
+* Attaches relevant approved page links to answers, including private widget comparisons and replies without explicit page IDs.
+
+= 1.4.0 =
+* Ordinary answers can use a single model request with local checks and approved links.
+* Keep independent verification for sensitive answers, uncertainty, private site restrictions and corrections. Avoid automatic rewrites for everyday questions.
+* Testing and conversation replay show how each answer was checked and the duration of each model request. Existing settings and transcripts are preserved.
+
+= 1.3.1 =
+* After an unsupported answer about hair loss, keep the approved service link when the page and its text agree. Withhold the draft and flag the exchange for review.
+
+= 1.3.0 =
+* View actual source availability, bulk select a branch and undo changes. Excluded content stays excluded.
+* Test a signed-in front-end conversation with optional answer checks on or off. The private session expires after ten minutes. Model calls count against the site's limit.
+* Replay masked visitor conversations and review site-specific corrections before approval. Test output is separate from live transcripts.
+* Rank evidence by intent and review a shorter supported answer when evidence is incomplete. Up to four model requests per normal answer, within the existing daily cap.
+
+= 1.2.1 =
+* Prefer general educational articles for personal questions. Keep appointment follow-ups tied to a recently opened source. Clarify ambiguous appointments and branch requests when evidence is insufficient.
+* Keep confirmed topics concise and offer a verified article when a draft lacks support. All independent review checks remain enabled.
+
+= 1.2.0 =
+* Rank every eligible site page. Search a second time across the library with alternate terms. Choose evidence budgets and related terms in Performance & Limits.
+* Inspect source coverage, priorities and gap reasons. Run private, administrator-only comparisons with fictional data. These may incur API charges. No public changes to answer checks.
+* Suggest spelling confirmations and booking destinations, keep sources in the current tab and show page titles. Support separately approved static Markdown for compatible Calico cache hits. Run Sync Now after upgrading.
 
 = 1.1.0 =
 * Adds ten-turn context, verified choices, clarification tracking, preview diagnostics and private business restrictions.

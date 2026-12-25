@@ -79,7 +79,7 @@
 #ccat-site #ccat-panel {background:var(--cc-surface)}
 #ccat-site .ccat-choices p,#ccat-site [data-action=back] {color:var(--cc-text)}
 #ccat-site .ccat-choices button {border-color:var(--cc-border);background:var(--cc-card)}
-#ccat-site [data-action=back],#ccat-site small,#ccat-site a {font:inherit;font-size:.89em;color:var(--cc-muted)}
+#ccat-site [data-action=back],#ccat-site small,#ccat-site a {font:inherit;font-size:var(--cc-body-size);color:var(--cc-muted)}
 #ccat-site a {color:var(--cc-links)}
 #ccat-site .ccat-teaser,#ccat-site .ccat-teaser::after {background:var(--cc-flyout);color:var(--cc-flyout_text)}
 #ccat-site [data-action=toggle] {color:var(--cc-bubble)}

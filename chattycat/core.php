@@ -24,6 +24,7 @@ function ccat_install() {
         KEY delivery (mailed,created)
     ) $charset;");
     if (!ccat_bot_id()) {
+        if(get_option('ccat_local_config',false)===false)add_option('ccat16_fresh',1,'',false);
         $id = wp_insert_post(['post_type'=>'ccat_local_bot','post_title'=>get_bloginfo('name'),'post_status'=>'publish'],true);
         if (is_wp_error($id)) wp_die(esc_html($id->get_error_message()));
         update_option('ccat_local_id',$id,false);
@@ -51,7 +52,7 @@ function ccat_live() {
     return $allowed && ccat_bot_id() && get_post_meta(ccat_bot_id(),'_ccat_origin',true)===ccat_origin();
 }
 add_action('template_redirect',function () {
-    if (ccat_preview()) nocache_headers();
+    if (ccat_preview() || ccat13_grant()) nocache_headers();
 },1);
 function ccat_public_bot($id) {
     return ccat_live() && $id===ccat_bot_id() ? get_post($id) : null;
@@ -64,6 +65,12 @@ add_action('template_redirect', function () {
     header('Referrer-Policy: no-referrer');
     header('Content-Security-Policy: frame-ancestors '.get_post_meta($bot->ID,'_ccat_origin',true));
     $preview_nonce = ccat_preview() ? wp_create_nonce('wp_rest') : '';
+    $c13_test=false;
+    if(isset($_GET['ccat_testing'])){
+        $c13_test=ccat13_grant();
+        if(!$c13_test){status_header(403);exit;}
+        $preview_nonce=wp_create_nonce('wp_rest');
+    }
     include __DIR__.'/widget.php';
     exit;
 });
@@ -84,6 +91,7 @@ require_once __DIR__.'/manual.php';
 require_once __DIR__.'/forms.php';
 require_once __DIR__.'/site.php';
 require_once __DIR__.'/knowledge.php';
+require_once __DIR__.'/discovery.php';
 require_once __DIR__.'/documents.php';
 require_once __DIR__.'/knowledge-admin.php';
 require_once __DIR__.'/library.php';
@@ -91,3 +99,12 @@ require_once __DIR__.'/visibility.php';
 require_once __DIR__.'/chat.php';
 require_once __DIR__.'/reports.php';
 require_once __DIR__.'/inbox.php';
+require_once __DIR__.'/search.php';
+require_once __DIR__.'/guidance.php';
+require_once __DIR__.'/workbench.php';
+require_once __DIR__.'/coverage.php';
+require_once __DIR__.'/pilot.php';
+require_once __DIR__.'/corrections.php';
+require_once __DIR__.'/replay.php';
+require_once __DIR__.'/trials.php';
+require_once __DIR__.'/management.php';

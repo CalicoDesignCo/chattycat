@@ -23,10 +23,14 @@ function ccat_gap_panel($gaps,$dates,$scope,$view='open') {
             <?php foreach ($items as $hash=>$g): ?>
                 <div class="cat-gap" data-gap="<?php echo esc_attr($hash); ?>" data-last="<?php echo (int)$g['last']; ?>">
                     <strong><?php echo esc_html($g['question']); ?></strong> · <?php echo (int)$g['n']; ?>
-                    <p><?php echo esc_html($g['fix']); ?></p>
+                    <?php if(($g['impact']??0)===3) echo '<b class="cc12-note">High impact</b>'; ?>
+                    <?php foreach(($g['reasons']??[''=>1]) as $code=>$count) {
+                        $item=ccat12_remedy($code,$g['fix']);
+                        echo '<p>'.(int)$count.' × '.esc_html($item[0]).' · <a href="'.esc_url(admin_url('admin.php?page='.$item[1])).'">'.esc_html($item[2]).'</a></p>';
+                    } ?>
                     <div class="cat-row"><div class="cat-gap-actions">
                     <label><input type="checkbox" data-review="complete" <?php checked($g['review']&1,1); ?>> Complete</label>
-                    <button class="button" type="button" data-review="hide"><?php echo ($g['review']&2)?'Restore':'Hide'; ?></button></div>
+                    <button class="button" type="button" data-review="hide"><?php echo ($g['review']&2)?'Restore':'Hide'; ?></button> <button type="button" class="button-link-delete" data-review="delete">Delete</button></div>
                     <a href="<?php echo esc_url(add_query_arg(['page'=>'ccat-inbox','q'=>rawurlencode($g['question'])],admin_url('admin.php'))); ?>">Find conversations</a></div>
                 </div>
             <?php endforeach; ?></div>
@@ -38,7 +42,7 @@ function ccat_set_gap($data) {
     global $wpdb;
     $scope=$data['scope']??'';
     $op=$data['op']??'';
-    if (!in_array($scope,['public','preview','all'],true) || !in_array($op,['complete','hide'],true)) return new WP_Error('review','Invalid operation.');
+    if (!in_array($scope,['public','preview','all'],true) || !in_array($op,['complete','hide','delete'],true)) return new WP_Error('review','Invalid operation.');
     foreach (['from','to'] as $k) {
         $value=sanitize_text_field($data[$k]??'');
         $d[$k]=DateTimeImmutable::createFromFormat('!Y-m-d',$value,ccat_zone());
@@ -48,15 +52,18 @@ function ccat_set_gap($data) {
     $start=$d['from']->getTimestamp(); $end=$d['to']->modify('+1 day')->getTimestamp();
     $stats=ccat_summary($start,$end,$scope,'',false,true);
     $group=$stats['gaps'][sanitize_key($data['hash']??'')]??null;
-    if (!$group || $group['last']!==(int)($data['last']??0)) return new WP_Error('stale','This group changed. Reload Stats before reviewing it.');
+    if (!$group || $group['last']!==(int)($data['last']??0)) return new WP_Error('stale','This group changed. Reload Information Gaps before reviewing it.');
     $old=$group['review']; $new=$old ^ ($op==='complete'?1:2);
     $ids=implode(',',array_map('intval',$group['ids']));
-    $updated=$wpdb->query($wpdb->prepare('UPDATE '.ccat_activity()." SET review=%d WHERE review=%d AND turn_id IN ($ids)",$new,$old));
-    if ($updated!==count($group['ids'])) return new WP_Error('conflict','Reload Stats to see the latest changes.');
+    if($op==='delete'){
+        if(($data['confirm']??'')!=='1')return new WP_Error('confirm','Confirm deletion first.');
+        $updated=$wpdb->query($wpdb->prepare('UPDATE '.ccat_activity()." SET gap='',review=0 WHERE review=%d AND turn_id IN ($ids)",$old));
+    }else $updated=$wpdb->query($wpdb->prepare('UPDATE '.ccat_activity()." SET review=%d WHERE review=%d AND turn_id IN ($ids)",$new,$old));
+    if ($updated!==count($group['ids'])) return new WP_Error('conflict','Reload Information Gaps to see the latest changes.');
     $fresh=ccat_summary($start,$end,$scope);
     ob_start();
     ccat_gap_panel($fresh['gaps'],$d,$scope,ccat_review_group($old));
-    return ['html'=>ob_get_clean(),'message'=>$op==='hide'?($new&2?'Question hidden.':'Question restored.'):($new&1?'Marked complete.':'Question reopened.')];
+    return ['html'=>ob_get_clean(),'message'=>$op==='delete'?'Gap deleted.':($op==='hide'?($new&2?'Question hidden.':'Question restored.'):($new&1?'Marked complete.':'Question reopened.'))];
 }
 add_action('wp_ajax_ccat_review_gap',function(){
     ccat_verify_admin();

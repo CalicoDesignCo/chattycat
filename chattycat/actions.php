@@ -63,6 +63,10 @@ function ccat_action_routes($c) {
     $native=ccat_form_ready($c);
     $link=ccat_contact_link($c);
     if ($native || $link) $routes['human']['contact_team']=['label'=>'human','href'=>''];
+    if(empty($c['booking_url']) && function_exists('ccat12_bookings')) {
+        $auto=ccat12_bookings();
+        if(count($auto)===1) $c['booking_url']=array_key_first($auto);
+    }
     if ($url=ccat_booking_url($c['booking_url']??'')) $routes['book']['book_online']=['label'=>'book_online','href'=>$url];
     if ($tel=ccat_dial($c['booking_phone']??'')) $routes['book']['book_phone']=['label'=>'book_phone','href'=>$tel,'number'=>$c['booking_phone']];
     if (!empty($c['booking_form']) && $native) $routes['book']['book_form']=['label'=>'book_form','href'=>''];
@@ -86,7 +90,7 @@ function ccat_actions_panel($c) {
     ?>
     <section class="cat-card">
         <h2>Booking options</h2>
-        <p>Choose any combination. A booking request shows these choices immediately, even when Request a Quote is off. Leave them empty to use the human contact option from General.</p>
+        <p>Choose any combination. A booking request shows these choices immediately, even when Request a Quote is off. With no URL, ChattyCat can find one approved booking page automatically. Control discovery in Performance &amp; Limits. If no route is available, the team contact option is used.</p>
         <div class="cat-grid"><?php
             ccat_input('booking_url','Booking URL',$c['booking_url'],'url','placeholder="https://…"');
             ccat_input('booking_phone','Booking phone',$c['booking_phone'],'tel');

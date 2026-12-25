@@ -5,7 +5,18 @@
     const action = name => find('[data-action="' + name + '"]');
     const chat = find('[data-view=chat]');
     const hub = new URL(chat.dataset.src);
-    const key = 'chattycat:3:' + hub.href;
+    let test=null;
+    try{
+        const stored=JSON.parse(sessionStorage.getItem('ccat13:pilot'));
+        if(stored && stored.id===root.dataset.pilot && stored.until*1000>Date.now())test=stored;
+        else if(stored){sessionStorage.removeItem('ccat13:pilot');sessionStorage.removeItem('ccat13:'+stored.id)}
+    }catch{}
+    if(test){
+        hub.searchParams.set('ccat_testing','1');chat.dataset.src=hub.href;
+        action('human')?.remove();find('[data-view=human]')?.remove();find('.ccat-contact-link')?.remove();
+        const title=find('.ccat-title strong');if(title)title.textContent=test.raw?'Test · Unverified answers':test.direct?'Test · Core security only':'Test · Checks on';
+    }
+    const key = test?'ccat13:'+test.id:'chattycat:3:' + hub.href;
     const guard=JSON.parse(root.dataset.guard);
     const secret=new RegExp(guard.secret,'iu');
     const personal=new RegExp(guard.visitor,'iu');
@@ -52,6 +63,7 @@
         }, hub.origin);
     }
     function render() {
+        if (test)state.view='chat';
         if (state.view === 'human' && !find('[data-view=human]')) state.view = 'choices';
         root.hidden = false;
         panel.hidden = !state.open;
@@ -59,7 +71,7 @@
         toggle.setAttribute('aria-expanded', String(state.open));
         toggle.setAttribute('aria-label', state.open ? words.close : (find('.ccat-launch-label') ? words.launch : words.open));
         find('.ccat-choices').hidden = state.view !== 'choices';
-        action('back').hidden = state.view === 'choices';
+        action('back').hidden = !!test || state.view === 'choices';
         action('back').textContent = state.view === 'human' && state.fromChat ? words.back : words.options;
         if (contact) contact.hidden = state.view !== 'human';
         for (const frame of root.querySelectorAll('iframe')) {
@@ -101,6 +113,7 @@
     });
     window.addEventListener('message', event => {
         if (event.origin !== hub.origin || event.source !== chat.contentWindow) return;
+        if(test && event.data?.type==='ccat:stop'){sessionStorage.removeItem(key);sessionStorage.removeItem('ccat13:pilot');location.reload();return}
         if (event.data?.type === 'ccat:ready') sendContext();
         if (event.data?.type === 'ccat:close') minimize();
         if (['ccat:quote','ccat:human'].includes(event.data?.type) && state.open && state.view === 'chat' && action('human')) {
@@ -124,6 +137,9 @@
         sendContext();
     });
     load();
+    if(test){state.dismissed=true;state.view='chat';state.open=true;
+        window.addEventListener('pageshow',ev=>{if(ev.persisted && !sessionStorage.getItem('ccat13:pilot')) location.reload()});
+    }
     render();
     if (!state.dismissed && action('open').lastElementChild.textContent.trim()) {
         const due = state.firstVisit + Number(root.dataset.delay) * 1000;

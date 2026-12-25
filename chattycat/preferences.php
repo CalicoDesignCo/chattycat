@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 function ccat_defaults() {
     return [
-        'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'words'=>[],'design'=>[],
+        'conversation_mode'=>'security', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'words'=>[],'design'=>[],
         'sync'=>'daily','sync_time'=>'03:00','sync_weekday'=>1,'sync_day'=>1,
         'expires'=>0,'key_months'=>0,'key_start'=>0,'keep_months'=>12,'keep_count'=>5000,
         'starters'=>'','form_widget'=>'',
@@ -32,7 +32,15 @@ function ccat_copy_defaults() {
         'question'=>'Ask a question','placeholder'=>'Ask a question…','send'=>'Send','waiting'=>'Finding an answer…',
         'common'=>'Common questions','new_tab'=>'Opens in a new tab',
         'partial_hours'=>'Visits are by appointment only. I can’t confirm hours for that day.','follow_choices'=>'Suggested replies',
+        'mean_prefix'=>'Do you mean','confirm_yes'=>'Yes','confirm_no'=>'No','which_booking'=>'Which location or service would you like to book?',
+        'photo_help'=>'Sorry, I can’t show images in the chat. Is there anything else I can help you with?',
+        'education'=>'I can’t diagnose that in chat. This article explains the topic, and a clinician can help with your personal questions.',
+        'appointment_detail'=>'Which part of the appointment would you like to know about, such as timing or what to expect?',
+        'page_link'=>'Here you go.',
+        'topic_article'=>'Here’s the page about that topic. What would you like to know more about?',
+        'programs'=>'We have information about hair restoration. You can read about the program here or ask our team about a consultation.',
         'new_chat'=>'New chat','ack'=>'Got it!','clarify'=>'Which part of my last answer would you like me to explain?',
+        'more_context'=>'Which service, location or topic do you mean?',
         'which_topic'=>'What would you like to know more about?','which_place'=>'Which location do you mean?',
         'book_online'=>'Book online','book_phone'=>'Call to book','book_form'=>'Ask about booking',
         'call_team'=>'Call the team','call_intro'=>'You can reach us here.',
@@ -49,7 +57,6 @@ function ccat_copy_defaults() {
         'blocked'=>'I can help with questions about this business. I can’t create images, documents or other files.',
         'private'=>'Please don’t share keys, passwords, payment details or private contact information in chat. I removed that message. Please ask again without those details.',
         'internal'=>'I can help with public business information. I can’t share private settings or credentials. Please don’t paste API keys or passwords here.',
-        'caution'=>'Keep passwords, API keys and payment details out of chat.',
         'capacity'=>'I don’t have a confirmed capacity for that request. Please check with the team before booking.',
         'unrelated'=>'I can only help with questions about this business. What would you like to know about our services?',
         'unknown'=>'I don’t have a confirmed answer for that. The team can help if you’d like to ask them directly.',
@@ -67,7 +74,7 @@ function ccat_say($key) {return ccat_words()[$key];}
 function ccat_guard_rules() {
     return [
         'secret'=>'(?:\b(?:sk[-_]|rk_live_|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}|\bAKIA[A-Z0-9]{16}\b|\beyJ[\w-]{6,}\.[\w-]+\.[\w-]+|\bbearer\s+[a-z0-9._+/=-]{10,}|\b(?:api[ _-]?key|access[ _-]?token|client[ _-]?secret|password|passwd|passcode|authorization|token|secret|cvv|cvc|security code|pin)\b["\x27]?\s*(?:[:=]|\bis\b)\s*\S+|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b\d{3}[- ]\d{2}[- ]\d{4}\b|(?:\d[ -]?){12,18}\d)',
-        'visitor'=>'(?:[^\s@]+@[^\s@]+|(?:\+?\d[\s().-]*){9,}\d|\b(?:ssn|social security(?: number)?|credit card(?: number)?|debit card|passport number|routing number)\s*(?:is|[:=#])?\s*\d+|\b(?:my )?(?:password|passcode|api[ _-]?key|secret|token)\s+[\w./+=-]{8,})',
+        'visitor'=>'(?:\b(?:my (?:(?:full )?name|home address|date of birth|address|dob|user ?name|login|account number)|(?:verification|reset|one[- ]time|recovery) code)\s*(?:is\b|[:=#])\s*\S+|[^\s@]+@[^\s@]+|(?:\+?\d[\s().-]*){9,}\d|\b(?:ssn|social security(?: number)?|credit card(?: number)?|debit card|passport number|routing number)\s*(?:is|[:=#])?\s*\d+|\b(?:my )?(?:password|passcode|api[ _-]?key|secret|token)\s+[\w./+=-]{8,})',
         'marker'=>'[private message removed]',
     ];
 }
@@ -115,9 +122,9 @@ function ccat_dimensions() {
 function ccat_design($cfg) {
     $defaults=array_merge(...array_values(ccat_colors()));
     $defaults['form_button']=$defaults['cta_bg']=$cfg['color']??'#141414';
-    foreach (['header','body','form'] as $area) $defaults+=[$area.'_font'=>'inherit',$area.'_custom'=>'',$area.'_size'=>16,$area.'_weight'=>$area==='header'?600:400];
+    foreach (['header','body','form'] as $area) $defaults+=[$area.'_font'=>'inherit',$area.'_custom'=>'',$area.'_size'=>13,$area.'_weight'=>$area==='header'?600:400];
     $defaults['form_button_border']=$cfg['design']['form_button']??$defaults['form_button'];
-    $defaults+=['starter_size'=>14,'starter_weight'=>600];
+    $defaults+=['starter_size'=>13,'starter_weight'=>600];
     foreach (ccat_dimensions() as $key=>$spec) $defaults[$key]=$spec[1];
     return array_replace($defaults,$cfg['design']??[]);
 }

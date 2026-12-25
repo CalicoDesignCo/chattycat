@@ -5,6 +5,7 @@ function ccat_request_type($q) {
     $text=trim(preg_replace('/\s+/u',' ',strtolower($q))," \t\n\r.!?");
     if (preg_match('/^(?:ok(?:ay)?|got it|all right|alright|understood|sounds good|cool|great|perfect|sure)(?:,? thanks)?$/u',$text)) return 'ack';
     if (preg_match('/^(?:(?:that|this|it|your (?:reply|answer)) (?:makes? no sense|doesn[’\x27]?t make sense|is (?:unclear|confusing))|i (?:don[’\x27]?t (?:get it|understand(?: that)?)|am confused)|(?:can you )?(?:clarify|explain)(?: that| it| your answer)?|what do you mean(?: by that)?)$/u',$text)) return 'clarify';
+    if (preg_match('/^(?:(?:what is|what[’\x27]s|show me|give me|send me|can i get) (?:the |a )?)?(?:booking (?:page|link|url)|link to (?:book|schedule)(?: online)?|online booking(?: link| page)?|book online (?:link|page))$/iu',$text)) return 'book';
     if (ccat_price_question($q) || ccat_policy_question($q) || preg_match('/\b(?:change|modify|reschedule|existing|already|status|rules?|terms?|how far|how long|how early|why|when can|what if|by email|quotes?|estimates?)\b/iu',$text)) return 'fact';
     if (preg_match('/\b(?:my phone|phone (?:policy|repair|charger)|use (?:a|my|your) phone|book (?:club|store|recommendations?))\b/iu',$text)) return 'fact';
     if (preg_match('/\b(?:call (?:you|the team|your office|to book)|(?:your |business |contact )?(?:phone|telephone) number|^phone$|^telephone$|your phone|number to call)\b|^(?:call|number|ring you|give you a call|phone please)$/iu',$text)) return 'call';

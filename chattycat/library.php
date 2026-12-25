@@ -41,17 +41,18 @@ function ccat_library_index($id,$search='',$current='') {
     foreach (ccat_pages($id) as $url) {
         if (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url)) continue;
         $state=get_post_meta($id,ccat_source_key($url),true);
-        if (empty($state['text']) || ccat_sensitive($url,false)) continue;
+        if (empty($state['text']) || ccat_sensitive($url,false) || !ccat12_index_for($state,$url)['lines']) continue;
         $path=wp_parse_url($url,PHP_URL_PATH)?:'/';
         $title=$state['title']??'';
         if (!$title && isset($linked[$url])) $title=get_the_title($linked[$url]);
         if (ccat_sensitive($title,false) || ccat_protected_request($title)) $title='';
         $kind=isset($linked[$url])?get_post_type($linked[$url]):'web';
         if (preg_match('~/(locations?|services?|blog|events?)/~i',$path,$m)) $kind=$m[1];
+        $title=ccat12_title($url,$state,(int)($linked[$url]??0));
         $label=wp_html_excerpt(trim($kind.' · '.$title.' '.$path),130);
         $score=$url===$current?50:0;
         foreach ($terms as $word) if (strlen($word)>2 && stripos($label,$word)!==false) $score++;
-        $list[]=['url'=>$url,'label'=>$label,'score'=>$score];
+        $list[]=['url'=>$url,'label'=>$label,'title'=>$title,'score'=>$score];
     }
     usort($list,static fn($a,$b)=>$b['score']<=>$a['score']);
     return $list;
@@ -64,38 +65,60 @@ function ccat_library_search($query) {
     foreach ($sets as $set) if (preg_match('/\b(?:'.str_replace(' ','|',$set).')s?\b/iu',$query)) $extra[]=$set;
     return $query.' '.implode(' ',array_slice($extra,0,2));
 }
-// A model can request opaque IDs only. Never load a URL supplied by a visitor or model.
-function ccat_read_pages($selection,&$sources,&$context,$config,$token,$start) {
-    $ids=$selection['read']??[];
-    $map=$config['directory']??[];
-    if (!is_array($ids) || !$ids || count($ids)>3 || !$map || microtime(true)-$start>14) return [];
-    foreach ($ids as $k) if (!is_string($k) || !isset($map[$k])) return [];
-    $bot=ccat_bot_id();$added=[];$opts=get_option('ccat_visibility',[]);
-    $linked=get_post_meta($bot,'_ccat_page_ids',true);
-    foreach (array_unique($ids) as $k) {
-        $url=$map[$k]['url'];
-        if (!in_array($url,ccat_pages($bot),true) || (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url))) continue;
-        $state=get_post_meta($bot,ccat_source_key($url),true);
-        if (!empty($opts['live']) && $k===$ids[0] && !empty($linked[$url]) &&
-            ($state['success']??0)<time()-DAY_IN_SECONDS && !get_transient('ccat_pull_'.$bot)) {
-            set_transient('ccat_pull_'.$bot,1,10*MINUTE_IN_SECONDS);
-            ccat_sync_page($bot,$url,3);
-            $state=get_post_meta($bot,ccat_source_key($url),true);
-        }
-        if (empty($state['text'])) continue;
-        $md=ccat_markdown($url,$state);
-        $n=0;
-        foreach (explode("\n\n",$md) as $line) {
-            if ($n>=50 || strlen(implode('',array_column($added,'text')))>18000) break;
-            if (strlen($line)>1900 || !$line || ccat_sensitive($line,false) || ccat_protected_request($line)) continue;
-            $added[$k.'B'.(++$n)]=['text'=>$line,'page'=>$url];
+// One extra model turn can request any topic. Page IDs are hints within the approved set.
+function ccat12_expand($selection,&$sources,&$context,$config,$token,$start) {
+    $budget=ccat12_limits();
+    $remaining=$budget['seconds']-(microtime(true)-$start);
+    if(!is_array($selection) || !isset($config['retrieval_query'])) return $selection;
+    $read=$selection['read']??[];
+    $query=$selection['search']??'';
+    // Only an explicit lookup can trigger more generation. Unknown alone is final.
+    if((!$read && !$query) || !empty($selection['answer']) || ($selection['intent']??'')==='unrelated') return $selection;
+    if(!$budget['retry'] || $remaining<6) {
+        ccat_trace('retry',$budget['retry']?'Time budget reached':'Expanded search disabled');
+        return $selection;
+    }
+    if(!is_string($query) || strlen($query)>350 || ccat_sensitive($query) || ccat_protected_request($query)
+        || !is_array($read) || count($read)>$budget['pages']) return [];
+    $bot=ccat_bot_id();$pin='';$labels=[];$linked=get_post_meta($bot,'_ccat_page_ids',true);
+    foreach($read as $key) {
+        if(!is_string($key) || !isset($config['directory'][$key])) return [];
+        $entry=$config['directory'][$key];$url=$entry['url'];$labels[]=$entry['label'];
+        if($pin==='') {
+            $pin=$url;$opts=get_option('ccat_visibility',[]);
+            $snap=get_post_meta($bot,ccat_source_key($url),true);
+            if(empty($config['lab']) && !empty($opts['live']) && isset($linked[$url]) && ($snap['success']??0)<time()-DAY_IN_SECONDS && !get_transient('ccat_pull_'.$bot)) {
+                set_transient('ccat_pull_'.$bot,1,10*MINUTE_IN_SECONDS);
+                ccat_sync_page($bot,$url,3);
+            }
         }
     }
-    if (!$added || microtime(true)-$start>18 || !ccat_reserve($bot,$config['limit'])) return [];
-    $sources=$added+$sources; $context['sources']=$sources;
-    $context['directory']=[];$context['read_complete']=true;
-    ccat_trace('offered','Additional approved pages · '.implode(', ',array_unique(array_column($sources,'page'))));
-    return ccat_chat_json(ccat_generation_policy($config['order']),$context,$config,$token,1200,min(14,max(3,(int)(24-(microtime(true)-$start)))));
+    $exclude=[];
+    if(!$read) foreach($sources as $s) if(!empty($s['page'])) $exclude[$s['page']."\n".$s['text']]=1;
+    $reformulated=trim($query.' '.implode(' ',$labels).' '.$config['retrieval_query']);
+    $result=ccat12_find($bot,$reformulated,'','fact',true,$pin,$exclude);
+    $new=[];$size=0;
+    if($read) {
+        foreach(array_unique($read) as $key) {
+            $url=$config['directory'][$key]['url'];
+            $best=$result['pages'][$url]['hits']??[];
+            foreach($best as $i=>$hit) {
+                if(count($new)>=$budget['passages'] || $size+strlen($hit['text'])>$budget['bytes']/count($read) || $i>=ceil($budget['passages']/count($read))) break;
+                $new[$key.'B'.($i+1)]=['text'=>$hit['text'],'page'=>$url];$size+=strlen($hit['text']);
+            }
+            $size=0;
+        }
+    } else {
+        $pool=ccat_source_map('',$result['text'],'');
+        foreach($pool as $k=>$row) if(($result['pages'][$row['page']]['score']??0)>0) $new['R'.$k]=$row;
+    }
+    if(!$new) {ccat_trace('retry','No additional matching evidence');return $selection;}
+    $seconds=(int)floor($budget['seconds']-(microtime(true)-$start)-4);
+    if($seconds<2) {ccat_trace('retry','Time budget reached');return $selection;}
+    if(!ccat_reserve($bot,$config['limit'])) {ccat_trace('retry','Request limit reached');return $selection;}
+    $sources=$new+$sources;$context['sources']=$sources;$context['directory']=[];$context['read_complete']=true;
+    ccat_trace('offered',count($sources).' passages · '.implode(', ',array_unique(array_column($sources,'page'))));
+    return ccat_chat_json(ccat_generation_policy($config['order']),$context,$config,$token,1200,min(18,$seconds));
 }
 function ccat_private_export($id) {
     $list=ccat_library_index($id);

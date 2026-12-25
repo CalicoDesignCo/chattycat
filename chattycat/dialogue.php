@@ -1,13 +1,14 @@
 <?php
 defined('ABSPATH') || exit;
 
-function ccat_history($bot,$session,$preview) {
+function ccat_history($bot,$session,$preview,$direct=false) {
     global $wpdb;
     $turns=ccat_table(); $metrics=ccat_activity();
     if (get_option('ccat_metric_schema')!=='4') return [];
     $rows=$wpdb->get_results($wpdb->prepare("SELECT t.question,t.answer,m.gap,m.dialogue
         FROM $turns t INNER JOIN $metrics m ON m.turn_id=t.id
         WHERE t.bot=%d AND t.session=%s AND m.preview=%d ORDER BY t.id DESC LIMIT 10",$bot,$session,(int)$preview));
+    if($direct)return ccat13_history(array_reverse(array_map(static fn($r)=>(array)$r,$rows)));
     $safe=[];$bytes=0;
     foreach ($rows as $r) {
         if (ccat_sensitive($r->question) || ccat_sensitive($r->answer,false) || ccat_blocked_task($r->question) ||
@@ -27,6 +28,10 @@ function ccat_dialogue_plan($q,$places,$history,$current) {
         $pending++;
     }
     $linked=$last && preg_match('/^(?:and )?(?:(?:how much|what (?:does|would) (?:it|that) cost|how long|what price|what (?:is|are) (?:the )?(?:cost|prices?|rates?)|price|cost|is (?:that|it) available)(?: (?:is (?:it|that)|does (?:that|it) (?:cost|take)|for (?:it|that)|please))?|what about (?:the )?(?:price|cost|that|it)|can you explain that)[?!. ]*$/iu',$q);
+    if ($last && !$pending && ccat15_link_request($q)) {
+        $linked=true;
+        $p['link_request']=true;
+    }
     if ($linked && in_array(ccat_request_type($last->question),['fact','hours','location'],true)) {
         $p['question']=$q.' (regarding '.wp_html_excerpt($last->question,200).')';
         $p['topic']='fact'; $p['history']=[$last];
