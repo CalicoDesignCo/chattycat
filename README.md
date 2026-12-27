@@ -38,6 +38,10 @@ Enable both the public calendar page and the relevant event posts. Sync Now refr
 
 ## Knowledge and visibility
 
+Open **Knowledge Base → Onboarding defaults** to review possible exclusions. New installations with matches open this panel automatically. Check the proposed pages and reasons, uncheck anything to keep and choose **Apply selected exclusions** or **Skip without changes**. Suggestions alone never change the saved chat selection. Legal can cover the entire branch, while individual policy, confirmation, error, review, archive, old chat and utility pages can be chosen separately.
+
+Under **Pages and posts**, turn on **Exclude this page and all descendants** below a parent, then save. Use **Details** to set the rule before the first child is published. New descendants inherit the exclusion through the WordPress parent chain. Turn it off and save to restore the previous individual choices. Moving a page to another parent updates its eligibility on sync. Event, visibility and post type rules still apply.
+
 To keep a whole post type out of chatbot search, expand its group in **Knowledge Base → Pages and posts**, turn on **Exclude this post type from chat** and save. The rule covers existing and future posts, including those discovered through a sitemap. It works even when the group is empty. Turn the switch off and save to resume normal sync with the saved individual choices and event date filters.
 
 **Select all** and **Clear all** change individual choices in enabled groups. These controls skip excluded groups. Excluding a type leaves WordPress content and public Markdown settings alone.
@@ -91,6 +95,8 @@ Back up the database and plugin before updating. Use a previous release asset an
 A regular branch push updates source only. To release a version, update the plugin header and version constant in `chattycat/chattycat.php`, the stable tag and changelog in `chattycat/readme.txt`, and `RELEASE.md`. Run `php tests/updater.php` and `python3 tools/package.py vX.Y.Z`. Install the resulting ZIP on a disposable WordPress site and test upgrades before tagging. Push the reviewed commit to main and push a matching `vX.Y.Z` tag. The Actions workflow validates the version, checks the code, builds the production ZIP, verifies the draft asset and publishes a stable release. Never move an existing release tag.
 
 ## Changelog
+
+- **2.6.1** adds optional onboarding recommendations and persistent exclusions for parent pages and their current and future descendants.
 
 - **2.6.0** adds persistent post type exclusions for chat. Every type starts with its switch off on upgrade.
 

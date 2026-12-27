@@ -28,6 +28,8 @@ function ccat_install() {
         $id = wp_insert_post(['post_type'=>'ccat_local_bot','post_title'=>get_bloginfo('name'),'post_status'=>'publish'],true);
         if (is_wp_error($id)) wp_die(esc_html($id->get_error_message()));
         update_option('ccat_local_id',$id,false);
+        if(get_option('ccat_local_config',false)===false && get_option('ccat16_policy',false)===false)
+            update_post_meta($id,'_ccat261_setup',1);
     }
     update_post_meta(ccat_bot_id(),'_ccat_origin',ccat_origin());
 }
@@ -94,6 +96,7 @@ require_once __DIR__.'/knowledge.php';
 require_once __DIR__.'/discovery.php';
 require_once __DIR__.'/documents.php';
 require_once __DIR__.'/knowledge-admin.php';
+require_once __DIR__.'/onboarding.php';
 require_once __DIR__.'/library.php';
 require_once __DIR__.'/visibility.php';
 require_once __DIR__.'/events.php';

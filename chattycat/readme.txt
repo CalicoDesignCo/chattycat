@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,10 @@ In Settings → General → OpenAI connection, save the key and model, then choo
 Each test sends OpenAI a short, fixed JSON request, using the saved model, project key and applicable reasoning effort. It can incur a charge and counts against the daily AI limit. It includes no visitor messages or Knowledge Base content and creates no conversation or QA entry. Opening Settings never runs this test.
 
 == Knowledge, privacy and visibility ==
+
+Open Knowledge Base → Onboarding defaults to review suggested exclusions for Legal, privacy and terms, accessibility statements, confirmation and error pages, reviews, previous chat pages, past event archives, sitemaps and test pages. Uncheck any suggestions to keep, then choose Apply selected exclusions or Skip without changes. The review opens on new installations with matches. Existing sites can open it when needed. Suggestions alone do not change chat access.
+
+In Pages and posts, use Exclude this page and all descendants below a parent or in Details for a page without children. Save changes. The rule follows the WordPress parent chain, including new children and grandchildren. Moving a page out of the branch restores its normal eligibility on sync. Switch the rule off and save to restore previous individual choices. Type exclusions, visibility checks and event dates still apply. WordPress content and Markdown settings are independent.
 
 Sync Now and scheduled refreshes check published WordPress content plus same-site sitemap candidates. A limited sitemap scan does not limit WordPress discovery. Knowledge Base controls chatbot use and public Markdown separately. Public downloads use only verified site text. The two publishing switches in Settings → Advanced Settings start disabled. An existing limited publication stays limited until you adopt automatic inclusion. Existing llms.txt providers keep control. Public copies are withdrawn on failed verification. Clear external caches after removing a page. Keep private downloads secure.
 
@@ -85,6 +89,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.6.1 =
+* Review suggested chat exclusions during onboarding. Select pages individually and choose whether Legal should cover its entire branch.
+* Exclude a parent and all current and future descendants from chat. Preserve page choices, Markdown and existing post type rules on upgrade.
 
 = 2.6.0 =
 * Expand a post type in Knowledge Base → Pages and posts and turn on “Exclude this post type from chat” to keep its current and future posts out of chat. Save changes to apply it, even for an empty group.

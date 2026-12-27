@@ -17,16 +17,17 @@ function ccat_pages($id) {
     // post was published. Markdown uses the separate shared source list.
     $policy=ccat16_policy();
     $links=[];
-    if(!empty($policy['excluded_types'])){
+    $filtered=!empty($policy['excluded_types']) || !empty($policy['branches']);
+    if($filtered){
         // Discovery already resolved sitemap URLs, including non-posts (0).
         // Only legacy addresses need a new WordPress lookup during chat.
         $links=(array)get_post_meta($id,'_ccat_page_ids',true)+(array)get_option('ccat16_sources',[]);
         $ids=array_filter(array_intersect_key($links,array_flip($pages)));
         foreach(array_chunk($ids,100) as $batch)_prime_post_caches($batch,false,false);
     }
-    return array_values(array_filter($pages, function ($url) use ($origin,$policy,$links) {
+    return array_values(array_filter($pages, function ($url) use ($origin,$policy,$links,$filtered) {
         if(!ccat_valid_source($url,$origin))return false;
-        return empty($policy['excluded_types']) || !ccat16_type_excluded($links[$url]??url_to_postid($url),$policy);
+        return !$filtered || !ccat261_paused($links[$url]??url_to_postid($url),$policy);
     }));
 }
 function ccat_source_key($url) {

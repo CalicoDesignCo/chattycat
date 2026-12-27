@@ -16,12 +16,24 @@ function ccat16_post_ok($pid,$url) {
         && get_post_meta($pid,'_yoast_wpseo_meta-robots-noindex',true)!=='1';
 }
 function ccat16_policy() {
-    return (array)get_option('ccat16_policy',[])+['bot'=>[],'excluded_types'=>[],'md'=>[],'auto'=>false,'extras'=>[]];
+    return (array)get_option('ccat16_policy',[])+['bot'=>[],'excluded_types'=>[],'branches'=>[],'md'=>[],'auto'=>false,'extras'=>[]];
 }
 // A type is a reversible chat-only override. Never fold it into the individual
 // post rules or the public eligibility checks shared with Markdown.
 function ccat16_type_excluded($pid,$policy) {
     return $pid && !empty($policy['excluded_types']) && isset($policy['excluded_types'][get_post_type($pid)]);
+}
+// Follow WordPress relationships, even when a parent is missing from the public
+// catalog. A permalink prefix alone is never evidence of a parent relationship.
+function ccat261_branch($pid,$policy) {
+    if(!$pid || empty($policy['branches']))return 0;
+    if(isset($policy['branches'][$pid]))return (int)$pid;
+    foreach(get_post_ancestors($pid) as $ancestor)
+        if(isset($policy['branches'][$ancestor]))return (int)$ancestor;
+    return 0;
+}
+function ccat261_paused($pid,$policy) {
+    return ccat16_type_excluded($pid,$policy) || ccat261_branch($pid,$policy);
 }
 function ccat16_marked($url,$pid,$policy=null) {
     $policy??=ccat16_policy();
@@ -78,14 +90,26 @@ function ccat16_scan($full=true,$schedule=true){
     $policy=ccat16_policy();
     $prior=(array)get_option('ccat16_sources',[]);
     $old=$prior+(array)get_post_meta($id,'_ccat_page_ids',true)+array_fill_keys(ccat_pages($id),0);
-    $known=[];$blocked=[];$seen=[];
+    $known=[];$blocked=[];$seen=[];$permalinks=[];
     $catalog=ccat_public_catalog();
     foreach(ccat18_managed() as $type)ccat18_prime(array_keys($catalog[$type]['items']??[]));
     foreach($catalog as $g)foreach($g['items'] as $pid=>$item){
-        $url=$item['url'];$seen[untrailingslashit($url)]=true;
+        $url=$item['url'];$seen[untrailingslashit($url)]=true;$permalinks[$pid]=$url;
         if(ccat18_reason($pid))continue;
         if(ccat16_post_ok($pid,$url))$known[$url]=(int)$pid;
         else $blocked[$url]='Restricted page, address or indexing setting';
+    }
+    // Renaming or moving a parent changes descendant URLs without a save_post
+    // on each child. Do not later re-import those URLs as unlinked sitemap pages.
+    $moved=[];
+    foreach($old as $url=>$pid){
+        if($pid && isset($permalinks[$pid]) && $permalinks[$pid]!==$url && !isset($seen[untrailingslashit($url)]))
+            $moved[$url]=true;
+    }
+    if($moved){
+        $policy=ccat16_policy();
+        $policy['retired']=$moved+($policy['retired']??[]);
+        update_option('ccat16_policy',$policy,false);
     }
     $discovery=get_option('ccat_discovery',[]);
     $extras=array_merge($policy['extras'],$discovery['urls']??[]);
@@ -101,7 +125,7 @@ function ccat16_scan($full=true,$schedule=true){
     $chat=[];$all=[];$fresh=[];$changed=[];$steady=[];$excluded=0;$paused=[];
     foreach($known as $url=>$pid){
         $selected=!isset($policy['bot'][ccat16_key($url,$pid)]);
-        if($selected && !ccat16_type_excluded($pid,$policy))$chat[$url]=$pid;
+        if($selected && !ccat261_paused($pid,$policy))$chat[$url]=$pid;
         else{
             $excluded++;
             if($selected)$paused[$url]=true;
@@ -144,7 +168,7 @@ function ccat16_changed($pid,$post,$deleted=false) {
     $policy=ccat16_policy();$url=get_permalink($post);
     // A new post can take over a previously unlinked sitemap URL. Withdraw
     // chat access even in manual mode, before the next discovery pass.
-    if(!$deleted && $url && $post->post_status==='publish' && isset($policy['excluded_types'][$post->post_type])){
+    if(!$deleted && $url && $post->post_status==='publish' && ccat261_paused($pid,$policy)){
         $pages=(array)get_post_meta($id,'_ccat_pages',true);
         $path=untrailingslashit($url);
         $remaining=array_filter($pages,static fn($page)=>untrailingslashit($page)!==$path);
@@ -181,6 +205,12 @@ function ccat16_changed($pid,$post,$deleted=false) {
 }
 add_action('save_post','ccat16_changed',99,2);
 add_action('before_delete_post',static function($pid,$post){ccat16_changed($pid,$post,true);},10,2);
+add_action('deleted_post',static function($pid){
+    $policy=ccat16_policy();
+    if(!isset($policy['branches'][$pid]))return;
+    unset($policy['branches'][$pid]);
+    update_option('ccat16_policy',$policy,false);
+});
 add_action('updated_post_meta',static function($meta,$pid,$key){
     if(in_array($key,['_yoast_wpseo_meta-robots-noindex','_elementor_data'],true))ccat16_changed($pid,get_post($pid));
 },10,3);

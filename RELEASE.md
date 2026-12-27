@@ -1,19 +1,19 @@
-## ChattyCat by Calico Design 2.6.0
+## ChattyCat by Calico Design 2.6.1
 
 ### What changed
 
-* Expand a group under **Knowledge Base → Pages and posts**, enable **Exclude this post type from chat** and save. Existing posts leave chat search immediately. Future posts stay out through publication, sitemap discovery, Sync Now and scheduled sync.
-* The preference follows the WordPress post type slug, even in an empty group. **Select all** and **Clear all** skip excluded groups.
-* WordPress content, public Markdown settings and individual choices are preserved. Turn the switch off and save to resume sync with existing per-post exclusions and event date filters.
+* **Knowledge Base → Onboarding defaults** recommends exclusions for utility pages, policies, confirmation pages, old chat pages and other common matches. Review each page and choose which suggestions to apply. You can also skip the review.
+* Under **Pages and posts**, turn on **Exclude this page and all descendants** and save. The rule covers the parent, its current children and any future descendants. For a page without children, open **Details**.
+* Parent rules follow WordPress page IDs and parent relationships. Turn a rule off to restore the saved individual choices. WordPress content, public Markdown, post type rules and event filtering stay independent.
 
 ### Installation and compatibility
 
 Existing installations from 0.8.1 onward can use **Dashboard → Updates → Check again** in WordPress. For a new installation, download **chattycat.zip** below. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS. Back up your site before upgrading.
 
-All type switches start off on upgrade. No changes to existing selections are required.
+Upgrades keep existing selections. The review opens automatically on new sites with matches. Suggestions only take effect after approval.
 
 ### Verification
 
-Disposable WordPress tests covered upgrading from 2.5.3, removing and restoring indexed posts, publishing new posts, manual and scheduled sync, sitemap discovery, independent Markdown choices and event filtering. Editor tests covered bulk actions, empty groups, Undo and rescanning with unsaved changes.
+Disposable WordPress tests covered fresh installation, upgrading from 2.6.0, approving or skipping suggestions, new children and grandchildren, moving pages, manual and scheduled sync, sitemap discovery, individual selections and independent Markdown choices. Editor checks included bulk actions, Undo and rescanning.
 
-[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.6.0/chattycat/readme.txt)
+[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.6.1/chattycat/readme.txt)

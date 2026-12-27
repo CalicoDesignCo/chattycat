@@ -70,12 +70,17 @@ function ccat12_inventory($bot) {
     $age=['daily'=>2,'weekly'=>8,'monthly'=>33,'manual'=>0][ccat_site_config()['sync']]??0;
     foreach($list as $url=>&$row) {
         $expired=ccat18_reason($row['pid']);
-        $paused=ccat16_type_excluded($row['pid'],$policy);
+        $root=ccat261_branch($row['pid'],$policy);
+        $paused=$root || ccat16_type_excluded($row['pid'],$policy);
         $tags=['Discovered'];$reason=[];$ok=isset($selected[$url]) && !$expired && !$paused;
         $s=(array)get_post_meta($bot,ccat_source_key($url),true);
         $row['public']=get_option('ccat16_blocked',[])[$url]??(ccat16_public_reason($url,$row['pid'],$s,$policy)?:'Verified');
         $row+=['last'=>empty($s['success'])?'Never':ccat_at($s['success']),'sections'=>0,'skip'=>0,'public'=>$s['public_reason']??(!empty($s['allow_public'])?'Eligible for review':'Refresh to check')];
-        if(!$ok) {$tags[]='Excluded';$reason[]=$paused?'Post type excluded from chat':($expired?:'Not selected');}
+        if(!$ok) {
+            $tags[]='Excluded';
+            if($root)$reason[]=$root===$row['pid']?'This page and all descendants are excluded from chat':'Excluded by parent page #'.$root;
+            else $reason[]=$paused?'Post type excluded from chat':($expired?:'Not selected');
+        }
         else {
             $tags[]='Selected';
             if(!empty($s['error'])) {$tags[]='Failed';$reason[]=$s['error'];}

@@ -268,6 +268,8 @@ if(!lib)return;
 const pages=()=>many('[data-page]'), shown=el=>many('[data-page]',el).filter(p=>!p.closest('label').hidden);
 const typeRules=()=>many('[data-exclude-type]',lib);
 const typeChanges=()=>Object.fromEntries(typeRules().filter(b=>b.checked!==b.defaultChecked).map(b=>[b.value,b.checked]));
+const branchRules=()=>many('[data-exclude-branch]',lib);
+const branchChanges=()=>Object.fromEntries(branchRules().filter(b=>b.checked!==b.defaultChecked).map(b=>[b.value,b.checked]));
 const editable=el=>shown(el).filter(p=>!p.disabled);
 function mark(control,items){
  const count=items.filter(i=>i.checked).length;
@@ -277,7 +279,7 @@ const extra=one('#c13-extra'), undo=one('#c13-undo'), stack=[],query=one('#cat-s
 let eventFilter='';
 const extras=()=>extra.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const md=()=>many('[data-md]',lib);
-const snapshot=()=>({excluded:new Set(typeRules().filter(b=>b.checked).map(b=>b.value)),menu:new Set(many('[data-menu]:checked',lib).map(p=>p.value)),priority:new Map(many('[data-priority]',lib).map(p=>[p.dataset.priority,p.value])),md:new Set(md().filter(p=>p.checked).map(p=>p.value)),selected:new Set(pages().filter(p=>p.checked).map(p=>p.value)),urls:extra.value});
+const snapshot=()=>({branches:new Set(branchRules().filter(b=>b.checked).map(b=>b.value)),excluded:new Set(typeRules().filter(b=>b.checked).map(b=>b.value)),menu:new Set(many('[data-menu]:checked',lib).map(p=>p.value)),priority:new Map(many('[data-priority]',lib).map(p=>[p.dataset.priority,p.value])),md:new Set(md().filter(p=>p.checked).map(p=>p.value)),selected:new Set(pages().filter(p=>p.checked).map(p=>p.value)),urls:extra.value});
 let prior=snapshot(),initial=snapshot();
 const item=p=>p.closest('.c13-row'), kids=(row,items)=>items.filter(p=>item(p).dataset.chain.split(' ').includes(row.dataset.id));
 function lamp(el,items,why=''){
@@ -288,30 +290,40 @@ function lamp(el,items,why=''){
 }
 function paint(){
  const all=pages();
+ const roots=new Map(branchRules().filter(b=>b.checked).map(b=>[b.value,b.closest('[data-url]')?.dataset.url||'#'+b.value]));
  const overall=one('.cc250-tools .c13-dot');if(overall)lamp(overall,all,'Saved availability');
  for(const type of many('.cat-type')){
   const list=many('[data-page]',type);
   const excluded=!!one('[data-exclude-type]',type)?.checked;
   type.classList.toggle('is-excluded',excluded);
   for(const b of many('[data-bulk]',type))b.disabled=excluded||!list.length;
-  const n=list.filter(p=>p.checked).length;
-  one('[data-tally]',type).textContent=excluded?'Excluded from chat':n+'/'+list.length+' selected';
   for(const light of many('summary .c13-dot,.c13-parent .c13-dot',type))lamp(light,list,'Saved availability');
   for(const p of list){
-   p.disabled=excluded;
    const el=item(p),children=el.querySelector('.c13-kids')?kids(el,list):[];
+   const ancestor=el.dataset.chain.split(' ').find(id=>roots.has(id));
+   const own=roots.has(el.dataset.id),note=one('[data-branch-note]',el);
+   p.disabled=excluded||own||!!ancestor;
+   el.classList.toggle('cc261-blocked',own||!!ancestor);
+   if(note){
+    note.hidden=!ancestor&&!own;
+    note.textContent=ancestor?'Excluded by parent · '+roots.get(ancestor):own?'Page and all descendants excluded from chat':'';
+   }
+   for(const b of many('[data-bulk]',el))b.disabled=p.disabled;
    lamp(one('.c13-dot',el),[p,...children],(children.length?'Parent page · ':'')+el.dataset.why);
    const menu=one('[data-menu]',el);
-   if(menu){menu.disabled=excluded||!p.checked;if(!p.checked)menu.checked=false}
+   if(menu){menu.disabled=p.disabled||!p.checked;if(!p.checked)menu.checked=false}
    el.classList.toggle('pending',p.checked!==initial.selected.has(p.value));
   }
+  const n=list.filter(p=>p.checked&&!p.disabled).length;
+  one('[data-tally]',type).textContent=excluded?'Excluded from chat':n+'/'+list.length+' selected';
  }
  const now=snapshot(), included=new Set([...now.selected,...extras()]);
  for(const btn of many('[data-restore]'))btn.disabled=included.has(btn.dataset.restore);
  const n=all.filter(p=>initial.selected.has(p.value)!==p.checked||initial.menu.has(p.value)!==now.menu.has(p.value)||initial.md.has(p.value)!==now.md.has(p.value)).length;
  const types=Object.keys(typeChanges()).length;
+ const branches=Object.keys(branchChanges()).length;
  const priorities=[...now.priority].filter(([k,v])=>initial.priority.get(k)!==v).length;
- one('#c13-dirty').textContent=(n||priorities||types||extra.value?'Unsaved changes · '+(types?types+' post type'+(types===1?'':'s')+' · ':'')+n+' page selections · '+priorities+' priorities'+(extra.value?' and additional URLs':'')+'. Save changes to apply.':'');
+ one('#c13-dirty').textContent=(n||priorities||types||branches||extra.value?'Unsaved changes · '+(types?types+' post type'+(types===1?'':'s')+' · ':'')+(branches?branches+' parent rule'+(branches===1?'':'s')+' · ':'')+n+' page selections · '+priorities+' priorities'+(extra.value?' and additional URLs':'')+'. Save changes to apply.':'');
  undo.disabled=!stack.length;
 }
 function refresh(){
@@ -327,6 +339,17 @@ function applySelection(items,on){
 }
 lib.onchange=e=>{
  if(e.target.matches('#cat-all,[data-group]'))return applySelection(editable(e.target.closest('.cat-type')||lib),e.target.checked);
+ if(e.target.matches('[data-exclude-branch]')){
+  stack.push(prior);
+  if(e.target.checked)for(const p of pages()){
+   const el=item(p),id=e.target.value;
+   if(el.dataset.id===id||el.dataset.chain.split(' ').includes(id)){
+    p.checked=p.defaultChecked;
+    const menu=one('[data-menu]',el);if(menu)menu.checked=menu.defaultChecked;
+   }
+  }
+  refresh();return;
+ }
  if(e.target.matches('[data-exclude-type]')){
   stack.push(prior);
   // The type rule preserves the saved choices, including any menu preference.
@@ -355,6 +378,7 @@ lib.addEventListener('click',e=>{
 });
 undo.onclick=()=>{
  const s=stack.pop();if(!s)return;
+ branchRules().forEach(b=>b.checked=s.branches.has(b.value));
  typeRules().forEach(b=>b.checked=s.excluded.has(b.value));
  many('[data-menu]',lib).forEach(p=>p.checked=s.menu.has(p.value));
  many('[data-priority]',lib).forEach(p=>p.value=s.priority.get(p.dataset.priority));
@@ -480,11 +504,39 @@ lib.addEventListener('submit',e=>{
  if(newMenus.length&&!confirm('Enable menu image recognition on '+newMenus.length+' page(s)? Each new or changed menu image uses a paid OpenAI request, up to eight per page per sync.')){e.preventDefault();return}
  one('#cc250-changes').value=JSON.stringify(changes);
  one('#cat-type-changes').value=JSON.stringify(typeChanges());
+ one('#cat-branch-changes').value=JSON.stringify(branchChanges());
  one('#cc16-selection').value=JSON.stringify(Object.fromEntries(md().map(p=>[p.value,p.checked])));
  one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked&&!p.hasAttribute('data-extra')).map(p=>p.value));
  one('#cc250-extra').value=JSON.stringify(pages().filter(p=>p.checked&&p.hasAttribute('data-extra')).map(p=>p.value));
 });
 query.oninput();
+// Suggestions are a separate, explicit save. Only checked parents cover
+// children, and unchecking the parent restores individual review controls.
+function reviewDefaults(){
+ const form=one('#cc261-form');if(!form)return;
+ const covered=new Set();
+ for(const box of many('[data-tree]',form)){
+  box.disabled=!one('[data-proposal]',box.closest('.cc261-choice')).checked;
+  if(!box.disabled&&box.checked)covered.add(box.value);
+ }
+ for(const row of many('.cc261-choice',form)){
+  const inherited=row.dataset.parents.split(' ').some(id=>covered.has(id));
+  const pick=one('[data-proposal]',row),note=one('[data-covered]',row);
+  pick.disabled=inherited;
+  if(note)note.hidden=!inherited;
+ }
+ const n=many('[data-proposal]:checked:not(:disabled)',form).length;
+ one('#cc261-total',form).textContent=n+' selected';
+ one('[value=apply]',form).disabled=!n;
+}
+reviewDefaults();
+root.addEventListener('change',e=>{if(e.target.closest('#cc261-form'))reviewDefaults()});
+let editing=false;
+lib.addEventListener('input',e=>{if(e.target.name)editing=true});
+root.addEventListener('submit',e=>{
+ if(e.target.id!=='cc261-form')return;
+ if(busy||((editing||one('#c13-dirty').textContent)&&!confirm('This review reloads the page. Discard your unsaved Knowledge Base edits?')))e.preventDefault();
+});
 async function decide(decisions){
     const entries=Object.entries(decisions);
     if(busy||!entries.length)return;
@@ -577,10 +629,21 @@ async function refreshLights(){
   pending.set(row.dataset.url,state);
  }
  const pendingTypes=typeChanges();
+ const pendingBranches=branchChanges();
+ const review=one('#cc261-review'),nextReview=one('#cc261-review',doc);
+ if(review&&nextReview){
+  nextReview.open=review.open;
+  for(const b of many('input[type=checkbox]',review)){
+   const next=one('input[name="'+b.name+'"][value="'+b.value+'"]',nextReview);
+   if(next)next.checked=b.checked;
+  }
+  review.replaceWith(nextReview);reviewDefaults();
+ }
  const opened=new Map(many('.cat-type').map(t=>[t.dataset.type,t.open]));
  const scroll=one('#cat-catalog').scrollTop;
  one('#cat-catalog').replaceWith(one('#cat-catalog',doc));
  initial=snapshot();stack.length=0;
+ for(const b of branchRules())if(typeof pendingBranches[b.value]==='boolean')b.checked=pendingBranches[b.value];
  for(const b of typeRules())if(typeof pendingTypes[b.value]==='boolean')b.checked=pendingTypes[b.value];
  for(const type of many('.cat-type'))if(opened.has(type.dataset.type))type.open=opened.get(type.dataset.type);
  for(const row of rows()){
