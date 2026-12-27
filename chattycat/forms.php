@@ -1,6 +1,70 @@
 <?php
 defined('ABSPATH') || exit;
 
+// The contact document is its own request. Preserve form bootstrap callbacks (including
+// Gravity Forms' inline header and AJAX footer), without running site-wide code snippets.
+function ccat_contact_callback($callback,$provider) {
+    $file='';
+    if ($callback instanceof Closure) {
+        $ref=new ReflectionFunction($callback);
+        $owner=$ref->getClosureScopeClass()?->getName()??'';
+        $file=wp_normalize_path((string)$ref->getFileName());
+    } else {
+        $owner=is_array($callback)?$callback[0]:$callback;
+        $owner=is_object($owner)?get_class($owner):explode('::',(string)$owner,2)[0];
+    }
+    $owner=ltrim($owner,'\\');
+    if ($provider==='gravity') {
+        return (bool)preg_match('/^(?:Gravity_Forms\\\\|(?:RG|GF)Forms|GF[A-Z_]|gform_)/',$owner)
+            || str_contains($file,'/gravityforms/');
+    }
+    return in_array($owner,['Elementor\Frontend','Elementor\Plugin','ElementorPro\Plugin','ElementorPro\Frontend'],true)
+        || str_starts_with($owner,'ElementorPro\\Modules\\Forms\\')
+        || str_contains($file,'/elementor-pro/modules/forms/');
+}
+function ccat_contact_assets($provider) {
+    // Start with clean queues, keeping registrations so WordPress can resolve every
+    // dependency of the selected form, including custom field and CAPTCHA scripts.
+    $scripts=wp_scripts();
+    $scripts->dequeue($scripts->queue);
+    $styles=wp_styles();
+    $styles->dequeue($styles->queue);
+    // Site snippets may already be attached to the shared jQuery dependency.
+    foreach (['jquery','jquery-core','jquery-migrate'] as $handle) {
+        if (isset($scripts->registered[$handle])) {
+            unset($scripts->registered[$handle]->extra['before'],$scripts->registered[$handle]->extra['after']);
+        }
+    }
+    $hooks=[
+        'wp_head'=>['wp_enqueue_scripts','wp_print_styles','wp_print_head_scripts'],
+        'wp_footer'=>['wp_print_footer_scripts'],
+        'wp_enqueue_scripts'=>['wp_localize_jquery_ui_datepicker'],
+        'wp_print_scripts'=>['wp_just_in_time_script_localization'],
+        'wp_print_styles'=>[],
+        'wp_print_footer_scripts'=>['_wp_footer_scripts'],
+    ];
+    if ($provider==='elementor') {
+        foreach (['register_scripts','register_styles','enqueue_scripts','enqueue_styles'] as $stage) {
+            $hooks['elementor/frontend/before_'.$stage]=[];
+            $hooks['elementor/frontend/after_'.$stage]=[];
+        }
+    }
+    foreach ($hooks as $hook=>$core) {
+        // Inspect at dispatch time so callbacks registered while rendering are covered too.
+        add_action($hook,static function()use($hook,$core,$provider){
+            global $wp_filter;
+            foreach ($wp_filter[$hook]->callbacks as $priority=>$callbacks) {
+                foreach ($callbacks as $entry) {
+                    $callback=$entry['function'];
+                    if (!in_array($callback,$core,true) && !ccat_contact_callback($callback,$provider)) {
+                        remove_action($hook,$callback,$priority);
+                    }
+                }
+            }
+        },PHP_INT_MIN,0);
+    }
+}
+
 // Keep only the selected widget. Never embed a full page as a contact form.
 function ccat_element_forms($id) {
     $post=get_post($id);

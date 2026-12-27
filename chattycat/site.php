@@ -25,20 +25,25 @@ add_action('template_redirect',function () {
     header("Content-Security-Policy: frame-ancestors 'self'");
     header('X-Robots-Tag: noindex');
     show_admin_bar(false);
-    // wp_head() also loads Elementor Ally here. Keep its launcher on the parent page only.
-    add_action('wp_enqueue_scripts',static function () {
-        wp_dequeue_script('ea11y-widget');
-        wp_dequeue_style('ea11y-widget-fonts');
-    },PHP_INT_MAX);
+    ccat_contact_assets($config['provider']);
     $id = $config['form'];
     if ($config['provider']==='gravity') {
         gravity_form_enqueue_scripts($id,true);
         $html = gravity_form($id,false,false,false,null,true,0,false);
-    } elseif (!empty($config['form_widget'])) {
-        $html=ccat_render_element_form($id,$config['form_widget']);
-        if (trim($html)==='') wp_die(esc_html(ccat_say('noform')),'',['response'=>404]);
     } else {
-        $html = do_shortcode('[elementor-template id="'.$id.'"]');
+        // This route runs before normal theme rendering. Register Elementor's
+        // dependencies before the widget requests them, then initialize its frontend.
+        remove_action('wp_head','wp_enqueue_scripts',1);
+        wp_enqueue_scripts();
+        if (!empty($config['form_widget'])) {
+            $html=ccat_render_element_form($id,$config['form_widget']);
+        } else {
+            $html=do_shortcode('[elementor-template id="'.$id.'"]');
+        }
+        if (trim($html)==='') wp_die(esc_html(ccat_say('noform')),'',['response'=>404]);
+        $frontend=\Elementor\Plugin::$instance->frontend??null;
+        if (is_callable([$frontend,'enqueue_styles'])) $frontend->enqueue_styles();
+        if (is_callable([$frontend,'enqueue_scripts'])) $frontend->enqueue_scripts();
     }
     ?>
     <!doctype html><html <?php language_attributes(); ?> style="<?php echo esc_attr(ccat_skin($config)); ?>"><head><meta charset="utf-8">

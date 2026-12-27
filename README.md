@@ -12,6 +12,12 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Embedded contact forms
+
+When a visitor opens **Message a human**, ChattyCat loads the selected Gravity Forms or Elementor form in a separate frame. The form uses the provider's scripts, styles and dependencies. Site-wide promotions, tracking snippets and other widgets stay on the main page. External contact links are unchanged.
+
+If your form depends on a site-wide integration, check it in the frame after updating. Test validation, spam protection and any custom fields. Load required scripts through the form provider's hooks and keep a fallback contact link available.
+
 ## Connection and publication checks
 
 In **Settings → General**, save your project key, model and reasoning effort, then choose **Test Connection**. A green indicator means the model answered the last test. The timestamp helps distinguish a saved result from current availability. Each test may incur a charge and uses one daily request. The test uses a fixed prompt and excludes all chat history and Knowledge Base content.
@@ -80,6 +86,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.5.2** keeps site-wide scripts and popups out of embedded human contact forms while preserving the selected form provider's dependencies.
 - **2.5.1** adds an OpenAI connection indicator and manual test, improves `llms.txt` checks and prevents duplicate Elementor Ally launchers in embedded forms.
 - **2.5.0** unifies Knowledge Base and Coverage, moves public publishing to Advanced Settings, and adds optional AI-assisted, editable business summaries for `llms.txt`.
 - **2.4.2** displays translatable typing messages while chat loads. The chat opens as soon as it is ready. Visitors who prefer reduced motion see static text.
