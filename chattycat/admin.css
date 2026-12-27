@@ -51,6 +51,16 @@
 .cat-dash summary{font-weight:600;cursor:pointer;padding:12px 0}
 .cat-type{border-top:1px solid var(--rule)}
 .cat-type summary{font-size:15px}
+.cat-dash .cat-type-rule{display:inline-flex;gap:6px;align-items:center;margin:5px 8px 5px 0;padding:9px 12px;border-radius:6px;background:#f2f5f7;font-weight:600}
+.cat-dash .cat-type-rule input[type=checkbox]{appearance:none;width:34px;height:20px;min-width:34px;position:relative;border:1px solid transparent;border-radius:12px;background:#617482;box-shadow:none}
+.cat-dash .cat-type-rule input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;margin:0}
+.cat-dash .cat-type-rule input[type=checkbox]:checked{background:#9a450c}
+.cat-dash .cat-type-rule input[type=checkbox]:checked::before{left:16px}
+.cat-dash .cat-type-rule input[type=checkbox]:focus-visible{outline:2px solid #2271b1;outline-offset:3px}
+@media (forced-colors:active){.cat-dash .cat-type-rule input[type=checkbox]{appearance:auto}.cat-dash .cat-type-rule input[type=checkbox]::before{display:none}}
+.cat-dash .cat-type.is-excluded .cat-type-rule{background:#fff1e4;color:#7d3913}
+.cat-dash .cat-type.is-excluded [data-tally]{color:#92400e;font-weight:600}
+.cat-dash .cat-type.is-excluded .cat-page{color:#52616c}
 .cat-dash .cat-page{display:flex;gap:8px;font-weight:400;background:#fafcfd;border-bottom:1px solid #e9eef0;padding:9px 10px 9px calc(14px + 18px * var(--level));overflow-wrap:anywhere}
 .cat-page:has(input:checked){background:#eef9f5}
 .cat-page span{flex:1;min-width:90px}

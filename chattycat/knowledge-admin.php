@@ -11,14 +11,14 @@ function ccat_public_catalog() {
     foreach (get_post_types(['public'=>true],'objects') as $t) {
         if (ccat_excluded_type($t) || !is_post_type_viewable($t)) continue;
         $posts=get_posts(['post_type'=>$t->name,'post_status'=>'publish','numberposts'=>-1,'has_password'=>false,'orderby'=>'menu_order title','order'=>'ASC','suppress_filters'=>false,'update_post_term_cache'=>false,'update_post_meta_cache'=>false]);
-        if (!$posts) continue;
         $items=[];
         foreach ($posts as $post) {
             $url=get_permalink($post);
             if (!$url || !ccat_valid_source($url,$origin) || $post->post_password) continue;
             $items[$post->ID]=['url'=>$url,'title'=>wp_strip_all_tags(get_the_title($post))?:$url,'parent'=>$t->hierarchical?(int)$post->post_parent:0];
         }
-        if ($items) $catalog[$t->name]=['label'=>$t->name==='post'?'Blog posts':$t->labels->name,'items'=>$items];
+        // Keep the chat rule editable even before the first post is published.
+        $catalog[$t->name]=['label'=>$t->name==='post'?'Blog posts':$t->labels->name,'items'=>$items];
     }
     return $catalog;
 }
@@ -61,7 +61,7 @@ function ccat_catalog_rows($items,$children,$parent,$depth,&$seen,$selected,$sta
         <?php if($menu): ?><label class="cc16-md"><input type="checkbox" data-menu value="<?php echo esc_attr($url); ?>" <?php checked($enabled); ?>> Menu images</label><?php endif; ?>
         <div class="cc250-buttons">
         <?php if($on): ?><button type="button" class="button" data-peek>Preview</button><?php endif; ?>
-        <?php if(empty($st['new']) && (in_array('Selected',$tags,true) || isset(get_option('ccat16_sources',[])[$url]))): ?><button type="button" class="button" data-again><?php echo $status==='Failed'?'Retry':'Sync page'; ?></button><?php endif; ?>
+        <?php if(empty($st['new']) && (in_array('Selected',$tags,true) || isset(get_option('ccat16_sources',[])[$url]))): ?><button type="button" class="button" data-again><?php echo $status==='Failed'?'Retry':(in_array('Selected',$tags,true)?'Sync page':'Sync Markdown'); ?></button><?php endif; ?>
         <button type="button" class="button" aria-expanded="false" data-expand><?php echo empty($st['review'])?'Details':'Review'; ?></button></div>
         <?php if(!empty($children[$key])): ?><span class="c13-kids"><button type="button" data-bulk="1">Select all children</button><button type="button" data-bulk="0">Clear all children</button></span><?php endif; ?>
         <div class="cc12-preview" role="status"></div>
@@ -104,6 +104,13 @@ function ccat_library_page() {
     foreach($states as $url=>$row){
         $pid=$row['pid'];$known[$url]=$pid;
         if($pid){
+            if(!empty(get_post_meta($id,ccat20_image_key($url),true)['on']))$counts['Menu images']++;
+            // Display the saved individual choices under a type override without
+            // counting these pages as selected, pending or searchable.
+            if(ccat16_type_excluded($pid,$policy)){
+                if(!isset($policy['bot'][ccat16_key($url,$pid)]))$selected[$url]=true;
+                continue;
+            }
             // Newly discovered pages are preselected until the first save or sync.
             // Report these as pending only in the editor. They are not chat evidence yet.
             if(!isset($selected[$url]) && !isset($policy['bot'][ccat16_key($url,$pid)])){
@@ -121,10 +128,9 @@ function ccat_library_page() {
                 $states[$url]['new']=true;
                 $counts['Selected']++;
             }
-            if(!empty(get_post_meta($id,ccat20_image_key($url),true)['on']))$counts['Menu images']++;
         }else{
-            $groups['cc250_urls']['label']='Additional URLs and sitemap';
-            $groups['cc250_urls']['items']['u'.md5($url)]=['url'=>$url,'title'=>$row['title']?:$url,'parent'=>0];
+            $groups['@urls']['label']='Additional URLs and sitemap';
+            $groups['@urls']['items']['u'.md5($url)]=['url'=>$url,'title'=>$row['title']?:$url,'parent'=>0];
         }
     }
     $counts['Needs attention']=count(array_filter($states,'ccat250_attention'));
@@ -149,6 +155,7 @@ function ccat_library_page() {
     <form method="post" id="ccat-library" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_library'); ?>
     <input type="hidden" name="action" value="ccat_library"><input type="hidden" name="selection" id="cat-selection">
+    <input type="hidden" name="type_changes" id="cat-type-changes">
     <input type="hidden" name="md_selection" id="cc16-selection"><input type="hidden" name="row_changes" id="cc250-changes"><input type="hidden" name="extra_choices" id="cc250-extra">
     <section class="cat-card">
     <div class="cat-row"><h2>Pages and posts</h2><div><button type="button" class="button" id="cat-scan">Scan all pages</button> <button type="submit" class="button button-primary">Save changes</button></div></div>
@@ -158,7 +165,8 @@ function ccat_library_page() {
     <b id="cat-total" aria-live="polite"></b></div>
     <div class="cat-row cc250-tools"><label><?php echo ccat13_lamp(); ?> <input type="checkbox" id="cat-all"> Select all</label><button type="button" class="button" data-bulk="0">Clear all</button><button type="button" class="button" id="c13-undo" disabled>Undo</button>
     <button type="button" class="button" data-md-bulk="1">Select all Markdown</button><button type="button" class="button" data-md-bulk="0">Clear Markdown</button></div>
-    <p class="cat-help">Bulk controls affect filtered rows. Menu image recognition uses up to eight paid requests per page for new or changed images. Recognized names stay private.</p>
+    <p class="cat-help">Select all and Clear all affect visible posts in enabled groups. Expand a group to exclude current and future posts from chat. Your saved post choices and Markdown settings stay in place.</p>
+    <p class="cat-help">Menu image recognition uses up to eight paid requests per page for new or changed images. Recognized names stay private.</p>
     <p id="c13-dirty" role="status"></p>
         <div class="cc161-tools" id="cc161-tools" hidden>
         <label><input type="checkbox" id="cc161-all"> Select all matching passages</label>
@@ -180,7 +188,13 @@ function ccat_library_page() {
         ?>
         <details class="cat-type" data-type="<?php echo esc_attr($key); ?>" <?php echo $key==='page'?'open':''; ?>>
             <summary><?php echo esc_html($group['label']); ?> <small><?php echo count($items); ?></small> <span class="c13-group"><?php echo ccat13_lamp(); ?><span data-tally></span> <button type="button" data-bulk="1">Select all</button><button type="button" data-bulk="0">Clear all</button></span></summary>
-            <div class="c13-row c13-parent"><?php echo ccat13_lamp(); ?><label class="cat-select"><input type="checkbox" data-group> Select all <?php echo esc_html(strtolower($group['label'])); ?></label></div>
+            <div class="c13-row c13-parent">
+                <?php if(isset($catalog[$key])): ?>
+                <label class="cat-type-rule"><input type="checkbox" role="switch" data-exclude-type value="<?php echo esc_attr($key); ?>" aria-label="<?php echo esc_attr('Exclude this post type from chat · '.$group['label']); ?>" <?php checked(isset($policy['excluded_types'][$key])); ?>> Exclude this post type from chat</label>
+                <?php endif; ?>
+                <?php echo ccat13_lamp(); ?><label class="cat-select"><input type="checkbox" data-group> Select all <?php echo esc_html(strtolower($group['label'])); ?></label>
+                <?php if(!$items): ?><span class="cat-help">No published posts yet.</span><?php endif; ?>
+            </div>
             <?php ccat_catalog_rows($items,$children,0,0,$seen,$selected,$states); ?>
         </details>
     <?php endforeach; ?>
@@ -278,6 +292,13 @@ add_action('admin_post_ccat_library',function(){
     $changes=json_decode($d['row_changes']??'{}',true);
     if(!is_array($changes))wp_die('Reload the library before saving page changes.');
     $groups=ccat_public_catalog();
+    // Apply only the type switches actually changed in this editor. An absent
+    // group (e.g. a plugin temporarily disabled) must keep its saved rule.
+    $typeChanges=is_string($d['type_changes']??'')?json_decode($d['type_changes']??'{}',true):null;
+    if(!is_array($typeChanges))wp_die('Reload the library before saving post types.');
+    foreach($typeChanges as $type=>$exclude){
+        if(!isset($groups[$type]) || !is_bool($exclude))wp_die('Post types changed. Reload the library before saving.');
+    }
     foreach ($groups as $group) foreach ($group['items'] as $pid=>$row) $known[$row['url']]=$pid;
     foreach ($urls as $url) if (!is_string($url) || !isset($known[$url])) wp_die('The website changed. Scan the pages again.');
     $extraChoices=json_decode($d['extra_choices']??'[]',true);
@@ -304,6 +325,10 @@ add_action('admin_post_ccat_library',function(){
     update_post_meta($id,'_ccat_instructions',wp_slash(sanitize_textarea_field($d['ccat_instructions']??'')));
     update_post_meta($id,'_ccat_removed_extras',wp_slash(array_values(array_unique($removedExtras))));
     $policy=ccat16_policy();
+    foreach($typeChanges as $type=>$exclude){
+        if($exclude)$policy['excluded_types'][$type]=true;
+        else unset($policy['excluded_types'][$type]);
+    }
     $scanned=get_option('ccat_discovery',[])['urls']??[];
     // A manually entered URL can remain public Markdown after chat access is cleared.
     $publicOnly=array_intersect($policy['extras'],array_keys(array_filter((array)$md)));
@@ -311,7 +336,11 @@ add_action('admin_post_ccat_library',function(){
     $extra=array_unique(array_merge(array_keys(get_option('ccat16_sources',[])),$old,$policy['extras'],array_intersect($scanned,array_keys((array)$md))));
     foreach($known+array_fill_keys($extra,0) as $url=>$pid){
         $key=ccat16_key($url,$pid);
-        if(in_array($url,$urls,true))unset($policy['bot'][$key]);else $policy['bot'][$key]=true;
+        // Ignore bulk edits to paused groups, and posts published between
+        // loading and saving the form. The Markdown map covers all shown rows.
+        if(!ccat16_type_excluded($pid,$policy) && (!$pid || !is_array($md) || isset($md[$url]))){
+            if(in_array($url,$urls,true))unset($policy['bot'][$key]);else $policy['bot'][$key]=true;
+        }
         if(is_array($md) && isset($md[$url]) && (bool)$md[$url]!==ccat16_marked($url,$pid,$policy))$policy['md'][$key]=(bool)$md[$url];
     }
     update_option('ccat16_policy',$policy,false);

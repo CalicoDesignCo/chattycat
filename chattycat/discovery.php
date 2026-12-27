@@ -16,7 +16,12 @@ function ccat16_post_ok($pid,$url) {
         && get_post_meta($pid,'_yoast_wpseo_meta-robots-noindex',true)!=='1';
 }
 function ccat16_policy() {
-    return (array)get_option('ccat16_policy',[])+['bot'=>[],'md'=>[],'auto'=>false,'extras'=>[]];
+    return (array)get_option('ccat16_policy',[])+['bot'=>[],'excluded_types'=>[],'md'=>[],'auto'=>false,'extras'=>[]];
+}
+// A type is a reversible chat-only override. Never fold it into the individual
+// post rules or the public eligibility checks shared with Markdown.
+function ccat16_type_excluded($pid,$policy) {
+    return $pid && !empty($policy['excluded_types']) && isset($policy['excluded_types'][get_post_type($pid)]);
 }
 function ccat16_marked($url,$pid,$policy=null) {
     $policy??=ccat16_policy();
@@ -29,7 +34,7 @@ function ccat16_all($id) {
 }
 function ccat16_wanted($id,$url) {
     return $id===ccat_bot_id() && get_post_meta($id,'_ccat_origin',true)===ccat_origin()
-        && (in_array($url,ccat_pages($id),true) || isset(get_option('ccat16_sources',[])[$url]));
+        && (isset(get_option('ccat16_sources',[])[$url]) || in_array($url,ccat_pages($id),true));
 }
 function ccat16_boot() {
     $id=ccat_bot_id();
@@ -51,8 +56,8 @@ function ccat16_boot() {
     if(ccat_site_config()['sync']!=='manual' && !wp_next_scheduled('ccat16_scan'))wp_schedule_single_event(time()+30,'ccat16_scan');
 }
 add_action('init','ccat16_boot',25);
-function ccat16_forget($id,$url) {
-    delete_post_meta($id,ccat20_image_key($url));
+function ccat16_forget($id,$url,$keepMenu=false) {
+    if(!$keepMenu)delete_post_meta($id,ccat20_image_key($url));
     delete_post_meta($id,ccat_source_key($url));
     wp_clear_scheduled_hook('ccat_sync_source',[$id,$url]);
     wp_clear_scheduled_hook('ccat181_retry',[$id,$url]);
@@ -93,12 +98,16 @@ function ccat16_scan($full=true,$schedule=true){
         if($pid && !ccat16_post_ok($pid,$url)){$blocked[$url]='Unavailable WordPress page';continue;}
         $known[$url]=(int)$pid;$seen[untrailingslashit($url)]=true;
     }
-    $chat=[];$all=[];$fresh=[];$changed=[];$steady=[];$excluded=0;
+    $chat=[];$all=[];$fresh=[];$changed=[];$steady=[];$excluded=0;$paused=[];
     foreach($known as $url=>$pid){
-        $use=!isset($policy['bot'][ccat16_key($url,$pid)]);
-        if($use)$chat[$url]=$pid;
-        else{$excluded++;delete_post_meta($id,ccat20_image_key($url));}
-        if(!$use && !ccat16_marked($url,$pid,$policy))continue;
+        $selected=!isset($policy['bot'][ccat16_key($url,$pid)]);
+        if($selected && !ccat16_type_excluded($pid,$policy))$chat[$url]=$pid;
+        else{
+            $excluded++;
+            if($selected)$paused[$url]=true;
+            else delete_post_meta($id,ccat20_image_key($url));
+            if(!ccat16_marked($url,$pid,$policy))continue;
+        }
         $all[$url]=$pid;
         $s=get_post_meta($id,ccat_source_key($url),true);
         if(!isset($old[$url]) || empty($s['success']))$fresh[]=$url;
@@ -115,7 +124,7 @@ function ccat16_scan($full=true,$schedule=true){
     update_option('ccat16_blocked',$blocked,false);
     update_post_meta($id,'_ccat_page_ids',array_filter($all));
     update_post_meta($id,'_ccat_pages',wp_slash(array_keys($chat)));
-    foreach($removed as $url=>$pid)ccat16_forget($id,$url);
+    foreach($removed as $url=>$pid)ccat16_forget($id,$url,isset($paused[$url]));
     $run=array_merge($fresh,$changed,$full?$steady:[]);
     unset($GLOBALS['ccat18_mentions']);
     $summary=['at'=>time(),'new'=>count($fresh),'updated'=>count($changed),'removed'=>count($removed),'excluded'=>$excluded+count($blocked),'queued'=>count($run)];
@@ -133,6 +142,14 @@ function ccat16_changed($pid,$post,$deleted=false) {
     $id=ccat_bot_id();if(!$id || !get_option('ccat16_policy'))return;
     unset($GLOBALS['ccat18_mentions']);
     $policy=ccat16_policy();$url=get_permalink($post);
+    // A new post can take over a previously unlinked sitemap URL. Withdraw
+    // chat access even in manual mode, before the next discovery pass.
+    if(!$deleted && $url && $post->post_status==='publish' && isset($policy['excluded_types'][$post->post_type])){
+        $pages=(array)get_post_meta($id,'_ccat_pages',true);
+        $path=untrailingslashit($url);
+        $remaining=array_filter($pages,static fn($page)=>untrailingslashit($page)!==$path);
+        if($pages!==$remaining)update_post_meta($id,'_ccat_pages',wp_slash(array_values($remaining)));
+    }
     $held=ccat181_held($id);
     if(isset($held[$pid]) && ($deleted || !ccat181_keep($pid,$held[$pid])))ccat181_release_hold($id,$pid,true);
     if(!$deleted && $post->post_status==='publish' && !$post->post_password && ccat18_reason($pid)){

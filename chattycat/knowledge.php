@@ -11,10 +11,23 @@ function ccat_valid_source($url, $origin) {
 }
 function ccat_pages($id) {
     $pages = get_post_meta($id,'_ccat_pages',true);
+    if(!is_array($pages) || !$pages)return [];
     $origin = get_post_meta($id,'_ccat_origin',true);
-    return is_array($pages) ? array_values(array_filter($pages, function ($url) use ($origin) {
-        return ccat_valid_source($url,$origin);
-    })) : [];
+    // Also enforce the saved rule on older snapshots and URLs saved before a
+    // post was published. Markdown uses the separate shared source list.
+    $policy=ccat16_policy();
+    $links=[];
+    if(!empty($policy['excluded_types'])){
+        // Discovery already resolved sitemap URLs, including non-posts (0).
+        // Only legacy addresses need a new WordPress lookup during chat.
+        $links=(array)get_post_meta($id,'_ccat_page_ids',true)+(array)get_option('ccat16_sources',[]);
+        $ids=array_filter(array_intersect_key($links,array_flip($pages)));
+        foreach(array_chunk($ids,100) as $batch)_prime_post_caches($batch,false,false);
+    }
+    return array_values(array_filter($pages, function ($url) use ($origin,$policy,$links) {
+        if(!ccat_valid_source($url,$origin))return false;
+        return empty($policy['excluded_types']) || !ccat16_type_excluded($links[$url]??url_to_postid($url),$policy);
+    }));
 }
 function ccat_source_key($url) {
     return '_ccat_source_'.hash('sha256',$url);

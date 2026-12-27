@@ -38,6 +38,10 @@ Enable both the public calendar page and the relevant event posts. Sync Now refr
 
 ## Knowledge and visibility
 
+To keep a whole post type out of chatbot search, expand its group in **Knowledge Base → Pages and posts**, turn on **Exclude this post type from chat** and save. The rule covers existing and future posts, including those discovered through a sitemap. It works even when the group is empty. Turn the switch off and save to resume normal sync with the saved individual choices and event date filters.
+
+**Select all** and **Clear all** change individual choices in enabled groups. These controls skip excluded groups. Excluding a type leaves WordPress content and public Markdown settings alone.
+
 Run **Knowledge Base → Sync Now** after upgrading. Discovery checks eligible published content and same-site sitemap URLs. The progress bar shows processed sources, the successful sync count and failures. Scheduled sites also queue discovery on publication or edits. Manual-only sites discover additions during Sync Now. Previously excluded pages stay excluded.
 
 Use **Knowledge Base → Needs attention** to find pages with missing or stale content and passages that need a decision. Preview the available text, retry a sync or open **Review** for the reason behind each flag. Filter by **Review recommended** to select passages in bulk. Adding passages refreshes affected pages. Protected text stays blocked. Look under **Advanced** for priorities.
@@ -87,6 +91,8 @@ Back up the database and plugin before updating. Use a previous release asset an
 A regular branch push updates source only. To release a version, update the plugin header and version constant in `chattycat/chattycat.php`, the stable tag and changelog in `chattycat/readme.txt`, and `RELEASE.md`. Run `php tests/updater.php` and `python3 tools/package.py vX.Y.Z`. Install the resulting ZIP on a disposable WordPress site and test upgrades before tagging. Push the reviewed commit to main and push a matching `vX.Y.Z` tag. The Actions workflow validates the version, checks the code, builds the production ZIP, verifies the draft asset and publishes a stable release. Never move an existing release tag.
 
 ## Changelog
+
+- **2.6.0** adds persistent post type exclusions for chat. Every type starts with its switch off on upgrade.
 
 - **2.5.3** fixes project key storage on servers with native Sodium, keeps compatibility with WordPress's fallback and reports save failures in Settings.
 - **2.5.2** keeps site-wide scripts and popups out of embedded human contact forms while preserving the selected form provider's dependencies.
