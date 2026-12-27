@@ -25,6 +25,11 @@ add_action('template_redirect',function () {
     header("Content-Security-Policy: frame-ancestors 'self'");
     header('X-Robots-Tag: noindex');
     show_admin_bar(false);
+    // wp_head() also loads Elementor Ally here. Keep its launcher on the parent page only.
+    add_action('wp_enqueue_scripts',static function () {
+        wp_dequeue_script('ea11y-widget');
+        wp_dequeue_style('ea11y-widget-fonts');
+    },PHP_INT_MAX);
     $id = $config['form'];
     if ($config['provider']==='gravity') {
         gravity_form_enqueue_scripts($id,true);

@@ -91,6 +91,33 @@ if(form){
   model.addEventListener('change',syncEffort);
   syncEffort();
  }
+ const test=one('#ccat-test-connection');
+ if(test){
+  const badge=one('#ccat-connection'),note=one('#ccat-connection-note');
+  const model=input('model'),effort=input('reasoning_effort'),key=input('api_key'),remove=input('remove_key');
+  const savedModel=model.value,savedEffort=effort.value;
+  let last={state:badge.dataset.state,label:badge.textContent,note:note.textContent},busy=false,error='';
+  const dirty=()=>key.value.trim()!==''||remove.checked||model.value!==savedModel||effort.value!==savedEffort;
+  function updateTest(){
+   const view=dirty()?{state:'untested',label:'Unsaved changes',note:'Save changes before testing the connection.'}:
+    busy?{state:'busy',label:'Testing…',note:'Waiting for a reply from '+savedModel+'…'}:last;
+   badge.dataset.state=view.state;badge.textContent=view.label;
+   note.textContent=(view===last && error?error+' ':'')+view.note;
+   test.disabled=busy||dirty()||last.state==='missing';
+  }
+  for(const field of [key,remove,model,effort]){
+   field.addEventListener('change',updateTest);
+   field.addEventListener('input',updateTest);
+  }
+  test.onclick=async()=>{
+   if(busy||dirty()||last.state==='missing'){updateTest();return}
+   busy=true;error='';updateTest();
+   try{last=await api('ccat_test_connection')}
+   catch(e){error=e instanceof SyntaxError?'Check failed. Reload the page and try again.':e.message}
+   finally{busy=false;updateTest()}
+  };
+  updateTest();
+ }
  one('#cat-models').onclick=async function(){
   const msg=one('#cat-model-status');this.disabled=true;msg.textContent='Checking project access…';
   try{const models=await api('ccat_models'),select=input('model'),current=select.value;

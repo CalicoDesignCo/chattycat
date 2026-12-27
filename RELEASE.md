@@ -1,19 +1,19 @@
-## ChattyCat by Calico Design 2.5.0
+## ChattyCat by Calico Design 2.5.1
 
 ### What changed
 
-* **Knowledge Base** now includes Coverage. Filter by **Needs attention**, preview what the assistant can read, review passages in bulk, retry a sync, and manage menu image recognition for each page.
-* **Settings → Advanced Settings** contains AI Visibility, crawler checks, request counts, and public Markdown controls. Both downloads are in **Knowledge Base**. Existing bookmarks redirect to the new screens.
-* Add an optional business summary above the page directory in `llms.txt`. Write your own or generate a suggestion from verified public website pages. Edit, preview, save privately and approve when ready. Sync leaves the wording intact.
+* **Settings → General → OpenAI connection** shows a status light, the last test time and troubleshooting guidance. Save your settings and choose **Test Connection** to verify the selected model.
+* **Advanced Settings → Discovery** gives `llms.txt` checks 15 seconds per attempt and retries once if inconclusive. See the failure reason or use **Retry Check** to check just that file. Existing indexes remain protected.
+* **Ask a human** keeps Elementor Ally on the main website and prevents a duplicate launcher from obscuring embedded Gravity Forms or Elementor forms.
 
 ### Installation and compatibility
 
 Existing installations from 0.8.1 onward can use **Dashboard → Updates → Check again** in WordPress. For a new installation, download **chattycat.zip** below. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS. Back up your site before upgrading.
 
-Publishing settings and source selections carry forward. Approving a summary does not enable public publishing. Each optional generation uses one paid model request from the site's daily budget and accepts up to 64 KiB of complete public pages. Review the text when business details change.
+Each manual connection test uses one daily request and may incur an OpenAI charge. The prompt contains no chat or Knowledge Base data. Opening Settings does not trigger a test.
 
 ### Verification
 
-Local WordPress 7.2 tests covered fresh activation and upgrading from 2.4.2, including saved settings, page choices, existing published content, and admin controls. Provider responses were simulated.
+Local WordPress 7.2 tests cover fresh activation, the upgrade from 2.5.0, saved settings and conversations, connection diagnostics, index checks and form assets. Provider replies and form controls are simulated.
 
-[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.5.0/chattycat/readme.txt)
+[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.5.1/chattycat/readme.txt)

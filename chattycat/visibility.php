@@ -102,12 +102,21 @@ add_action('template_redirect',function(){
     }
     echo $text;exit;
 },0);
-function ccat_fetch_public_file($url) {
-    if (!ccat_valid_source($url,ccat_origin())) return [0,''];
-    $res=wp_safe_remote_get($url,['timeout'=>4,'redirection'=>0,'limit_response_size'=>1048577,'headers'=>['Cache-Control'=>'no-cache']]);
-    if (is_wp_error($res)) return [0,''];
+function ccat_fetch_public_file($url,$timeout=4) {
+    if (!ccat_valid_source($url,ccat_origin())) return [0,'','Check the site’s HTTPS address.'];
+    $res=wp_safe_remote_get($url,['timeout'=>$timeout,'redirection'=>0,'limit_response_size'=>1048577,'headers'=>['Cache-Control'=>'no-cache']]);
+    if (is_wp_error($res)) {
+        // Report a safe category, never raw transport messages or remote bodies.
+        $reason=match(true) {
+            (bool)preg_match('/timed?\s*out|curl error 28\b/i',$res->get_error_message())=>'Request timed out ('.$timeout.' second limit).',
+            (bool)preg_match('/resolve host|dns/i',$res->get_error_message())=>'The server could not resolve the site address.',
+            (bool)preg_match('/certificate|ssl|tls/i',$res->get_error_message())=>'The server could not verify the HTTPS connection.',
+            default=>'The server could not connect to the site.',
+        };
+        return [0,'',$reason];
+    }
     $body=wp_remote_retrieve_body($res);
-    return [(int)wp_remote_retrieve_response_code($res),strlen($body)>1048576?'':$body];
+    return [(int)wp_remote_retrieve_response_code($res),strlen($body)>1048576?'':$body,''];
 }
 function ccat_sitemap_urls($xml) {
     if (!$xml || stripos($xml,'<!DOCTYPE')!==false || !class_exists('DOMDocument')) return [];
@@ -143,13 +152,33 @@ function ccat_robot_summary($body,$agent) {
     $rules=$directives[strtolower($agent)]??$directives['*']??[];
     return !$rules?'No restrictions found':implode(', ',array_slice($rules,0,5));
 }
-function ccat_visibility_scan($options) {
+function ccat251_index_check($options) {
     $url=home_url('/llms.txt');
     if (!empty($options['index'])) $url=add_query_arg('ccat_index_probe','1',$url);
-    [$status,$body]=ccat_fetch_public_file($url);
-    $existing=$status!==404 || is_file(ABSPATH.'llms.txt') || !empty(get_option('wpseo',[])['enable_llms_txt']);
-    $probe=$status===200?(stripos($body,'Yoast')!==false?'Existing Yoast index':'Existing response') :
-        ($status===404?'No index found':'Could not verify ownership');
+    $result=['index_checked'=>time(),'existing'=>true,'index_error'=>'','attempts'=>0];
+    if (is_file(ABSPATH.'llms.txt')) return $result+['probe'=>'Existing llms.txt file on the server'];
+    if (!empty(get_option('wpseo',[])['enable_llms_txt'])) return $result+['probe'=>'Existing Yoast index'];
+    for ($i=1;$i<=2;$i++) {
+        [$status,$body,$reason]=ccat_fetch_public_file($url,15);
+        $result['attempts']=$i;
+        if ($status===404) {
+            $result['existing']=false;
+            return $result+['probe'=>'No index found'];
+        }
+        if ($status===200) return $result+['probe'=>stripos($body,'Yoast')!==false?'Existing Yoast index':'Existing response at /llms.txt'];
+    }
+    $result['index_error']=$reason?:($status?'Unexpected HTTP status '.$status.'.':'No HTTP status received.');
+    return $result+['probe'=>'Unable to check for an existing llms.txt file.'];
+}
+function ccat_visibility_scan($options,$index_only=false) {
+    $check=ccat251_index_check($options);
+    if ($check['existing'] && !empty($options['index'])) {
+        $saved=get_option('ccat_visibility',[]);$saved['index']=false;update_option('ccat_visibility',$saved,false);
+    }
+    if ($index_only) {
+        update_option('ccat_discovery',$check+get_option('ccat_discovery',[]),false);
+        return $check;
+    }
     [$code,$robots]=ccat_fetch_public_file(home_url('/robots.txt'));
     $reports=[];
     foreach (['OAI-SearchBot','GPTBot','Googlebot','Bingbot'] as $agent)
@@ -175,11 +204,9 @@ function ccat_visibility_scan($options) {
         break;
     }
     if(count($pages)>=3000){$partial=true;$reason='URL limit reached.';}
-    update_option('ccat_discovery',['checked'=>time(),'probe'=>$probe,'existing'=>$existing,'robots'=>$reports,
+    update_option('ccat_discovery',$check+['checked'=>time(),'robots'=>$reports,
         'sitemap'=>$found,'urls'=>array_slice(array_unique($pages),0,3000),'partial'=>$partial,'reason'=>$reason],false);
-    if ($existing && !empty($options['index'])) {
-        $saved=get_option('ccat_visibility',[]);$saved['index']=false;update_option('ccat_visibility',$saved,false);
-    }
+    return $check;
 }
 function ccat_visibility_admin() {
     if (!current_user_can('manage_options')) wp_die('Administrator access required.');
@@ -187,18 +214,18 @@ function ccat_visibility_admin() {
     $o=get_option('ccat_visibility',[]);
     $op=sanitize_key($_POST['operation']??'');
     if ($op==='scan') ccat_visibility_scan($o);
+    elseif ($op==='retry_index') ccat_visibility_scan($o,true);
     elseif ($op==='save') {
         if (empty($_POST['complete'])) wp_die('Incomplete request. Reduce the selection and try again.');
-        if (!empty($_POST['index'])) ccat_visibility_scan($o);
-        $check=get_option('ccat_discovery',[]);
-        if (!empty($_POST['index']) && ($check['existing']??true)) wp_die('Existing or unverified llms.txt. ChattyCat will not take ownership.');
+        $check=!empty($_POST['index'])?ccat_visibility_scan($o,true):get_option('ccat_discovery',[]);
+        if (!empty($_POST['index']) && ($check['existing']??true)) wp_die(esc_html($check['probe'].' '.$check['index_error'].' Publishing remains off. Return to Advanced Settings and use Retry Check.'),'',['back_link'=>true]);
         $policy=ccat16_policy();
         if(!$policy['auto'] && !empty($_POST['adopt'])){
             $policy['auto']=true;
             update_option('ccat16_policy',$policy,false);
             if(ccat_site_config()['sync']!=='manual' && !wp_next_scheduled('ccat16_scan'))wp_schedule_single_event(time()+5,'ccat16_scan');
         }
-        $o['checked']=$check['checked']??0;
+        $o['checked']=$check['index_checked']??$check['checked']??0;
         foreach (['index','pages','live','discover','track'] as $key) $o[$key]=!empty($_POST[$key]);
         update_option('ccat_visibility',$o,false);
     } elseif (in_array($op,['public','private'],true)) {
@@ -208,7 +235,7 @@ function ccat_visibility_admin() {
         header('Content-Disposition: attachment; filename="chattycat-'.$op.'.md"');
         echo $text;exit;
     } else wp_die('Unknown operation.');
-    wp_safe_redirect(admin_url('admin.php?page=chattycat&section=advanced&'.($op==='scan'?'scanned':'saved').'=1'));exit;
+    wp_safe_redirect(admin_url('admin.php?page=chattycat&section=advanced&'.($op==='save'?'saved':'scanned').'=1'.($op==='retry_index'?'#ccat-discovery':'')));exit;
 }
 add_action('admin_post_ccat_visibility','ccat_visibility_admin');
 
@@ -224,10 +251,18 @@ function ccat_visibility_page() {
     ccat250_summary_editor($o,$pages);
     $form();
     ?>
-    <section class="cat-card"><div class="cat-row"><h2>Discovery</h2><button class="button" name="operation" value="scan">Check crawlers and sitemap</button></div>
+    <section class="cat-card" id="ccat-discovery"><div class="cat-row"><h2>Discovery</h2><button class="button" name="operation" value="scan">Check crawlers and sitemap</button></div>
     <p>Checks public files on this site. Robots rules show declared access. They cannot confirm firewall access, indexing or citations.</p>
-    <?php if ($scan): ?>
-    <p><strong><?php echo esc_html($scan['probe']); ?></strong> · <?php echo esc_html(ccat_at($scan['checked'],'M j, Y H:i')); ?></p>
+    <div class="cat-row"><h3>Existing llms.txt</h3><button type="submit" class="button" name="operation" value="retry_index" aria-label="Retry Check for llms.txt">Retry Check</button></div>
+    <?php if (isset($scan['probe'])):
+        $legacy=$scan['probe']==='Could not verify ownership'; ?>
+    <p role="status"><strong><?php echo esc_html($legacy?'Unable to check for an existing llms.txt file.':$scan['probe']); ?></strong>
+    <?php echo esc_html($legacy?'Retry for details.':($scan['index_error']??'')); ?>
+    <?php if (($scan['attempts']??0)===2) echo ' · Retried once'; ?>
+    · <?php echo esc_html(ccat_at($scan['index_checked']??$scan['checked'],'M j, Y H:i')); ?></p>
+    <?php if (!empty($scan['existing'])): ?><p>Publishing is blocked to protect any existing index. Retry Check only checks this file.</p><?php endif; ?>
+    <?php else: ?><p>Check this address before publishing. A check never enables publication.</p><?php endif; ?>
+    <?php if (isset($scan['robots'])): ?>
     <ul class="cat-list"><?php foreach ($scan['robots'] as $agent=>$rules) echo '<li><b>'.esc_html($agent).'</b><span>'.esc_html($rules).'</span></li>'; ?></ul>
     <p><?php echo esc_html($scan['sitemap']?:'No supported sitemap found'); ?> · <?php echo count($scan['urls']); ?> URLs found <?php echo $scan['partial']?'(partial scan)':''; ?></p>
     <details><summary><?php echo count($missing); ?> URLs outside the knowledge base</summary><p>The next sync checks these against access rules and saved exclusions.</p>

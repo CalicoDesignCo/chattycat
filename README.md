@@ -12,6 +12,12 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Connection and publication checks
+
+In **Settings → General**, save your project key, model and reasoning effort, then choose **Test Connection**. A green indicator means the model answered the last test. The timestamp helps distinguish a saved result from current availability. Each test may incur a charge and uses one daily request. The test uses a fixed prompt and excludes all chat history and Knowledge Base content.
+
+For an inconclusive `llms.txt` check, go to **Settings → Advanced Settings → Discovery → Retry Check**. ChattyCat retries once automatically with a 15-second timeout per attempt. It protects existing providers and keeps publishing off until the check succeeds and an administrator enables it. Website chat runs independently.
+
 ## Event calendars
 
 Filter Website content by event status. If dates need review, open Event settings, preview the fields and save the corrected mapping first. Previously indexed copies with unreadable dates stay on hold, unavailable to chat or public Markdown. To clear those copies, review the saved mapping, check the confirmation box and save. A privacy change or a verified expiration still removes unavailable content automatically.
@@ -74,6 +80,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.5.1** adds an OpenAI connection indicator and manual test, improves `llms.txt` checks and prevents duplicate Elementor Ally launchers in embedded forms.
 - **2.5.0** unifies Knowledge Base and Coverage, moves public publishing to Advanced Settings, and adds optional AI-assisted, editable business summaries for `llms.txt`.
 - **2.4.2** displays translatable typing messages while chat loads. The chat opens as soon as it is ready. Visitors who prefer reduced motion see static text.
 - **2.4.1** improves recognition of public links and venue descriptions. Coverage shows what the assistant can read and explains individual passage decisions.

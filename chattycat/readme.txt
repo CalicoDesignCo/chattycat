@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.5.0
+Stable tag: 2.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,12 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 3. In ChattyCat > Settings, set a daily request limit, save a site-specific OpenAI project key and choose a supported text model. Use administrator preview first.
 4. Select public sources in Knowledge Base, add FAQ answers with qualifications on the same line, save and sync. Test the answers and contact route. Configure retention, privacy and reports before enabling public chat.
 5. Later stable releases appear under Dashboard > Updates. Click Check again to refresh. Administrators choose whether to use automatic updates.
+
+== Checking your connection ==
+
+In Settings → General → OpenAI connection, save the key and model, then choose Test Connection. The indicator shows the last test result and time. Gray means no active key, amber means the configuration needs testing, green means the saved model replied and red means the last test failed. Save and retest after changing the key, model or reasoning effort.
+
+Each test sends OpenAI a short, fixed JSON request, using the saved model, project key and applicable reasoning effort. It can incur a charge and counts against the daily AI limit. It includes no visitor messages or Knowledge Base content and creates no conversation or QA entry. Opening Settings never runs this test.
 
 == Knowledge, privacy and visibility ==
 
@@ -79,6 +85,11 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.5.1 =
+* Verify the saved OpenAI connection on demand in General. See the latest result, check time and troubleshooting guidance.
+* In Advanced Settings → Discovery, use Retry Check to check only llms.txt. Each attempt allows 15 seconds. An inconclusive response gets one automatic retry. Existing indexes and unresolved checks block publication. After a successful check, enable publishing separately if desired.
+* Prevent Elementor Ally from adding a second accessibility button over embedded Gravity Forms and Elementor forms. The site retains its main accessibility button.
 
 = 2.5.0 =
 * Manage selection, sync, previews, passage review and per-page menu recognition together in Knowledge Base. Filter by status or Needs attention. Find priorities under Advanced.

@@ -48,6 +48,65 @@ function ccat_clock_fields($key,$prefix,$options,$c) {
     ccat_input($prefix.'_day','Day of month (or last day)',$c[$prefix.'_day'],'number','min="1" max="31"');
     echo '</div>';
 }
+// Never expose or persist provider error text, request bodies or credentials in diagnostics.
+function ccat251_connection_id($c) {
+    return hash_hmac('sha256',wp_json_encode([$c['secret'],$c['model'],ccat211_effort($c)]),wp_salt('auth'));
+}
+function ccat251_connection_state($c,$ready) {
+    if (!$ready) return ['state'=>'missing','label'=>'No active key','note'=>'Save a valid project key to test the connection.'];
+    $test=get_option('ccat_connection_test',[]);
+    if (($test['id']??'')!==ccat251_connection_id($c)) {
+        return ['state'=>'untested','label'=>'Not tested','note'=>'Key saved. Test the saved model to verify access.'];
+    }
+    $ok=$test['ok'];
+    return ['state'=>$ok?'connected':'failed','label'=>$ok?'Connected':'Test failed',
+        'note'=>'Last check · '.ccat_at($test['time']).' · '.$test['note']];
+}
+function ccat251_test_connection() {
+    $c=ccat_site_config();
+    $token=ccat_token();
+    if (!$token) return ccat251_connection_state($c,false);
+    $bot=ccat_bot_id();
+    if (!$bot || !$c['model']) return new WP_Error('config','Save a model before testing.');
+    if (!ccat_reserve($bot,$c['limit'])) return new WP_Error('limit','Daily AI limit reached. No test sent. Try after midnight UTC.');
+    $payload=['model'=>$c['model'],'max_completion_tokens'=>512,'response_format'=>['type'=>'json_object'],
+        'messages'=>[['role'=>'system','content'=>'Return only a JSON object.'],['role'=>'user','content'=>'Reply with {"ok":true}']]];
+    $effort=ccat211_effort($c);
+    if ($effort!=='default') $payload['reasoning_effort']=$effort;
+    $res=wp_remote_post('https://api.openai.com/v1/chat/completions',[
+        'timeout'=>25,'redirection'=>0,'limit_response_size'=>65536,
+        'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],
+        'body'=>wp_json_encode($payload),
+    ]);
+    $ok=false;
+    if (is_wp_error($res)) {
+        $note='Could not reach OpenAI. Check the server connection and try again.';
+    } else {
+        $status=(int)wp_remote_retrieve_response_code($res);
+        $json=json_decode(wp_remote_retrieve_body($res),true);
+        $content=$json['choices'][0]['message']['content']??null;
+        $ok=$status===200 && is_string($content) && (json_decode($content,true)['ok']??false)===true;
+        $note=$ok?$c['model'].' responded successfully.':match($status){
+            401=>'OpenAI rejected the key. Check or replace the saved project key.',
+            403,404=>'Check project permissions and access to this model.',
+            400,422=>'Check that this model supports Chat Completions, JSON mode and the selected reasoning effort.',
+            429=>($json['error']['code']??'')==='insufficient_quota'?'Check the OpenAI project quota and billing.':'OpenAI rate limit reached. Wait and try again.',
+            200=>'The model did not return the expected JSON reply. Try again or change the model or effort.',
+            default=>'OpenAI returned HTTP '.$status.'. Try again later.',
+        };
+    }
+    $id=ccat251_connection_id($c);
+    if ($id!==ccat251_connection_id(ccat_site_config()) || !ccat_token()) return new WP_Error('changed','Settings changed. Reload before testing again.');
+    update_option('ccat_connection_test',['id'=>$id,'time'=>time(),'ok'=>$ok,'note'=>$note],false);
+    return ccat251_connection_state($c,true);
+}
+add_action('wp_ajax_ccat_test_connection',static function(){
+    ccat_verify_admin();
+    if (($_SERVER['REQUEST_METHOD']??'')!=='POST') wp_send_json_error('POST required.',405);
+    $result=ccat251_test_connection();
+    if (is_wp_error($result)) wp_send_json_error($result->get_error_message());
+    wp_send_json_success($result);
+});
 function ccat_settings_page() {
     ccat_head('Settings','chattycat');
     $c=ccat_site_config(); $id=ccat_bot_id();
@@ -80,15 +139,19 @@ function ccat_settings_page() {
     ccat_toggle('enabled','Enable the public chat widget',$c);
     ccat_toggle('hide_bubble','Hide default chat bubble and timed greeting',$c);
     ?></div><p>To open chat from a custom button, place the ChattyCat Button widget in Elementor. When Elementor is active, hiding the bubble leaves only your custom buttons available. Place a button on every page where visitors should be able to start a chat.</p><p><a target="_blank" rel="noopener" href="<?php echo esc_url(home_url('/')); ?>">Open website ↗</a> · Preview replies stay local. The contact form is real.</p></section>
-    <section class="cat-card"><div class="cat-row"><h2>OpenAI connection</h2><span class="cat-tag"><?php echo $ready?'Key saved':'Key needed'; ?></span></div>
+    <?php $connection=ccat251_connection_state($c,$ready); ?>
+    <section class="cat-card"><div class="cat-row"><h2>OpenAI connection</h2>
+    <span class="cat-tag" id="ccat-connection" role="status" data-state="<?php echo esc_attr($connection['state']); ?>"><?php echo esc_html($connection['label']); ?></span></div>
     <div class="cat-grid"><?php
     ccat_input('api_key','Project API key','','password','autocomplete="new-password" placeholder="'.($ready?'Leave blank to keep saved key':'Enter project key').'"');
     $models=array_unique(array_merge([$c['model']],get_option('ccat_available_models',[])));
     ccat_select('model','Text model',$c['model'],array_combine($models,$models));
     ccat_select('reasoning_effort','Reasoning effort',ccat211_effort($c),ccat211_efforts());
     ?></div><p id="cat-effort-note" data-pattern="<?php echo esc_attr(CCAT211_MODEL_PATTERN); ?>">Applies to chat answers. Model default preserves current behavior. Lower effort can reduce waiting time but may miss details in follow-ups. Higher effort can use more tokens. Menu scans and separate routing and review calls keep their defaults.</p>
+    <button type="button" class="button button-primary" id="ccat-test-connection" aria-describedby="ccat-test-help" <?php disabled(!$ready); ?>>Test Connection</button>
     <button type="button" class="button" id="cat-models">Refresh available models</button> <span id="cat-model-status" role="status"></span>
-    <p>Save the key first. Choose a model that supports Chat Completions and JSON mode. Refresh lists GPT text candidates for the saved key. Test the selected model in private preview.</p></section>
+    <p id="ccat-connection-note" role="status"><?php echo esc_html($connection['note']); ?></p>
+    <p id="ccat-test-help">Each test uses one request from your daily limit and may incur an OpenAI charge. Only a short test prompt is sent. Save changes before testing. Choose a model that supports Chat Completions and JSON mode.</p></section>
     <section class="cat-card"><?php
     ccat_form_picker($c);
     ccat_toggle('quote_cta','Show “Request a Quote” for pricing and quote inquiries',$c);

@@ -78,7 +78,7 @@ function ccat16_clear($action){
     // Other plugins can share a short prefix. Clear only this installation's own keys.
     $names=[
         'ccat_metric_schema','ccat_reason_schema','ccat13_schema','ccat_client_report',
-        'ccat_local_config','ccat16_fresh','ccat_local_id','ccat_discovery','ccat16_blocked',
+        'ccat_local_config','ccat16_fresh','ccat_local_id','ccat_discovery','ccat16_blocked','ccat_connection_test',
         'ccat_search_options','ccat_available_models','ccat_report_due','ccat_report_error',
         'ccat_report_from','ccat18_maps','ccat18_ready','ccat18_cleanup','ccat16_policy','ccat_visibility','ccat16_sources','ccat16_refresh',
         'ccat_plan_zone','ccat_receipt_schema','ccat_site_config','ccat_md_requests','ccat_index_requests',
