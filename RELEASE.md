@@ -1,18 +1,19 @@
-## ChattyCat by Calico Design 2.5.2
+## ChattyCat by Calico Design 2.5.3
 
 ### What changed
 
-* **Message a human** now loads the selected form provider and its dependencies in a separate frame without running the site's usual header and footer scripts. This keeps duplicate promotions and floating widgets from covering form controls.
-* The main page keeps its own scripts and widgets. The AI chat, contact links and saved settings are unchanged.
+* ChattyCat uses the standard Sodium functions to save and read OpenAI project keys on servers with native PHP Sodium or WordPress's compatibility layer.
+* Existing encrypted keys keep the same format. No conversion or re-entry is required on an unchanged site.
+* Settings shows a readable error if key encryption or the settings write fails. Error messages exclude the key and internal exception details.
 
 ### Installation and compatibility
 
 Existing installations from 0.8.1 onward can use **Dashboard → Updates → Check again** in WordPress. For a new installation, download **chattycat.zip** below. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS. Back up your site before upgrading.
 
-Check any custom fields, CAPTCHA and tracking or consent integrations that depend on a site-wide script. Scripts needed inside the frame should load through the form provider.
+To check a saved key, use **ChattyCat → Settings → General → Test Connection**. Each manual check uses one request from the daily limit and may incur an OpenAI charge.
 
 ### Verification
 
-Local WordPress 7.2 tests covered fresh activation, upgrade from 2.5.1, saved settings, conversations and form isolation. Tests used simulated Gravity Forms and Elementor controls and checked rendered dependencies. No live forms were submitted.
+Local tests cover native PHP Sodium, the WordPress compatibility layer, storage failures and upgrading from 2.5.2. The connection test uses a synthetic key and a simulated OpenAI response.
 
-[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.5.2/chattycat/readme.txt)
+[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.5.3/chattycat/readme.txt)

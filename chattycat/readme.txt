@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.5.2
+Stable tag: 2.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.5.3 =
+* Save and read OpenAI project keys through the standard Sodium functions provided by PHP or WordPress. Existing encrypted keys keep their original format and require no migration.
+* Show a readable error if secure storage or the WordPress settings write fails. Use Settings → General → Test Connection to verify your saved key.
 
 = 2.5.2 =
 * Isolate the embedded human contact form from site-wide scripts, popups and theme snippets. Keep the selected form provider and its dependencies inside the frame. The surrounding site is unchanged.

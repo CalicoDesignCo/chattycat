@@ -20,6 +20,8 @@ If your form depends on a site-wide integration, check it in the frame after upd
 
 ## Connection and publication checks
 
+ChattyCat saves project keys with the standard Sodium functions provided by PHP or WordPress. Existing encrypted keys keep their format. An upgrade on the same site requires no key migration. If saving fails, check the message in Settings, resolve the server or database issue and retry. Avoid sharing your key in support messages.
+
 In **Settings → General**, save your project key, model and reasoning effort, then choose **Test Connection**. A green indicator means the model answered the last test. The timestamp helps distinguish a saved result from current availability. Each test may incur a charge and uses one daily request. The test uses a fixed prompt and excludes all chat history and Knowledge Base content.
 
 For an inconclusive `llms.txt` check, go to **Settings → Advanced Settings → Discovery → Retry Check**. ChattyCat retries once automatically with a 15-second timeout per attempt. It protects existing providers and keeps publishing off until the check succeeds and an administrator enables it. Website chat runs independently.
@@ -86,6 +88,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.5.3** fixes project key storage on servers with native Sodium, keeps compatibility with WordPress's fallback and reports save failures in Settings.
 - **2.5.2** keeps site-wide scripts and popups out of embedded human contact forms while preserving the selected form provider's dependencies.
 - **2.5.1** adds an OpenAI connection indicator and manual test, improves `llms.txt` checks and prevents duplicate Elementor Ally launchers in embedded forms.
 - **2.5.0** unifies Knowledge Base and Coverage, moves public publishing to Advanced Settings, and adds optional AI-assisted, editable business summaries for `llms.txt`.

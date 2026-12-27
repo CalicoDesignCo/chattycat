@@ -22,16 +22,17 @@ function ccat_cipher_key() {
     return hash('sha256',wp_salt('auth').'|chattycat|'.get_current_blog_id(),true);
 }
 function ccat_encrypt($key) {
+    // Keep the existing base64(nonce || secretbox) layout on native PHP and WordPress.
     $nonce = random_bytes(24);
-    return base64_encode($nonce.ParagonIE_Sodium_Compat::crypto_secretbox($key,$nonce,ccat_cipher_key()));
+    return base64_encode($nonce.sodium_crypto_secretbox($key,$nonce,ccat_cipher_key()));
 }
 function ccat_token() {
-    $expires=ccat_site_config()['expires'];
-    if ($expires && time()>=$expires) return '';
-    $bytes = base64_decode(ccat_site_config()['secret'],true);
+    $config=ccat_site_config();
+    if (($config['expires'] && time()>=$config['expires']) || !is_string($config['secret'])) return '';
+    $bytes = base64_decode($config['secret'],true);
     if (!$bytes || strlen($bytes)<41) return '';
     try {
-        return ParagonIE_Sodium_Compat::crypto_secretbox_open(substr($bytes,24),substr($bytes,0,24),ccat_cipher_key()) ?: '';
+        return sodium_crypto_secretbox_open(substr($bytes,24),substr($bytes,0,24),ccat_cipher_key()) ?: '';
     } catch (Throwable $error) {
         return '';
     }
@@ -102,7 +103,11 @@ function ccat_save_settings($data) {
         $config['enabled'] = false;
     } elseif ($token!=='') {
         if (!preg_match('/^sk-[a-zA-Z0-9_-]{16,}$/D',$token)) return new WP_Error('key','Check your OpenAI project API key.');
-        $config['secret'] = ccat_encrypt($token);
+        try {
+            $config['secret'] = ccat_encrypt($token);
+        } catch (Throwable $error) {
+            return new WP_Error('key_storage','ChattyCat could not save the project key securely. Ask your site administrator to check PHP Sodium support.');
+        }
     } elseif ($config['enabled'] && !ccat_token()) {
         return new WP_Error('missing','Save a valid API key before enabling chat.');
     }
@@ -138,7 +143,15 @@ function ccat_save_settings($data) {
         wp_clear_scheduled_hook('ccat_sync_source',[$id,$url]);
     }
     foreach (array_diff($urls,$old) as $url) wp_schedule_single_event(time(),'ccat_sync_source',[$id,$url]);
-    update_option('ccat_local_config',$config,false);
+    try {
+        $saved = update_option('ccat_local_config',$config,false);
+        // WordPress also returns false for an unchanged option.
+        if (!$saved && $prior['secret']!==$config['secret']) {
+            return new WP_Error('key_storage','WordPress could not save the project key change. Check database access and try again.');
+        }
+    } catch (Throwable $error) {
+        return new WP_Error('settings_storage','WordPress could not save the ChattyCat settings. Check database access and try again.');
+    }
     if ($prior['limit']!==$config['limit'] || $prior['limit_email']!==$config['limit_email']) ccat_limit_alert($id);
     if ($prior['secret']!==$config['secret']) delete_option('ccat_available_models');
     ccat_plan_changes($prior,$config);
