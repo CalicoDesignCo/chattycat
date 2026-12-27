@@ -26,9 +26,6 @@ function ccat_head($title,$page) {
         echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
     echo '</nav>';
     if(!empty($_GET['cleared']))echo '<div class="notice notice-success inline"><p>Operation completed for this site.</p></div>';
-    if(ccat15_direct($c)){
-        echo '<div class="notice notice-warning inline"><p><strong>Core security only</strong> · Optional answer checks are off for this site until changed. <a href="'.esc_url(admin_url('admin.php?page=chattycat#guardrails')).'">Review conversation mode</a></p></div>';
-    }
     if (isset($_GET['saved'])) echo '<div class="cat-success" role="status">Changes saved.</div>';
 }
 function ccat_input($name,$label,$value,$type='text',$attrs='') {
@@ -69,7 +66,7 @@ function ccat_settings_page() {
     ?><div><?php
     ccat_input('limit','Daily AI request limit (UTC)',$c['limit'],'number','min="1" max="10000"');
     ccat_input('limit_email','Admin alert email',$c['limit_email'],'email');
-    ?><small>Core security only uses at most one model request per visitor message. Standard checks can use up to four. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
+    ?><small>AI-led uses one request for a direct reply or two when the model reads website pages. Both count toward this limit. New or changed menu images share this limit. Optional email sends immediately at the limit, then hourly via WP-Cron until requests are available again. Leave blank to disable.</small></div><?php
     ?></div><div class="cat-row"><?php
     ccat_toggle('preview','Private preview for signed-in administrators only',$c);
     ccat_toggle('enabled','Enable the public chat widget',$c);
@@ -80,7 +77,9 @@ function ccat_settings_page() {
     ccat_input('api_key','Project API key','','password','autocomplete="new-password" placeholder="'.($ready?'Leave blank to keep saved key':'Enter project key').'"');
     $models=array_unique(array_merge([$c['model']],get_option('ccat_available_models',[])));
     ccat_select('model','Text model',$c['model'],array_combine($models,$models));
-    ?></div><button type="button" class="button" id="cat-models">Refresh available models</button> <span id="cat-model-status" role="status"></span>
+    ccat_select('reasoning_effort','Reasoning effort',ccat211_effort($c),ccat211_efforts());
+    ?></div><p id="cat-effort-note" data-pattern="<?php echo esc_attr(CCAT211_MODEL_PATTERN); ?>">Applies to chat answers. Model default preserves current behavior. Lower effort can reduce waiting time but may miss details in follow-ups. Higher effort can use more tokens. Menu scans and separate routing and review calls keep their defaults.</p>
+    <button type="button" class="button" id="cat-models">Refresh available models</button> <span id="cat-model-status" role="status"></span>
     <p>Save the key first. Choose a model that supports Chat Completions and JSON mode. Refresh lists GPT text candidates for the saved key. Test the selected model in private preview.</p></section>
     <section class="cat-card"><?php
     ccat_form_picker($c);
@@ -123,7 +122,7 @@ function ccat_settings_page() {
     ?><p>Reports cover activity since the last report or schedule change. Use an authenticated sender. SMTP settings may override this address. WP-Cron runs due jobs when WordPress receives traffic.</p></section>
     <?php ccat_manual_panel($c); ?></div>
     <div data-panel="privacy" hidden><section class="cat-card"><h2>API key lifetime</h2>
-    <p>Core security stays active in both conversation modes. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-security')); ?>">Review security events</a></p>
+    <p>Core security stays active for every conversation. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-security')); ?>">Review security events</a></p>
     <?php ccat_toggle('security_mail','Email the WordPress administrator about new public security events (at most once per day, no chat text)',$c); ?>
     <p>Administrators can replace the key. The saved value is never displayed. Expiration erases this site’s encrypted copy and disables public chat. It cannot revoke a key at OpenAI or erase backups.</p>
     <?php ccat_input('key_months','Delete key after months (0 keeps it)',$c['key_months'],'number','min="0" max="120"');

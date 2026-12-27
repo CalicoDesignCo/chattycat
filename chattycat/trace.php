@@ -24,6 +24,8 @@ function ccat_preview_trace($start,$config,$event,$reply) {
         'Request'=>$t['resolved']??'Local response',
         'Context'=>$t['context']??'No previous turns used',
         'Search'=>$t['search']??'Local routing',
+        'Google Docs'=>$t['documents']??'No documents used',
+        'Page refresh'=>$t['freshness']??'No background request this turn',
         'Related evidence'=>$t['topics']??'—',
         'Correction'=>$t['correction']??'None',
         'Recovery'=>$t['repair']??'Not needed',
@@ -39,6 +41,7 @@ function ccat_preview_trace($start,$config,$event,$reply) {
         'Outcome'=>$t['outcome']??($reply['gap']?:($reply['action']?:'Answered')),
         'Answer checks'=>$t['review_path']??($t['calls']?'No independent review':'Local response'),
         'Model timing'=>implode(' · ',$t['timings']??[])?:'No timed calls',
+        'Answer reasoning'=>isset($t['effort'])?(ccat211_efforts()[$t['effort']]??'Model default'):'No answer generation',
         'Usage'=>sprintf('%s · %d request%s · %d input / %d output tokens · %s · %d ms',$config['model'],$t['calls'],(int)$t['calls']===1?'':'s',$t['prompt'],$t['completion'],$cost,round((microtime(true)-$start)*1000))
     ];
 }
@@ -46,20 +49,9 @@ function ccat_guard_panel($c) {
     ?>
     <div data-panel="guardrails" hidden>
     <section class="cat-card" id="ccat-mode">
-    <h2>Conversation mode</h2>
-    <?php ccat_select('conversation_mode','How ChattyCat answers',ccat15_direct($c)?'security':'reviewed',[
-        'reviewed'=>'Standard checks','security'=>'Core security only'
-    ]); ?>
-    <p>Core security only lets AI answer in one request after security checks and approved corrections. Page links require a requested destination or evidence for the answer. ChattyCat logs the exchange. Standard checks also use your instructions, business restrictions, automatic actions and extra review.</p>
-    <div class="cc12-warning" id="ccat-mode-warning" role="alert"<?php if(!ccat15_direct($c))echo ' hidden'; ?>>
-        <strong>Warning · Independent answer checks are off in this mode.</strong>
-        <p>AI can answer even when the knowledge base has no matching information. Prices, hours, availability, policies and health information may be incorrect. Automatic booking, call and contact replies are off. The visitor can still choose the human contact option when configured. Your private instructions and restrictions stay saved but are omitted. This setting affects normal chats on this site, including public visitors when chat is enabled. It stays active until you switch back. Changing modes does not publish the widget.</p>
-        <?php if(!ccat15_direct($c)): ?>
-        <label class="cat-toggle"><input type="checkbox" name="confirm_security_only" value="1"> I understand the risk and want to keep optional answer checks off until I restore them.</label>
-        <?php else: ?>
-        <button type="button" class="button" id="ccat-restore-mode">Choose standard checks</button> <small>Save settings to apply the change.</small>
-        <?php endif; ?>
-    </div>
+    <h2>Conversation mode <small>AI-led</small></h2>
+    <p><strong>AI-led</strong> sends complete eligible Google Docs and the full approved directory after core security checks. The model can reply directly or choose pages to read in full for a second request. Both requests count toward the daily limit. There is no independent answer review.</p>
+    <p class="cc12-warning">AI can make mistakes about prices, hours, policies and availability. Test important answers in the private preview before launch.</p>
     <p>New visitor messages and normal administrator previews appear in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-inbox')); ?>">Conversations</a>. Use Replay to test an actual question privately. Sessions launched from Testing are stored separately under Conversations → Test.</p>
     </section>
     <section class="cat-card"><h2>Core security <small>Always on</small></h2>
@@ -71,10 +63,10 @@ function ccat_guard_panel($c) {
         <li>Keep administrator permissions, key expiry and request limits. Model provider protections still apply.</li>
     </ul>
     <p>Automated screening can miss sensitive details. Use a secure form for private information.</p></section>
-    <section class="cat-card"><h2>Business restrictions <small>Standard checks only</small></h2>
+    <section class="cat-card"><h2>Business restrictions</h2>
     <p>Use Markdown headings and short rules for this business. Add tone and service instructions in Knowledge Base. Keep credentials and customer details out of both.</p>
     <label>Private restrictions (Markdown)<textarea name="restrictions" rows="7" maxlength="6000" placeholder="## Reservations&#10;- Refer groups of ten or more to our event coordinator."><?php echo esc_textarea($c['restrictions']??''); ?></textarea></label>
-    <p>With Standard checks, adding private restrictions keeps independent review on for generated answers. Use Booking &amp; Actions to control fixed buttons, phone numbers and addresses.</p></section>
+    <p>AI-led includes these rules in its private guidance. Use Booking &amp; Actions for approved destinations, phone numbers and addresses.</p></section>
     <section class="cat-card"><h2>Preview costs</h2><p>Optional USD per million tokens for the current model. Estimates exclude discounts. Changing models resets rates.</p>
     <div class="cat-grid"><?php
     foreach (['rate_in'=>'Input rate','rate_out'=>'Output rate'] as $k=>$label)
@@ -83,15 +75,8 @@ function ccat_guard_panel($c) {
     <?php
 }
 function ccat_guard_save(&$c,$data,$old) {
-    if(array_key_exists('conversation_mode',$data)){
-        if(!current_user_can('manage_options'))return new WP_Error('mode_access','Administrator access required.');
-        $mode=$data['conversation_mode'];
-        if(!in_array($mode,['security','reviewed'],true))return new WP_Error('mode_value','Choose an available conversation mode.');
-        if($mode==='security' && !ccat15_direct($old) && ($data['confirm_security_only']??'')!=='1'){
-            return new WP_Error('mode_consent','Read the warning and confirm Core security only under Settings → Guardrails before saving.');
-        }
-        $c['conversation_mode']=$mode;
-    }
+    // Ignore mode fields from stale forms or templates.
+    $c['conversation_mode']='ai';
     if (isset($data['restrictions'])) {
         $rules=sanitize_textarea_field($data['restrictions']);
         if (strlen($rules)>12000 || ccat_sensitive($rules,false)) return new WP_Error('rules','Shorten restrictions or remove sensitive details.');

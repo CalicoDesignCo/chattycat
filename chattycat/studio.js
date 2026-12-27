@@ -17,23 +17,20 @@ function field(label,value){
 }
 const launch=find('#c13-launch');
 if(launch){
- const off=find('#c13-off'),note=find('[role=status]',launch);
- off.checked=false;
- off.onchange=()=>{find('#c13-warning').hidden=!off.checked};
+ const note=find('[role=status]',launch);
  const run=async stop=>{
   const btn=find('#c13-start');btn.disabled=true;
   try{
-   const g=await api('launch',{raw:Number(off.checked),stop:Number(stop)});
+   const g=await api('launch',{stop:Number(stop)});
    const prior=JSON.parse(sessionStorage.getItem('ccat13:pilot')||'null');
    if(prior)sessionStorage.removeItem('ccat13:'+prior.id);
    sessionStorage.removeItem('ccat13:pilot');
-   if(stop){note.textContent='Test ended. Your saved site mode applies.';off.checked=false;off.onchange();return}
+   if(stop){note.textContent='Private preview ended.';return}
    sessionStorage.setItem('ccat13:pilot',JSON.stringify(g));
    location.assign(launch.dataset.home);
   }catch(e){note.textContent=e.message}finally{btn.disabled=false}
  };
  find('#c13-start').onclick=()=>run(false);find('#c13-end').onclick=()=>run(true);
- window.addEventListener('pageshow',()=>{off.checked=false;off.onchange()});
 }
 const editor=find('#c13-editor');
 if(!editor)return;

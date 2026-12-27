@@ -3,8 +3,11 @@ defined('ABSPATH') || exit;
 function ccat13_snapshot(){
     $id=ccat_bot_id();$c=ccat_site_config();
     $values=[ccat15_mode_name($c),get_option('ccat_search_options',[]),$c['model'],$c['restrictions']??'',get_post_field('post_content',$id,'raw'),get_post_meta($id,'_ccat_instructions',true),$c['locations']??'',$c['booking_url']??'',ccat13_rules()];
+    if(ccat211_effort($c)!=='default')$values['reasoning_effort']=ccat211_effort($c);
+    if(ccat_docs($id))$values['documents']=[ccat220_mode($id),get_post_meta($id,'_ccat_doc_priority',true)];
     foreach(ccat_pages($id) as $u){
         $s=get_post_meta($id,ccat_source_key($u),true);
+        $s=ccat20_snapshot($id,$u,$s);
         $values[$u]=hash('sha256',($s['text']??'').'|'.($s['error']??''));
     }
     foreach(ccat_docs($id) as $url=>$v){
@@ -17,6 +20,8 @@ function ccat13_trace_record($page,$plan,$trace,$event) {
     if($event)return '';
     $data=['version'=>CCAT_PLUGIN_VERSION,'model'=>ccat_site_config()['model'],'snapshot'=>ccat13_snapshot(),'page'=>ccat_sensitive($page,false)?'':$page];
     if(isset($plan['confirmed']))$data['confirmed']=sanitize_text_field($plan['confirmed']);
+    if(isset($trace['effort']))$data['effort']=$trace['effort'];
+    if(!empty($trace['documents']))$data['documents']=wp_html_excerpt($trace['documents'],420);
     foreach(['mode','search','search_ranks','search_limit','checks','review_path','timings','repair','outcome','selected','failure','correction','retry_limit'] as $k) {
         if(empty($trace[$k]))continue;
         $v=wp_html_excerpt($k==='timings'?implode(' · ',$trace[$k]):(string)$trace[$k],420);

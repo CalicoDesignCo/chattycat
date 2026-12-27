@@ -68,15 +68,19 @@ function ccat16_clear($action){
     }
     update_option('ccat16_epoch',wp_generate_uuid4(),false);
     if($action!=='reset')return true;
+    wp_unschedule_hook('ccat181_retry');
+    wp_unschedule_hook('ccat20_read_image');
+    delete_option('ccat181_recovered');
+    delete_option('ccat191_nav_ready');
     $id=ccat_bot_id();
-    foreach(['ccat_sync_source','ccat_sync_doc','ccat16_scan','ccat_schedule_sources','ccat_maintenance','ccat_key_expiry','ccat_purge_batch','ccat_local_mail'] as $hook)wp_unschedule_hook($hook);
+    foreach(['ccat_sync_source','ccat_sync_doc','ccat18_sweep','ccat16_scan','ccat_schedule_sources','ccat_maintenance','ccat_key_expiry','ccat_purge_batch','ccat_local_mail'] as $hook)wp_unschedule_hook($hook);
     if($id && !wp_delete_post($id,true))return false;
     // Other plugins can share a short prefix. Clear only this installation's own keys.
     $names=[
         'ccat_metric_schema','ccat_reason_schema','ccat13_schema','ccat_client_report',
         'ccat_local_config','ccat16_fresh','ccat_local_id','ccat_discovery','ccat16_blocked',
         'ccat_search_options','ccat_available_models','ccat_report_due','ccat_report_error',
-        'ccat_report_from','ccat16_policy','ccat_visibility','ccat16_sources','ccat16_refresh',
+        'ccat_report_from','ccat18_maps','ccat18_ready','ccat18_cleanup','ccat16_policy','ccat_visibility','ccat16_sources','ccat16_refresh',
         'ccat_plan_zone','ccat_receipt_schema','ccat_site_config','ccat_md_requests','ccat_index_requests',
         'ccat16_reviews','ccat16_test_schema','ccat16_epoch','ccat_digest_lock','ccat_client_mail_lock',
         'ccat_local_mail_lock','ccat13_rules_'.$id,'ccat_daily_'.$id,'ccat_limit_notice_'.$id

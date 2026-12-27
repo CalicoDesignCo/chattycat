@@ -46,7 +46,7 @@ function ccat14_review_reason($result,$selected,$context,$config) {
     if(!in_array($intent,['general','clarify'],true) || ($result['review']??null)!==false)return 'Model requested review or missing classification';
     if(preg_match('/\b(?:send|share|enter|provide|give|tell|type|need|collect|post|paste)\b.{0,45}\b(?:personal (?:data|'.
             'information)|full name|phone|e-?mail|home address|card number|date of birth|contact details)\b/iu',$answer))return 'Personal information';
-    if(!empty($context['read_complete']))return 'Additional evidence requested';
+    // An expanded search is not inherently risky. Check the resulting facts.
     if(preg_match('/\b(?:always|never|everyone|everything|every|no one|doesn[’\x27]t|don[’\x27]t|cannot|can[’\x27]t|not|none|only|all)\b/iu',$answer))return 'Qualification or broad claim';
     $facts=implode("\n",array_column($selected,'text'));
     $words=static function($s){

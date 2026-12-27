@@ -33,7 +33,7 @@
     let contactReady = false;
     const trial=document.getElementById('c13-test');
     const pilot=trial?JSON.parse(sessionStorage.getItem('ccat13:pilot')||'null'):null;
-    let comparison=null,terminated=false;
+    let terminated=false;
     async function testRequest(data){
         const response=await fetch(trial.dataset.url,{method:'POST',credentials:'same-origin',body:new URLSearchParams({
             action:'ccat13_front',nonce:trial.dataset.nonce,payload:JSON.stringify({...data,id:pilot.id})
@@ -50,14 +50,13 @@
         }
         return pairs.slice(-10);
     }
-    const compare=document.getElementById('c13-compare');
     if(trial){
         const restore=document.getElementById('c13-restore');
         const stop=async()=>{
             if(terminated)return;terminated=true;
             sessionStorage.removeItem('ccat13:pilot');
             if(pilot)sessionStorage.removeItem('ccat13:'+pilot.id);
-            document.body.replaceChildren(document.createTextNode('Preview ended · Your saved site mode applies.'));
+            document.body.replaceChildren(document.createTextNode('Preview ended.'));
             parent.postMessage({type:'ccat:stop'},origin);
         };
         restore.onclick=async()=>{
@@ -70,16 +69,6 @@
             trial.querySelector('time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
         }
         clock();setInterval(clock,1000);window.addEventListener('pageshow',clock);
-        compare.onclick=async()=>{
-            if(!comparison || terminated)return;
-            const key=comparison;compare.disabled=true;
-            try{
-                const res=await testRequest({...key,normal:true});
-                if(comparison!==key || terminated)return;
-                diagnostic={'With checks on':res.answer,'With checks off':conversation.turns.at(-1).text,'Checks on · usage':res.diagnostics.Usage,'Checks on · result':res.diagnostics.Checks,...diagnostic};
-                render();document.getElementById('ccat-diagnostic').open=true;
-            }catch(e){status.textContent=e.message}finally{compare.disabled=false}
-        };
     }
     const retry = document.getElementById('retry');
     let last = null;
@@ -88,17 +77,54 @@
     }
     // Build DOM nodes from verified answers. Visitor input always remains plain text.
     function answerText(line, text,turn) {
-        const pattern = /https:\/\/[^\s<>"']+|(?:\+?1[ .-]?)?(?:\(\d{3}\)|\b\d{3})[ .-]\d{3}[ .-]\d{4}\b/gi;
+        const pattern = /https:\/\/[^\s<>"']+|(?<![\w$€£#.+-])(?:\+\d(?:[ ().-]*\d){6,14}|(?:1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}|\d{3}[ .-]\d{4})(?!\w)/gi;
+        const calls=new Map();
+        const configured=Object.values(routes[turn.action]||{}).map(r=>r.href);
         let offset = 0;
         for (const match of text.matchAll(pattern)) {
             const value = match[0].replace(/[.,;!?)]+$/, '');
             const phone = !/^https:/i.test(value);
-            if (trial && pilot?.raw && (phone || !turn.titles?.[value])) continue;
             const a = document.createElement('a');
             if (phone) {
                 const digits = value.replace(/\D/g,'');
-                a.href = 'tel:+' + (digits.length === 10 ? '1' : '') + digits;
-                a.textContent = value;
+                const international=value.startsWith('+');
+                if (!international && digits.length===11 && digits[0]!=='1') continue;
+                const before=text.slice(offset,match.index);
+                const label=/\b(?:call|phone|telephone|tel)(?: us| the team)?(?: at)?\s*[:·]?\s*$/i;
+                if (/[$€£#]\s*$/.test(before) || (!international && digits.length===7 && !label.test(before))) continue;
+                const href=(international || digits.length>7?'tel:+':'tel:') + (!international && digits.length===10 ? '1' : '') + digits;
+                if (!configured.includes(href) && !calls.has(href)) {
+                    a.href=href;
+                    a.className='quote ccat-phone';
+                    a.textContent=(words.phone_button||'Call')+' · '+value;
+                    a.addEventListener('click',()=>track(turn,href));
+                    calls.set(href,a);
+                }
+                // Strip standalone labels, but preserve complete sentences when
+                // the dial button replaces only the number within a sentence.
+                const standalone=/(?:^|[\n.!?]\s*)(?:(?:you can|please|you may)\s+)?(?:call|phone|telephone|tel)(?: us| the team)?(?: at)?\s*[:·]?\s*$/i;
+                let prefix=before;
+                const bare=standalone.exec(before);
+                if(bare){
+                    const continues=/^[ \t]+\p{L}/u.test(text.slice(match.index+value.length));
+                    prefix=continues
+                        ? before.replace(/\b(?:call|phone|telephone|tel)(?: us| the team)?(?: at)?\s*[:·]?\s*$/i,s=>/^[A-Z]/.test(s)?'Call us':'call us')
+                        : before.slice(0,bare.index)+(bare[0].match(/^[\n.!?]/)?.[0]||'');
+                }else if(/\b(?:by|via|on the)\s+(?:phone|telephone)(?:\s+at)?\s*[:·]?\s*$/i.test(before)){
+                    prefix=before.replace(/(?:\s+at)?\s*[:·]?\s*$/i,'');
+                }else if(/\b(?:reach|contact)\b[^\n.!?]*\s+at\s*$/i.test(before)){
+                    prefix=before.replace(/\s+at\s*$/i,' by phone');
+                }else if(/\b(?:number|phone)\s+is\s*$/i.test(before)){
+                    prefix=before.replace(/\s+is\s*$/i,' is below');
+                }else if(label.test(before)){
+                    prefix=before.replace(/\s+(?:call|phone)(?: at)?\s*$/i,' call us').replace(/(?:\s+at)?\s*[:·]?\s*$/i,'');
+                }else if(/\S/.test(before)){
+                    prefix=before.trimEnd();
+                }
+                if (prefix.trim() || offset) line.append(prefix);
+                offset=match.index+value.length;
+                if(/^[.,;:!?](?:\s|$)/.test(text.slice(offset)) && (bare || !prefix.trim()))offset++;
+                continue;
             } else {
                 let url;
                 try { url = new URL(value); } catch { continue; }
@@ -111,11 +137,12 @@
                 a.textContent = source ? (turn.titles?.[value] || fallback) : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
                 if (source) a.className = 'source';
             }
-            a.addEventListener('click',()=>track(turn,phone?a.getAttribute('href'):value));
+            a.addEventListener('click',()=>track(turn,value));
             line.append(text.slice(offset,match.index),a);
             offset = match.index + value.length;
         }
         line.append(text.slice(offset));
+        for (const button of calls.values())line.append(button);
     }
     // Restored turns only hold the action name. Destinations come from this site.
     function renderActions(line,turn) {
@@ -152,13 +179,42 @@
             line.append(el);
         }
     }
+    // Frontend timings are tab-local. Never copy them into the visitor transcript.
+    function previewTiming(result,started,sent,received){
+        const d=result.diagnostics,server=result.performance;
+        if(!d || !server || !document.getElementById('ccat-diagnostic'))return null;
+        const ms=value=>Math.round(value)+' ms';
+        d['Browser request to JSON']=ms(received-sent);
+        if(Number.isFinite(server.startup) && Number.isFinite(server.handler)){
+            const difference=received-sent-server.startup-server.handler;
+            d['Outside PHP snapshot']=difference>=0?ms(difference)+' · network, queue and remaining server work':'Clock precision overlap';
+        }
+        d['Send to first content']='Waiting for text';
+        d['Send to full reply']='Revealing reply';
+        let first=false;
+        return function(line,done){
+            if(diagnostic!==d || !line.isConnected)return;
+            const stamp=ms(performance.now()-started);
+            function write(key){
+                d[key]=stamp;
+                const field=document.getElementById('ccat-diagnostic')?.querySelector('dl')?.children[Object.keys(d).indexOf(key)*2+1];
+                if(field)field.textContent=stamp;
+            }
+            if(!first && (done || [...line.childNodes].some(n=>!n.hidden && n.textContent.trim()))){
+                first=true;write('Send to first content');
+            }
+            if(done)write('Send to full reply');
+        };
+    }
     // Reveal only a newly completed answer. The full, checked transcript is
     // retained immediately for navigation, retry recovery and follow-ups.
     let revealFrame=0;
-    function revealReply(line,choices,follow) {
+    function revealReply(line,choices,follow,timing) {
         const parts=[...line.childNodes].map(node=>({node,chars:Array.from(node.textContent)}));
         const length=parts.reduce((n,p)=>n+p.chars.length,0);
-        if(!length || !window.requestAnimationFrame || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+        if(!length || !window.requestAnimationFrame || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+            timing?.(line,true);return;
+        }
         line.setAttribute('aria-busy','true');
         if(choices)choices.hidden=true;
         for(const p of parts){
@@ -191,11 +247,12 @@
                 log.scrollTop=Math.min(log.scrollHeight,log.scrollTop+Math.max(0,delta));
                 lastScroll=log.scrollTop;
             }
+            timing?.(line,done);
             if(!done)revealFrame=requestAnimationFrame(frame);
         }
         frame(start);
     }
-    function render(newAnswer=false) {
+    function render(newAnswer=false,timing=null) {
         if(revealFrame){cancelAnimationFrame(revealFrame);revealFrame=0;}
         const previous=log.scrollTop;
         const follow=log.scrollHeight-previous-log.clientHeight<32;
@@ -265,29 +322,27 @@
                 const delta=answerLine.getBoundingClientRect().top-log.getBoundingClientRect().top-12;
                 log.scrollTop=Math.max(0,log.scrollTop+delta);
             }
-            if(newAnswer)revealReply(answerLine,choices,follow);
+            if(newAnswer)revealReply(answerLine,choices,follow,timing);
         }else log.scrollTop = log.scrollHeight;
         send.disabled = Boolean(conversation.pending);
-        if(compare)compare.hidden=!pilot?.raw||!comparison||send.disabled;
         if (retry) retry.hidden = !last || send.disabled;
         document.getElementById('ccat-dots').hidden=!send.disabled;
         status.classList.toggle('waiting',send.disabled);
         status.textContent = send.disabled ? words.waiting : '';
     }
-    function finish(id, text, action='',tag='',extra={}) {
+    function finish(id, text, action='',tag='',extra={},timing=null) {
         if (conversation.pending?.id !== id) return;
         diagnostic=extra.diagnostics||null;
         conversation.turns.push({role:'assistant',text:mask(text,false),action,tag,dialogue:extra.dialogue,gap:extra.gap,titles:extra.titles||{},choices:extra.choices||[]});
         conversation.turns = conversation.turns.slice(-100);
         delete conversation.pending;
-        render(true);
+        render(true,timing);
         notify('ccat:state');
     }
     async function request(payload,method='reply') {
         if(trial) {
             if(!pilot||terminated||payload.lookup||method!=='reply')return {message:'Start a fresh test.'};
-            comparison={question:payload.question,page:payload.page,pairs:testPairs()};
-            try{return await testRequest(comparison)}catch(e){comparison=null;return {message:e.message}}
+            try{return await testRequest({question:payload.question,page:payload.page,pairs:testPairs()})}catch(e){return {message:e.message}}
         }
         const response = await fetch(method==='reply'?form.dataset.endpoint:form.dataset.endpoint.replace(/reply$/,method),{
             method:'POST', credentials:form.dataset.nonce ? 'same-origin' : 'omit', keepalive:true,
@@ -334,7 +389,7 @@
         finally { retry.disabled = false; }
     });
     reset.addEventListener('click', () => {
-        conversation=fresh();diagnostic=null;comparison=null;
+        conversation=fresh();diagnostic=null;
         last=null;
         render();
         notify('ccat:state');
@@ -350,6 +405,7 @@
     });
     form.addEventListener('submit', async event => {
         event.preventDefault();
+        const started=performance.now();
         const question = mask(field.value.trim());
         if (terminated || !question || conversation.pending) return;
         const id = crypto.randomUUID();
@@ -363,12 +419,14 @@
         field.focus();
         try {
             const payload = {question, page, request_id:id};
+            const sent=performance.now();
             const result = await request(payload);
             if(terminated)return;
             if (conversation.pending?.id !== id) return;
             if (result.pending) return recover(conversation.pending);
             if (retry && result.answer) last = {payload,answer:result.answer,action:result.action};
-            finish(id, result.answer || result.message || words.again,result.action,result.tag,result);
+            const timing=previewTiming(result,started,sent,performance.now());
+            finish(id, result.answer || result.message || words.again,result.action,result.tag,result,timing);
         } catch { if (conversation.pending?.id === id) recover(conversation.pending); }
     });
     notify('ccat:ready');

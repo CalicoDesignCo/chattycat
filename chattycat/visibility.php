@@ -16,6 +16,7 @@ function ccat16_public_text($text) {
 function ccat16_public_reason($url,$pid,$s,$policy) {
     if(!get_option('blog_public'))return 'Site indexing disabled';
     if(!ccat16_marked($url,$pid,$policy))return 'Excluded in Knowledge Base';
+    if($reason=ccat18_reason($pid))return $reason;
     if(!ccat16_post_ok($pid,$url))return 'Restricted or unpublished';
     if(!empty($s['error']))return 'Sync failed · '.$s['error'];
     if(empty($s['markdown']))return 'Waiting for verified text';
@@ -37,9 +38,11 @@ function ccat_public_pages($opts,$all=false,$only=null) {
         if($only!==null && (string)$only!==(string)$key)continue;
         $s=get_post_meta($id,ccat_source_key($url),true);
         if(ccat16_public_reason($url,$pid,$s,$policy))continue;
+        $s=ccat18_trim_snapshot($s,ccat18_event($pid));
         $title=ccat16_public_text(wp_strip_all_tags($pid?get_the_title($pid):($s['title']??'')));
         $md=ccat16_public_text($s['static_md']??$s['markdown']??'');
-        if(!$md || !$title)continue;
+        $md=ccat18_clean_lines($md,'public');
+        if(!$md || !$title || ccat18_stale($title,'public'))continue;
         $list[$key]=['url'=>$url,'label'=>$title,'static'=>$s['static_hash']??'','markdown'=>ccat_markdown($url,['title'=>$title,'markdown'=>$md])];
     }
     return $list;
@@ -234,7 +237,7 @@ function ccat_visibility_page() {
     <?php $form(); ?>
     <section class="cat-card"><h2>Access and refresh</h2>
     <p>Publishing is independent of chat visibility. Both publishing options start off. Only selected WordPress pages with a current public snapshot are eligible. Website sync refreshes both libraries.</p>
-    <?php foreach (['live'=>'Allow one stale approved page to refresh during a chat lookup (at most once per site every ten minutes)','pages'=>'Serve selected pages as public Markdown with alternate links','index'=>'Publish /llms.txt when no other service owns it','track'=>'Count public Markdown and index requests'] as $k=>$label): ?>
+    <?php foreach (['live'=>'Also queue ordinary pages older than a day for background refresh during chat. With automatic sync, events and specials qualify after 15 minutes. One chat-triggered refresh per site every ten minutes.','pages'=>'Serve selected pages as public Markdown with alternate links','index'=>'Publish /llms.txt when no other service owns it','track'=>'Count public Markdown and index requests'] as $k=>$label): ?>
     <label class="cat-toggle"><input type="checkbox" name="<?php echo esc_attr($k); ?>" value="1" <?php checked(!empty($o[$k]) || ($k==='track' && !isset($o[$k]))); disabled($k==='index' && !empty($scan['existing'])); ?>><?php echo esc_html($label); ?></label>
     <?php endforeach; ?></section>
     <section class="cat-card"><h2>Public Markdown · <?php echo count($pages); ?> ready</h2>

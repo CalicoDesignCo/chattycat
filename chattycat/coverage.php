@@ -69,11 +69,12 @@ function ccat12_inventory($bot) {
     $counts=array_fill_keys(['Discovered','Selected','Synced','Searchable','Review recommended','Stale','Failed','Empty','Content skipped','Excluded','Pending'],0);
     $age=['daily'=>2,'weekly'=>8,'monthly'=>33,'manual'=>0][ccat_site_config()['sync']]??0;
     foreach($list as $url=>&$row) {
-        $tags=['Discovered'];$reason=[];$ok=isset($selected[$url]);
+        $expired=ccat18_reason($row['pid']);
+        $tags=['Discovered'];$reason=[];$ok=isset($selected[$url]) && !$expired;
         $s=(array)get_post_meta($bot,ccat_source_key($url),true);
         $row['public']=get_option('ccat16_blocked',[])[$url]??(ccat16_public_reason($url,$row['pid'],$s,ccat16_policy())?:'Verified');
         $row+=['last'=>empty($s['success'])?'Never':ccat_at($s['success']),'sections'=>0,'skip'=>0,'public'=>$s['public_reason']??(!empty($s['allow_public'])?'Eligible for review':'Refresh to check')];
-        if(!$ok) {$tags[]='Excluded';$reason[]='Not selected';}
+        if(!$ok) {$tags[]='Excluded';$reason[]=$expired?:'Not selected';}
         else {
             $tags[]='Selected';
             if(!empty($s['error'])) {$tags[]='Failed';$reason[]=$s['error'];}
@@ -88,8 +89,8 @@ function ccat12_inventory($bot) {
                 if($index['flags']){
                     $lines=explode("\n",$s['text']);
                     foreach($index['flags'] as $i=>$rule){
-                        $preview=$rule[2]?'':wp_html_excerpt(ccat16_filename($lines[$i]),550,'…');
-                        $row['review'][$i]=array_merge($rule,[$preview],$index['decisions'][$i]??['','locked']);
+                        $preview=$rule[2]?'':$lines[$i];
+                        $row['review'][$i]=array_merge(array_slice($rule,0,3),[$preview],$index['decisions'][$i]??['','locked']);
                     }
                 }
                 $row['sections']=count($index['lines']);$row['skip']=$index['skipped'];
@@ -120,6 +121,7 @@ function ccat12_coverage() {
     <section class="cat-card">
     <div class="cat-row"><h2>What can the assistant find?</h2><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Select or sync pages</a></div>
     <p>Counts overlap. Searchable means at least one usable passage, including any last good copy. Public Markdown is a separate choice.</p>
+    <p>Preview shows the current text available when the AI reads a page. Open Review passages to see matching text and reasons. Your decisions apply only to unchanged passages on that page. Protected values stay hidden.</p>
     <details><summary>Import site-specific review decisions</summary><p>Only matching website passages can change. This does not publish Markdown.</p>
     <input type="file" id="cc16-import" accept=".json"><button type="button" class="button" id="cc16-apply">Apply matching decisions</button></details>
     <div class="cc12-counts"><?php foreach($counts as $k=>$v) echo '<button type="button" data-count="'.esc_attr($k).'" aria-pressed="'.($k==='Discovered'?'true':'false').'"><strong>'.(int)$v.'</strong>'.esc_html($k).'</button>'; ?></div>
@@ -165,9 +167,13 @@ add_action('wp_ajax_ccat12_peek',function(){
     $url=wp_unslash($_POST['url']??'');$id=ccat_bot_id();
     $links=get_post_meta($id,'_ccat_page_ids',true);
     if(!is_string($url) || !in_array($url,ccat_pages($id),true) || (isset($links[$url]) && !ccat_visible_post($links[$url],$url))) wp_send_json_error('Source is unavailable.');
-    $s=(array)get_post_meta($id,ccat_source_key($url),true);
-    $lines=explode("\n",$s['text']??'');
-    wp_send_json_success(ccat16_filename(implode("\n\n",array_intersect_key($lines,ccat12_index_for($s,$url)['lines']))));
+    // Follow the same directory eligibility and complete-page path as the
+    // AI's second turn. No provider call, visitor session or outbound fetch.
+    [$dest,,,,$rank]=ccat230_directory($id,'',[$url]);
+    $key=array_search($url,$dest,true);
+    $pages=$key===false?false:ccat230_pages(['bot'=>$id,'dest'=>$dest,'rank'=>$rank],[$key]);
+    if(empty($pages['W1']['text']))wp_send_json_error('Unavailable for chat. Check the current page, visibility, event dates and last sync.');
+    wp_send_json_success($pages['W1']['text']);
 });
 add_action('admin_post_ccat12_weights',function(){
     if(!current_user_can('manage_options')) wp_die('Administrator access required.');
@@ -185,37 +191,30 @@ add_action('admin_post_ccat12_weights',function(){
 
 function ccat12_performance() {
     ccat_head('Performance & Limits','ccat-limits');
+    ccat211_panel();
     $o=get_option('ccat_search_options',[]);$l=ccat12_limits();$c=ccat_site_config();
     ?>
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="cc12-limits">
     <?php wp_nonce_field('ccat12_options'); ?>
     <input type="hidden" name="action" value="ccat12_options">
-    <section class="cat-card"><h2>Search the full library</h2>
-    <p>Every mode ranks all eligible pages. Larger evidence windows can increase response time and token cost. Balanced is the default.</p>
-    <div class="cc12-modes"><?php foreach(['economy'=>'Economy','balanced'=>'Balanced','thorough'=>'Thorough','custom'=>'Custom'] as $k=>$label): ?>
-    <label><input type="radio" name="preset" value="<?php echo $k; ?>" data-budget="<?php echo esc_attr(wp_json_encode(ccat12_presets()[$k]??[])); ?>" <?php checked($l['preset'],$k); ?>><?php echo $label; ?></label>
-    <?php endforeach; ?></div>
-    <div class="cat-grid">
-    <?php foreach(['passages'=>['Excerpts per search',4,50],'bytes'=>['Website evidence per search (bytes)',4000,60000],'directory'=>['Suggested page titles',5,200],'pages'=>['Extra page requests in one lookup',1,8],'seconds'=>['AI time budget (seconds)',12,45]] as $k=>$row)
-        ccat_input($k,$row[0],$l[$k],'number','required data-window min="'.$row[1].'" max="'.$row[2].'"'); ?>
-    </div>
-    <?php ccat_toggle('retry','Allow one extra search across the whole library when the first result is weak',$l);
+    <section class="cat-card"><h2>AI-led answers</h2>
+    <p>Every question that reaches the model includes the complete eligible directory and synced documents. The model can request complete pages together. Page priority changes their order without excluding other pages.</p>
+    <?php ccat_input('seconds','AI time budget (seconds)',$l['seconds'],'number','required min="12" max="45"');
           ccat_toggle('discover','Find an approved booking page when Booking URL is empty',$l); ?>
-    <p>Large numbers increase context, not coverage. An extra lookup can add a second evidence window. Its single request can read several suggested pages or issue a new search. A time or daily budget can prevent verification, in which case an unchecked draft is withheld.</p>
-    <label>Related terms · one group per line<textarea name="aliases" rows="5" maxlength="4000" placeholder="group dining | private event | party room"><?php echo esc_textarea($o['aliases']??''); ?></textarea></label>
-    <p><button class="button button-primary">Save search limits</button></p></section></form>
+    <p>The budget covers both model requests. It excludes WordPress startup and the typing animation.</p>
+    <p><button class="button button-primary">Save limits</button></p></section></form>
     <section class="cat-card"><h2>Usage and fixed limits</h2>
     <p><?php echo esc_html($c['model'].' · '.$c['limit'].' requests per UTC day'); ?> · <a href="<?php echo esc_url(admin_url('admin.php?page=chattycat')); ?>">Edit daily budget, model and rates</a></p>
-    <p>Local actions use zero requests. A generated answer can use up to four, including a second search and review after an unsupported draft. Only one additional search is allowed. Testing a comparison can add up to two more. The Testing page shows actual input and output tokens plus a cost estimate when model rates are saved.</p>
+    <p>AI-led uses one request for direct replies and two for full-page answers. Both count toward the daily budget. Changed menu images use the same daily budget. Testing shows actual token use and an estimate when rates are saved.</p>
     <?php if(($c['rate_model']??'')===$c['model'] && ($c['rate_in']??'')!=='' && ($c['rate_out']??'')!==''): ?>
     <p><?php echo esc_html(sprintf('Illustrative five-answer conversation at 5,000 input and 200 output tokens per answer · $%.5f before discounts.',5*(5000*(float)$c['rate_in']+200*(float)$c['rate_out'])/1000000)); ?></p><?php endif; ?>
     <ul class="cat-list"><?php foreach([
         'Discovery'=>'12 child sitemaps, 3,000 URLs, 1 MiB per file, roughly 12 seconds. Partial scans are marked.',
         'Refresh'=>'2 MiB per page or document. Website fetch 10 seconds. Static builder verification up to 2 MiB and 16 nested levels. Opt-in live refresh checks one old page every ten minutes.',
-        'Search'=>'All usable pages. Long passages use the best matching excerpt near 1,400 bytes. FAQ text up to 32 KB.',
-        'Documents'=>'8 matching passages across active documents, first 32 terms. Lines over 1,000 bytes or restricted text are omitted.',
+        'Search'=>'AI-led sends every eligible title and path, then all approved text for the pages the model requests. No excerpt fallback.',
+        'Documents'=>'AI-led sends all eligible synced text. Each synced document can contain up to 256 KiB of plain text. The model must be able to accept the full request.',
         'History'=>'10 recent exchanges or 12,000 bytes. Sensitive turns stop recall. Browser shows up to 100 messages.',
-        'Generation'=>'1,200 output tokens per draft. First request up to 24 seconds, additional search up to 18 seconds. Review up to 600 tokens and 12 seconds within the AI budget.',
+        'Generation'=>'Up to 24 seconds per request within the shared budget. The page answer has a 1,200-token output limit.',
         'Delivery'=>'Questions up to 2,000 bytes, generated answers up to 2,400 bytes, 8 references and 2 visible citations.'
     ] as $name=>$value) echo '<li><b>'.esc_html($name).'</b><span>'.esc_html($value).'</span></li>'; ?></ul></section></div>
     <?php
@@ -224,13 +223,10 @@ add_action('admin_post_ccat12_options',function(){
     if(!current_user_can('manage_options')) wp_die('Administrator access required.');
     check_admin_referer('ccat12_options');
     $o=get_option('ccat_search_options',[]);
-    $preset=sanitize_key($_POST['preset']??'');
-    if(!in_array($preset,['custom','economy','balanced','thorough'],true)) wp_die('Select a search mode.');
-    $o['preset']=$preset;
-    foreach(['passages','bytes','directory','pages','seconds'] as $k) $o[$k]=absint($_POST[$k]??0);
-    foreach(['retry','discover'] as $k) $o[$k]=!empty($_POST[$k]);
-    $o['aliases']=wp_html_excerpt(sanitize_textarea_field(wp_unslash($_POST['aliases']??'')),4000);
-    if(ccat_sensitive($o['aliases'])) wp_die('Remove private information from related terms.');
+    $seconds=(int)($_POST['seconds']??0);
+    if($seconds<12 || $seconds>45)wp_die('Choose an AI time budget of 12 to 45 seconds.');
+    $o['ai_seconds']=$seconds;
+    $o['discover']=!empty($_POST['discover']);
     update_option('ccat_search_options',$o,false);
     wp_safe_redirect(admin_url('admin.php?page=ccat-limits&saved=1'));exit;
 });

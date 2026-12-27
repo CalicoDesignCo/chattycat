@@ -27,7 +27,7 @@ function ccat13_corrections_page(){
     ccat_head('Custom Corrections','ccat-corrections');
     $rows=ccat13_rules(); ?>
     <section class="cat-card"><div class="cat-row"><h2>Answers for this site</h2><button class="button button-primary" id="c13-new">Add correction</button></div>
-    <p>Only active, approved corrections can be used. Each correction must pass evidence review before approval. Standard checks also review the answer when it is used. A source change pauses dependent answers until you test and approve them again.</p>
+    <p>Only active, approved corrections can be used. Each correction must pass evidence review before approval. AI-led receives matching corrections as guidance. A source change pauses dependent answers until you test and approve them again.</p>
     <input type="search" id="c13-find" placeholder="Find a question or answer" aria-label="Search corrections">
     <p id="c13-rule-status" role="status"></p>
     <?php if(!$rows)echo '<p>No saved corrections yet. Open a conversation and choose Correct answer, or add a correction here.</p>';

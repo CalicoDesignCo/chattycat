@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 function ccat_defaults() {
     return [
-        'conversation_mode'=>'security', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'hide_bubble'=>0,'words'=>[],'design'=>[],
+        'conversation_mode'=>'ai', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'hide_bubble'=>0,'words'=>[],'design'=>[],
         'sync'=>'daily','sync_time'=>'03:00','sync_weekday'=>1,'sync_day'=>1,
         'expires'=>0,'key_months'=>0,'key_start'=>0,'keep_months'=>12,'keep_count'=>5000,
         'starters'=>'','form_widget'=>'',
@@ -29,6 +29,7 @@ function ccat_copy_defaults() {
         'title'=>'Have a question?','choose'=>'How can we help?','ask'=>'Ask the bot','instant'=>'Get an instant answer',
         'human'=>'Message a human','note'=>'Send a note to the team','contact'=>'Contact the team directly ↗',
         'options'=>'‹ Back to options','back'=>'‹ Back to chat','chat_title'=>'Chat with the assistant','form_title'=>'Message the team',
+        'chat_loading_1'=>'Getting ready...','chat_loading_2'=>'One sec...','chat_loading_3'=>'Almost there...','chat_loading_4'=>'Pulling up now...',
         'question'=>'Ask a question','placeholder'=>'Ask a question…','send'=>'Send','waiting'=>'Finding an answer…',
         'common'=>'Common questions','new_tab'=>'Opens in a new tab',
         'partial_hours'=>'Visits are by appointment only. I can’t confirm hours for that day.','follow_choices'=>'Suggested replies',
@@ -36,7 +37,7 @@ function ccat_copy_defaults() {
         'photo_help'=>'Sorry, I can’t show images in the chat. Is there anything else I can help you with?',
         'education'=>'I can’t diagnose that in chat. This article explains the topic, and a clinician can help with your personal questions.',
         'appointment_detail'=>'Which part of the appointment would you like to know about, such as timing or what to expect?',
-        'page_link'=>'Here you go.',
+        'page_link'=>'Here you go.','which_link'=>'Which page would you like the link to?',
         'topic_article'=>'Here’s the page about that topic. What would you like to know more about?',
         'programs'=>'We have information about hair restoration. You can read about the program here or ask our team about a consultation.',
         'new_chat'=>'New chat','ack'=>'Got it!','clarify'=>'Which part of my last answer would you like me to explain?',
@@ -54,19 +55,39 @@ function ccat_copy_defaults() {
         'short'=>'Please send a shorter question or reopen chat.','retry'=>'Reopen chat to continue.',
         'offline'=>'Chat is temporarily unavailable. Please contact the team directly.',
         'hello'=>'Hi! What can I help you with today?','thanks'=>'You’re welcome! Is there anything else I can help with?',
+        'ask_event_date'=>'Are you looking for an event? What date did you have in mind?',
+        'ask_named_event'=>'Are you looking for a “{name}” event? What date did you have in mind?',
+        'event_no_match'=>'I couldn’t find that event listed for {date}. Here’s the calendar.',
+        'event_alternative'=>'Another event listed that day is',
+        'event_nearby'=>'Here’s a different event on a nearby date —',
+        'help_food'=>'I couldn’t confirm that item. Here’s the menu so you can see the options.',
+        'help_drinks'=>'I don’t have a current list of those drinks. Here’s the menu.',
+        'help_events'=>'I couldn’t confirm that event. Here’s the calendar. Do you remember the date or another part of the name?',
+        'help_page'=>'I couldn’t confirm that detail. This page may help.',
+        'phone_button'=>'Call',
         'blocked'=>'I can help with questions about this business. I can’t create images, documents or other files.',
         'private'=>'Please don’t share keys, passwords, payment details or private contact information in chat. I removed that message. Please ask again without those details.',
         'internal'=>'I can help with public business information. I can’t share private settings or credentials. Please don’t paste API keys or passwords here.',
         'capacity'=>'I don’t have a confirmed capacity for that request. Please check with the team before booking.',
         'unrelated'=>'I can only help with questions about this business. What would you like to know about our services?',
-        'unknown'=>'I don’t have a confirmed answer for that. The team can help if you’d like to ask them directly.',
+        'unknown'=>'I couldn’t find that detail in the information I have.',
+        'missing_detail'=>'I don’t see {detail} listed.',
+        'missing_event_detail'=>'I don’t see {detail} listed for this event.',
+        'missing_calendar'=>'I don’t see an event listed for {date}. Here’s the calendar.',
+        'missing_event'=>'I couldn’t find a current listing for that event. Here’s the calendar.',
+        'which_tickets'=>'Which event would you like tickets for?',
+        'ticket_page'=>'For ticket details and current availability, open the event page and follow its ticket link.',
+        'ticket_details'=>'Check the event page for ticket information.',
+        'booking_button'=>'Select “{button}” on this page to check availability and book.',
         'price'=>'I don’t have a confirmed price for that. Tap Request a Quote and our team can check for you.',
         'booking'=>'I can help you request a quote. Our team will need to confirm the details with you.',
         'noform'=>'Contact form unavailable.','unavailable'=>'Chat unavailable.',
     ];
 }
 function ccat_words($cfg=null) {
-    return array_replace(ccat_copy_defaults(),(array)(($cfg??ccat_site_config())['words']??[]));
+    $words=(array)(($cfg??ccat_site_config())['words']??[]);
+    if(in_array($words['unknown']??'',['I don’t have a confirmed answer for that. The team can help if you’d like to ask them directly.',"I'm not sure. The team can help if you’d like to ask them directly."],true))unset($words['unknown']);
+    return array_replace(ccat_copy_defaults(),$words);
 }
 function ccat_say($key) {return ccat_words()[$key];}
 // Keep these expressions compatible with both PHP and browser RegExp.

@@ -145,31 +145,21 @@
             }catch(err){out.textContent=err.message}finally{button.disabled=false}
         });
     }
-    const limits=one('#cc12-limits');
-    if(limits){
-        const update=()=>{
-            const budget=JSON.parse(one('[data-budget]:checked',limits).dataset.budget);
-            all('[data-window]',limits).forEach((el,i)=>{el.readOnly=!!budget.length;if(budget.length)el.value=budget[i]});
-        };
-        all('[data-budget]',limits).forEach(b=>b.addEventListener('change',update));update();
-    }
     const f=one('#cc12-query');if(!f)return;
-    const box=one('#cc12-output'), state=one('#cc12-state'), controls=one('#cc12-controls'), fields=f.elements;
-    let grant=null, expiry, seq=0;
+    const box=one('#cc12-output'), state=one('#cc12-state'), fields=f.elements;
+    let seq=0;
     function clear(){
-        seq++;grant=null;clearTimeout(expiry);fields.consent.checked=false;fields.compare.checked=false;controls.hidden=true;
+        seq++;
         box.replaceChildren();state.textContent='';all('[type=submit]',f).forEach(b=>b.disabled=false);
     }
     f.addEventListener('reset',()=>{clear();if(fields.trial_session)fields.trial_session.defaultValue=crypto.randomUUID()});
     window.addEventListener('pagehide',clear);
-    fields.compare.onchange=()=>{if(fields.compare.checked) controls.hidden=false;else clear()};
-    fields.consent.onchange=()=>{if(!fields.consent.checked)clear()};
     function section(k,v,titles){
-        const fold=['Ranked pages','Evidence'].includes(k);
+        const fold=['Approved directory','Evidence'].includes(k);
         const node=document.createElement(fold?'details':'section');
-        const label=document.createElement(fold?'summary':'h3');label.textContent=k;
+        const label=document.createElement(fold?'summary':'h3');label.textContent=k==='Standard response'?'AI-led response':k;
         const value=document.createElement('div');
-        if(['Standard response','Comparison'].includes(k) && titles){
+        if(k==='Standard response' && titles){
             for(const [index,line] of String(v).split('\n').entries()){
                 if(index)value.append('\n');
                 if(!line.startsWith('https://') || !Object.hasOwn(titles,line)){value.append(line);continue}
@@ -177,23 +167,17 @@
                 a.target='_blank';a.rel='noopener noreferrer';value.append(a);
             }
         }else value.textContent=v;
-        node.className='cc12-answer'+(k==='Comparison'?' cc12-warning':'');
+        node.className='cc12-answer';
         node.append(label,value);box.append(node);
     }
     f.onsubmit=async event=>{
         event.preventDefault();
         const run=++seq, payload=Object.fromEntries(new FormData(f));
         payload.operation=event.submitter?.value||'search';
-        if(payload.compare && payload.operation==='run' && !payload.consent){state.textContent='Please acknowledge the warning.';return}
         all('[type=submit]',f).forEach(b=>b.disabled=true);
         box.replaceChildren();state.textContent='Checking sources…';
         try{
-            if(payload.compare && payload.operation==='run' && !grant){
-                const permission=await api('ccat12_enable',{consent:1});
-                if(seq!==run)return;
-                grant=permission;expiry=setTimeout(clear,600000);
-            }
-            const result=await api('ccat12_trial',{...payload,...(grant||{})});
+            const result=await api('ccat12_trial',payload);
             if(seq!==run)return;
             state.textContent=payload.operation==='run'?'Test complete · See Conversations → Test for private history.':'Local search complete.';
             for(const [k,v] of Object.entries(result))if(k!=='titles')section(k,v,result.titles);

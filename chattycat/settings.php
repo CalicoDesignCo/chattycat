@@ -4,13 +4,18 @@ defined('ABSPATH') || exit;
 function ccat_site_config() {
     $legacy = array_intersect_key((array)get_option('ccat_site_config',[]), array_flip(['greeting','delay','color','provider','avatar','form','contact']));
     $saved=get_option('ccat_local_config',null);
-    if(!isset($saved['conversation_mode']) && (is_array($saved) || (!get_option('ccat16_fresh') && ccat_bot_id())))$saved['conversation_mode']='reviewed';
-    // Older sites without explicit limits had unlimited history. Do not start deleting on upgrade.
-    if (is_array($saved)) $saved+=['keep_months'=>0,'keep_count'=>0];
+    // Older versions stored an answer mode. Normalize it at read time as well as on save.
+    // Do not turn on retention for upgraded sites that previously had no limits.
+    if (is_array($saved)) {
+        $saved['conversation_mode']='ai';
+        $saved+=['keep_months'=>0,'keep_count'=>0];
+    } elseif (!get_option('ccat16_fresh') && ccat_bot_id()) {
+        $saved=['keep_months'=>0,'keep_count'=>0];
+    }
     return wp_parse_args($saved??[], $legacy + [
         'greeting'=>'Hi there! How can we help you today?', 'delay'=>15, 'color'=>'#f95608',
         'avatar'=>'', 'provider'=>'link', 'contact'=>'', 'form'=>0, 'limit'=>50, 'quote_cta'=>false,
-        'model'=>'gpt-5.4-mini', 'inbox'=>'', 'enabled'=>false, 'preview'=>false, 'secret'=>'',
+        'model'=>'gpt-5.4-mini', 'reasoning_effort'=>'default', 'inbox'=>'', 'enabled'=>false, 'preview'=>false, 'secret'=>'',
     ]+ccat_defaults());
 }
 function ccat_cipher_key() {
@@ -71,6 +76,9 @@ function ccat_save_settings($data) {
     if ($config['inbox'] && !is_email($config['inbox'])) return new WP_Error('inbox','Enter one valid inbox address.');
     $config['model'] = trim($data['model'] ?? '');
     if (!preg_match('/^gpt-[a-z0-9.-]+$/D',$config['model'])) return new WP_Error('model','Enter a GPT text model ID.');
+    $effort=$data['reasoning_effort']??($config['model']===$prior['model']?$prior['reasoning_effort']:'default');
+    if(!is_string($effort) || !isset(ccat211_efforts()[$effort]))return new WP_Error('effort','Choose a listed reasoning effort.');
+    $config['reasoning_effort']=ccat211_effort(['model'=>$config['model'],'reasoning_effort'=>$effort]);
     $guard=ccat_guard_save($config,$data,$prior);
     if (is_wp_error($guard)) return $guard;
     $config['enabled'] = !empty($data['enabled']);

@@ -31,11 +31,13 @@ function ccat_catalog_rows($items,$children,$parent,$depth,&$seen,$selected,$sta
         $seen[$pid]=true;
         $row=$items[$pid]; $url=$row['url'];
         $st=$states[$url]??[];
+        $ev=ccat18_event($pid);
+        $badge=$ev?(!isset($selected[$url])?'Manually excluded':$ev['status']):'';
         $on=in_array('Searchable',$st['tags']??[],true);
         $msg=($on?'Available':'Unavailable').(empty($st['reason'])?'':' · '.$st['reason']);
         ?>
         <div class="c13-row" data-id="<?php echo (int)$pid; ?>" data-chain="<?php echo esc_attr(implode(' ',$ancestors)); ?>" data-ready="<?php echo (int)$on; ?>" data-why="<?php echo esc_attr($msg); ?>" style="--level:<?php echo min(8,$depth); ?>">
-        <?php echo ccat13_lamp(); ?><label class="cat-page"<?php if(!empty($children[$pid])) echo ' title="This page only"'; ?>><input type="checkbox" data-page value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?></span><small><?php echo esc_html(wp_parse_url($url,PHP_URL_PATH)); ?></small></label>
+        <?php echo ccat13_lamp(); ?><label class="cat-page"<?php if(!empty($children[$pid])) echo ' title="This page only"'; ?>><input type="checkbox" data-page value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?><?php if($badge): ?> <em class="cc18-badge" data-status="<?php echo esc_attr($badge); ?>"><?php echo esc_html($badge); ?></em><?php endif; ?></span><small><?php echo esc_html(wp_parse_url($url,PHP_URL_PATH)); ?></small></label>
         <label class="cc16-md"><input type="checkbox" data-md value="<?php echo esc_attr($url); ?>" <?php checked(ccat16_marked($url,$pid)); ?>> Markdown</label>
         <?php if(!empty($children[$pid])): ?><span class="c13-kids"><button type="button" data-bulk="1">Select all children</button><button type="button" data-bulk="0">Clear all children</button></span><?php endif; ?></div>
         <?php
@@ -68,6 +70,7 @@ function ccat_library_page() {
     ?>
     <p>Check which passages are searchable, review skipped pages and adjust priorities in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-coverage')); ?>">Coverage</a>.</p>
     <p><a href="<?php echo esc_url(admin_url('admin.php?page=ccat-corrections')); ?>">Custom Corrections</a> · Review the answers saved for this site.</p>
+    <?php ccat20_menu_panel($id,$pages);ccat18_panel($catalog); ?>
     <form method="post" id="ccat-library" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_library'); ?>
     <input type="hidden" name="action" value="ccat_library"><input type="hidden" name="selection" id="cat-selection">
@@ -81,6 +84,7 @@ function ccat_library_page() {
     <button type="button" class="button" data-md-bulk="0">Clear Markdown</button></div>
     <input type="hidden" name="md_selection" id="cc16-selection">
     <div id="cat-catalog">
+    <?php ccat181_filters($catalog); ?>
     <?php foreach ($catalog as $key=>$group):
         $items=$group['items']; $children=$seen=[];
         foreach ($items as $pid=>$item) {
@@ -104,10 +108,12 @@ function ccat_library_page() {
     <section class="cat-card" id="cat-docs">
         <input type="hidden" name="docs_present" value="1">
         <div class="cat-row"><h2>Google Docs</h2><button class="button" id="cat-add-doc" type="button">+ Add Google Doc</button></div>
-        <p>Use a published Google Doc or a document shared with anyone with the link as a viewer. Only add information visitors can see. Relevant text may be sent to OpenAI.</p>
+        <p>Use a published Google Doc or a document shared with anyone with the link as a viewer. Only include information visitors can see. The entire eligible text may be sent to OpenAI on every question. Google Docs stay out of public Markdown.</p>
+        <p><strong>Full documents in AI-led chat</strong> · Every request includes all eligible text from every enabled, synced Google Doc and the entire approved page directory. The model can request complete pages together. Larger inputs can increase costs. A request that exceeds the model’s capacity fails instead of dropping text.</p>
+        <p id="ccat-doc-coverage" role="status"><strong>Saved coverage</strong> · <?php echo esc_html(ccat220_summary(ccat220_library($id,true))); ?></p>
         <div id="cat-doc-list"><?php $i=0; foreach ($docs as $url=>$entry) ccat_doc_row($i++,$url,$entry); ?></div>
         <template id="cat-doc-template"><?php ccat_doc_row('new','',['enabled'=>true]); ?></template>
-        <p id="cat-doc-help">Add up to 20 documents. Use a single tab with one complete answer per paragraph, including all conditions. Save to apply changes.</p>
+        <p id="cat-doc-help">Add up to 20 single-tab documents, each up to 256 KiB of text. Start FAQ lines with Q: and A: and keep conditions with the answer. Save changes, then use Sync now to refresh the copy. Check private Answer diagnostics for actual coverage per question.</p>
         <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs before website pages','website'=>'Website pages before Google Docs']); ?>
         <p>Approved FAQs always come first. Enabled documents follow the automatic refresh schedule below.</p>
     </section>
@@ -180,7 +186,9 @@ add_action('admin_post_ccat_library',function(){
         if(is_array($md) && isset($md[$url]) && (bool)$md[$url]!==ccat16_marked($url,$pid,$policy))$policy['md'][$key]=(bool)$md[$url];
     }
     update_option('ccat16_policy',$policy,false);
-    if (isset($docs)) ccat_save_docs($id,$docs,$d['doc_priority']??'docs');
+    if (isset($docs)) {
+        ccat_save_docs($id,$docs,$d['doc_priority']??get_post_meta($id,'_ccat_doc_priority',true));
+    }
     update_option('ccat_local_config',$c,false);
     ccat16_scan(false);
     ccat_plan_changes($prior,$c);

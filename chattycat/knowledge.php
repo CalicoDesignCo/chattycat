@@ -19,13 +19,23 @@ function ccat_pages($id) {
 function ccat_source_key($url) {
     return '_ccat_source_'.hash('sha256',$url);
 }
-function ccat_page_text($html) {
+function ccat_page_text($html,&$calendar=null,&$button=null,&$images=null) {
     if (!class_exists('DOMDocument')) throw new RuntimeException('Enable the PHP DOM extension on this site.');
     $dom = new DOMDocument();
     if (!$html || !@$dom->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
         throw new RuntimeException('Page could not be read.');
     }
     $xpath = new DOMXPath($dom);
+    $button='';
+    // Remember a known public navigation label only, never its external URL.
+    foreach($xpath->query('//a[@href and (ancestor::header or ancestor::nav or ancestor::*[@data-elementor-type="header"])]') as $a){
+        if($xpath->query('ancestor-or-self::*[@hidden or @data-nosnippet or @aria-hidden="true" or self::template or self::form]',$a)->length)continue;
+        if(!preg_match('~^(?:https://|/(?!/))~i',trim($a->getAttribute('href'))))continue;
+        $label=trim(preg_replace('/\s+/u',' ',$a->textContent));
+        foreach(['Reserve','Reserve a table','Book online','Make a reservation','Reservations','Book now'] as $choice){
+            if(strcasecmp($label,$choice)===0){$button=$choice;break 2;}
+        }
+    }
     foreach ($xpath->query('//script|//style|//noscript|//nav|//footer|//form|//template|//svg|//textarea|//input|//select|//button|//*[@hidden]|//*[@data-nosnippet]|//*[@aria-hidden="true"]') as $node) {
         $node->parentNode->removeChild($node);
     }
@@ -35,6 +45,8 @@ function ccat_page_text($html) {
     }
     $root = $xpath->query('//main|//*[@role="main"]')->item(0) ?: $xpath->query('//article')->item(0) ?: $dom->getElementsByTagName('body')->item(0);
     if (!$root) throw new RuntimeException('No readable page body.');
+    if(is_array($images))$images=ccat20_image_list($xpath,$root);
+    $calendar=str_contains($html,'jet-calendar-grid')?ccat18_calendar($xpath,$root):[];
     foreach ($xpath->query('.//a[@href]', $root) as $link) {
         $href = $link->getAttribute('href');
         if (preg_match('~^(https?://|/(?!/)|tel:|mailto:)~i',$href)) $link->appendChild($dom->createTextNode(' ('.$href.') '));
@@ -43,6 +55,10 @@ function ccat_page_text($html) {
     foreach ($xpath->query('.//text()',$root) as $node) {
         $node->nodeValue=preg_replace('/\s+/u',' ',$node->nodeValue);
     }
+    // Compact calendars can put the day number and event label in adjacent inline elements.
+    if($calendar)foreach($xpath->query('.//*[contains(@class,"__day-date") or contains(@class,"date-select-label")]',$root) as $label){
+        $label->appendChild($dom->createTextNode("\n"));
+    }
     foreach ($xpath->query('.//p|.//div|.//li|.//br|.//h1|.//h2|.//h3|.//tr|.//td',$root) as $block) {
         $block->appendChild($dom->createTextNode("\n"));
     }
@@ -50,18 +66,50 @@ function ccat_page_text($html) {
     $lines=preg_split('/\R/u',$root->textContent);
     $lines=array_map(static fn($line)=>trim(preg_replace('/\s+/u',' ',$line)),$lines);
     $text=implode("\n",array_filter($lines,'strlen'));
+    if($text==='' && !empty($images))$text='Menu images';
     if ($text === '') throw new RuntimeException('No readable text.');
     return $text;
 }
-function ccat_sync_page($id, $url,$timeout=10,&$synced=null) {
+function ccat181_timeout($error){
+    return is_string($error) && preg_match('/\b(?:curl error 28|timed out|timeout|HTTP 408|HTTP 504)\b/i',$error);
+}
+function ccat181_queue_retry($id,$url,$attempt,$offset=0){
+    if($attempt>=2 || !ccat16_wanted($id,$url))return;
+    $args=[$id,$url];
+    if(!wp_next_scheduled('ccat181_retry',$args))
+        wp_schedule_single_event(time()+($attempt?600:120)+$offset,'ccat181_retry',$args);
+}
+add_action('ccat181_retry',static function($id,$url){
+    if(!ccat16_wanted($id,$url))return;
+    $s=get_post_meta($id,ccat_source_key($url),true);
+    $n=(int)($s['retry']??0);
+    if($n>=2 || !ccat181_timeout($s['error']??''))return;
+    ccat_sync_page($id,$url,$n?25:18,$ok,$n+1);
+},10,2);
+// Recover existing timeouts once after upgrading, without re-fetching the entire library.
+add_action('init',static function(){
+    if(get_option('ccat181_recovered'))return;
+    $id=ccat_bot_id();
+    if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return;
+    $offset=0;
+    foreach(ccat16_all($id) as $url){
+        $s=get_post_meta($id,ccat_source_key($url),true);
+        if(!ccat181_timeout($s['error']??''))continue;
+        ccat181_queue_retry($id,$url,(int)($s['retry']??0),$offset);
+        $offset+=20;
+    }
+    update_option('ccat181_recovered',1,false);
+},40);
+function ccat_sync_page($id, $url,$timeout=10,&$synced=null,$attempt=0) {
     $synced=false;
     if (get_post_type($id)!=='ccat_local_bot' || !ccat16_wanted($id,$url)) return 'Page is no longer selected.';
     $key = ccat_source_key($url);
     $old = get_post_meta($id,$key,true);
     $state = is_array($old) ? $old : [];
     $linked=get_post_meta($id,'_ccat_page_ids',true);
+    if ($reason=ccat18_reason($linked[$url]??0)) { ccat18_sweep(); return $reason; }
     if (!ccat16_post_ok($linked[$url]??0,$url)) {
-        delete_post_meta($id,$key);
+        ccat16_forget($id,$url);
         return 'Unavailable or no longer public. Scan again.';
     }
     try {
@@ -75,7 +123,13 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null) {
         if(preg_match('~<body[^>]*class=["\x27][^"\x27]*\b(?:logged-in|woocommerce-account|post-password-required)\b|class=["\x27]post-password-form|id=["\x27]wpadminbar~i',$body)){
             $status=403;throw new RuntimeException('Protected or personalized response.');
         }
-        $state['text'] = ccat_page_text($body);
+        $opt=get_post_meta($id,ccat20_image_key($url),true);
+        $images=!empty($opt['on']) && ccat20_images_ok($id,$url)?[]:null;
+        $state['text'] = ccat_page_text($body,$calendar,$button,$images);
+        unset($state['menu_images']);
+        if(is_array($images))$state['menu_images']=$images;
+        $state['booking_button']=$button;
+        $state['calendar']=$calendar;
         $state['v16']=1;
         $state['source_url']=$url;
         $state['source_id']=(int)($linked[$url]??0);
@@ -84,6 +138,7 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null) {
             $status=403;throw new RuntimeException('Indexing restricted by website.');
         }
         ccat12_public_snapshot($res,$visible,(int)($linked[$url]??0),$state);
+        $state=ccat18_trim_snapshot($state,ccat18_event($linked[$url]??0));
         $state['index']=ccat12_index($state);
         $state['revision']=isset($linked[$url])?get_post_field('post_modified_gmt',$linked[$url]):'';
         $state['success'] = time();
@@ -94,18 +149,27 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null) {
         $state['error'] = $error->getMessage();
     }
     $state['attempt'] = time();
+    unset($state['retry']);
+    if(ccat181_timeout($state['error']??''))$state['retry']=$attempt;
     if (!ccat16_wanted($id,$url) || !ccat16_post_ok($linked[$url]??0,$url)) return 'Page removed during sync.';
     // A slower request must not overwrite a snapshot another worker has just saved.
     if ($old === '') add_post_meta($id,$key,wp_slash($state),true);
     else update_post_meta($id,$key,wp_slash($state),$old);
     $saved = get_post_meta($id,$key,true);
     $synced=empty($state['error']) && !empty($state['success']) && $saved==$state;
+    if($synced && isset($state['menu_images']))ccat20_images_schedule($id,$url,$state);
+    if($saved==$state){
+        wp_clear_scheduled_hook('ccat181_retry',[$id,$url]);
+        if(isset($state['retry']))ccat181_queue_retry($id,$url,$attempt);
+    }
     return ccat_source_status(is_array($saved) ? $saved : []);
 }
 function ccat_source_status($state) {
     $success = empty($state['success']) ? 'No successful sync yet' : 'Last successful sync '.ccat_at($state['success'],'M j, Y · g:i a T');
     if (!empty($state['omitted'])) $success.=' · '.$state['omitted'].' long or restricted paragraphs skipped';
-    return empty($state['error']) ? $success : $success.'. Latest attempt failed: '.$state['error'];
+    $retry='';
+    if(isset($state['retry']))$retry=$state['retry']>=2?' · Both retries failed. Check this source.':' · Automatic retry '.($state['retry']+1).' of 2 pending';
+    return empty($state['error']) ? $success : $success.'. Latest attempt failed: '.$state['error'].$retry;
 }
 add_action('ccat_schedule_sources',function () {
     $config=ccat_site_config();
@@ -124,13 +188,38 @@ add_action('ccat_schedule_sources',function () {
     }
 });
 add_action('ccat_sync_source','ccat_sync_page',10,2);
+// On upgrade, pick up an existing site-wide reservation button on one
+// previously approved page. No external destination or new page is fetched.
+add_action('init',static function(){
+    if(get_option('ccat191_nav_ready'))return;
+    $id=ccat_bot_id();
+    if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return;
+    $c=ccat_site_config();
+    if($c['sync']!=='manual' && ccat12_limits()['discover'] && !ccat_action_routes($c)['book']){
+        $urls=ccat_pages($id);
+        $home=home_url('/');
+        if(in_array($home,$urls,true))array_unshift($urls,$home);
+        foreach($urls as $url){
+            $s=get_post_meta($id,ccat_source_key($url),true);
+            if(!ccat19_current_source($id,$url))continue;
+            if(!isset($s['booking_button']))ccat16_schedule($id,[$url]);
+            break;
+        }
+    }
+    update_option('ccat191_nav_ready',1,false);
+},45);
 register_deactivation_hook(__DIR__.'/chattycat.php',function () {
     wp_unschedule_hook('ccat_sync_source');
+    wp_unschedule_hook('ccat181_retry');
+    delete_option('ccat181_recovered');
     wp_unschedule_hook('ccat_sync_doc');
     wp_unschedule_hook('ccat_schedule_sources');
 });
 
 function ccat_visible_post($id,$url) {
+    return !ccat18_reason($id) && ccat181_public_post($id,$url);
+}
+function ccat181_public_post($id,$url) {
     $post=get_post($id);
     return $post && $post->post_status==='publish' && !$post->post_password && is_post_type_viewable($post->post_type) && get_post_meta($id,'_yoast_wpseo_meta-robots-noindex',true)!=='1' && get_permalink($post)===$url;
 }
@@ -138,7 +227,9 @@ function ccat_visible_post($id,$url) {
 function ccat_current_page($id, $path) {
     if (!is_string($path) || !str_starts_with($path,'/') || str_starts_with($path,'//')) return '';
     $path = rtrim(explode('?',explode('#',$path)[0])[0],'/');
+    $ids=(array)get_post_meta($id,'_ccat_page_ids',true);
     foreach (ccat_pages($id) as $url) {
+        if (ccat18_reason($ids[$url]??0)) continue;
         if (wp_parse_url($url,PHP_URL_QUERY)!==null) continue;
         if (rtrim((string)wp_parse_url($url,PHP_URL_PATH),'/') === $path) return $url;
     }
@@ -161,8 +252,10 @@ function ccat_website_context($id,$query,$current='',$topic=null) {
         if (isset($linked[$url]) && !ccat_visible_post($linked[$url],$url)) continue;
         $state = get_post_meta($id,ccat_source_key($url),true);
         if (empty($state['text'])) continue;
+        $state=ccat18_trim_snapshot($state,ccat18_event($linked[$url]??0));
         $chunks=[];
         foreach (array_intersect_key(explode("\n",$state['text']),ccat12_index_for($state,$url)['lines']) as $line) {
+            if(ccat18_stale($line,'bot',ccat18_agenda($query)))continue;
             $line=ccat16_filename($line);
             $parts=explode("\n",wordwrap($line,1400,"\n"));
             foreach ($parts as $part) {

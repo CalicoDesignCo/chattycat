@@ -12,6 +12,16 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Event calendars
+
+Filter Website content by event status. If dates need review, open Event settings, preview the fields and save the corrected mapping first. Previously indexed copies with unreadable dates stay on hold, unavailable to chat or public Markdown. To clear those copies, review the saved mapping, check the confirmation box and save. A privacy change or a verified expiration still removes unavailable content automatically.
+
+Include exceptions and closures alongside your regular schedule. Check how the assistant handles the current week, overlapping events and follow-up questions about dates. Ordinary website refreshes keep the last good copy on timeout. Check Saved sources for progress.
+
+In Knowledge Base → Event settings, review the detected event post types and preview dates. Choose custom date and time fields, formats or a timezone when needed. The default uses the WordPress timezone. Auto recognizes common event fields, JetEngine companion fields, repeated start/end values and bounded weekly rules with explicit weekdays. A WordPress publish date never substitutes for an event date. Missing or invalid dates require review. Use separate occurrences for complex exceptions.
+
+Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
+
 ## Knowledge and visibility
 
 Run **Knowledge Base → Sync Now** after upgrading. Discovery checks eligible published content and same-site sitemap URLs. The progress bar shows processed sources, the successful sync count and failures. Scheduled sites also queue discovery on publication or edits. Manual-only sites discover additions during Sync Now. Previously excluded pages stay excluded.
@@ -20,11 +30,11 @@ Run **Knowledge Base → Sync Now** after upgrading. Discovery checks eligible p
 
 **AI Visibility** offers a separate download of verified public website text. Use the Markdown checkboxes in Knowledge Base to exclude pages. Enabled Google Docs and private FAQs stay out of the public copy. Online Markdown and the optional llms.txt index start off. Existing limited publications require an explicit choice to expand automatically. Keep one index provider. Search engine rankings and citations are never guaranteed.
 
-**Settings → Guardrails** controls conversation mode. New installations and explicit resets default to **Core security only**. Upgrades preserve the existing mode, including the earlier Standard default. Core mode keeps sensitive information, site access and file generation checks. Private instructions, business restrictions, automatic action routing and extra review apply in **Standard checks**. Automated checks can miss mistakes. Use only visitor-safe content.
+## How answers work
 
-## Natural responses
+**All sites now use AI-led answers**, including sites that previously selected Standard checks. Core security runs first. The assistant receives the complete eligible website directory, all eligible synced Google Docs, recent conversation context and site guidance. It can reply directly or request a group of pages. WordPress checks those selections and sends the complete approved text of the chosen pages. Review synced sources for sensitive information before enabling chat. There is no separate factual review step.
 
-ChattyCat can combine approved FAQs, pages and documents in a conversational reply. Core mode generally uses one model request. Standard checks can use up to four for retrieval, review and repair. Model requests count toward the daily allowance. Each turn ranks the available library and sends a limited set of excerpts. Recent context is capped at ten exchanges and 12,000 bytes. Links require a requested destination, supporting site evidence or an approved route or correction.
+A direct answer uses one model request. Reading website pages uses two, and both include the directory and eligible documents. Large libraries can increase latency and cost or exceed the model's input limit. Review **Performance & Limits** and private answer diagnostics. Test dates, prices, policies and booking links before launch. Optional menu image reading uses additional requests.
 
 Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics, replay questions and test site-specific **Custom Corrections** before approval. Use **Information Gaps** to track missing answers. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
 
@@ -42,6 +52,8 @@ Review the preselected public content on first setup. Saving an empty or partial
 
 ## Launchers and contact options
 
+When a visitor opens the assistant, short messages rotate while the chat loads. Customize the four phrases in **Settings → Widget text**. The animation stops when the chat is ready and respects reduced motion.
+
 Use Settings → Design to choose the top or bottom edge and left, center or right alignment. Centered positions ignore the side margin. Set the dot size and active and inactive colors, then preview the contact button typography, colors, border, padding and radius. The waiting text remains available to screen readers. A missing answer can offer the existing human contact route without opening a form automatically.
 
 In Elementor, drop **ChattyCat Button** into a page or shared template. Set the text, icon, responsive sizing, spacing, typography, border, shadow and interaction colors. All buttons open the same chat. After testing, you can hide the default bubble and timed greeting under Settings. Place a button on each page where visitors should be able to start a chat. The standard bubble stays available when Elementor is inactive.
@@ -58,6 +70,23 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.4.2** displays translatable typing messages while chat loads. The chat opens as soon as it is ready. Visitors who prefer reduced motion see static text.
+- **2.4.1** improves recognition of public links and venue descriptions. Coverage shows what the assistant can read and explains individual passage decisions.
+- **2.4.0** uses AI-led answers on every site, including upgrades. Core security, site guidance, conversations and source selections remain in place.
+- **2.3.0** gives the model the full eligible page directory and the complete approved text of requested pages.
+- **2.2.0** expands document coverage and adds document diagnostics. The current workflow includes all eligible synced Google Docs in full.
+- **2.1.1** improves phone buttons and adds server and model timings plus a reasoning effort setting for supported models.
+
+- **2.1.0** adds an optional AI-led mode. One model request handles the visitor’s message with recent context, approved sources and a list of available destinations. WordPress retains core security, expiry checks, logging and request limits.
+
+- **2.0.0** adds AI-assisted intent and follow-up handling after security checks, verified navigation for missing details, independent review of supported facts, phone buttons, and optional private menu image reading under Knowledge Base.
+
+- **1.9.1** explains missing details, records partial answers as gaps and points visitors to the appropriate event page or booking instructions. Repeated page reads are skipped and approved content refreshes in the background.
+- **1.9.0** supplies complete approved Markdown and event times within each search budget. It keeps relevant pages across follow-ups, recognizes equivalent clock formats and avoids secondary review for straightforward verified event times.
+- **1.8.3** returns a single approved page or event link directly when the visitor names it. Matching pages can be clarified before a link is sent.
+- **1.8.2** removes the archived event title filter. Current listings can reuse words from older events. Date, visibility and link checks remain in place.
+- **1.8.1** adds closure handling, week-aware follow-ups, event link fallback, status filters, mapping confirmation and automatic timeout retries.
+- **1.8.0** adds event date settings, time-aware calendar answers, 48-hour cleanup and a shorter default reply for unanswered questions.
 - **1.7.0** adds animated opening and closing, the Elementor button and optional bubble, six positions with margins, thinking dots and a configurable contact button for unknown answers.
 - **1.6.1** adds bulk review decisions, automatic page sync after approval and visible progress and failure counts during refresh.
 - **1.2.0 through 1.6.0** bring full-library ranking, separate public Markdown controls, automatic source discovery, private testing history, replay, corrections, conversation modes, improved source links and progressively displayed replies. See [the detailed changelog](chattycat/readme.txt).

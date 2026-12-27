@@ -66,6 +66,24 @@ function ccat_library_search($query) {
     return $query.' '.implode(' ',array_slice($extra,0,2));
 }
 // One extra model turn can request any topic. Page IDs are hints within the approved set.
+// The request reads only cached, approved content. Time-sensitive listings
+// can refresh in the background. Manual sync and private lab runs stay passive.
+function ccat191_refresh($bot,$rank,$c){
+    if(!empty($c['lab']) || ($c['sync']??'manual')==='manual' || empty($rank['top'][0]))return;
+    $row=$rank['top'][0];$url=$row['url'];
+    if(empty($row['pid']) || $row['score']<=0 || !ccat16_wanted($bot,$url))return;
+    $timely=!empty($row['schedule']) || ccat18_overview($url,$row['title']) || preg_match('/\b(?:specials?|promotions?|daily deals?)\b/i',$row['title']);
+    if(!$timely && empty(get_option('ccat_visibility',[])['live']))return;
+    $s=get_post_meta($bot,ccat_source_key($url),true);
+    $age=$timely?15*MINUTE_IN_SECONDS:DAY_IN_SECONDS;
+    if(max($s['attempt']??0,$s['success']??0)>time()-$age || !empty($s['error']) || wp_next_scheduled('ccat_sync_source',[$bot,$url])
+        || get_transient('ccat_pull_'.$bot) || !ccat19_current_source($bot,$url))return;
+    if(wp_schedule_single_event(time()+3,'ccat_sync_source',[$bot,$url])){
+        set_transient('ccat_pull_'.$bot,1,10*MINUTE_IN_SECONDS);
+        ccat_trace('freshness','Background page refresh queued');
+    }
+}
+
 function ccat12_expand($selection,&$sources,&$context,$config,$token,$start) {
     $budget=ccat12_limits();
     $remaining=$budget['seconds']-(microtime(true)-$start);
@@ -80,19 +98,18 @@ function ccat12_expand($selection,&$sources,&$context,$config,$token,$start) {
     }
     if(!is_string($query) || strlen($query)>350 || ccat_sensitive($query) || ccat_protected_request($query)
         || !is_array($read) || count($read)>$budget['pages']) return [];
-    $bot=ccat_bot_id();$pin='';$labels=[];$linked=get_post_meta($bot,'_ccat_page_ids',true);
+    $bot=ccat_bot_id();$pin='';$labels=[];
     foreach($read as $key) {
         if(!is_string($key) || !isset($config['directory'][$key])) return [];
+        if(in_array($key,$config['complete_pages']??[],true))continue;
         $entry=$config['directory'][$key];$url=$entry['url'];$labels[]=$entry['label'];
-        if($pin==='') {
-            $pin=$url;$opts=get_option('ccat_visibility',[]);
-            $snap=get_post_meta($bot,ccat_source_key($url),true);
-            if(empty($config['lab']) && !empty($opts['live']) && isset($linked[$url]) && ($snap['success']??0)<time()-DAY_IN_SECONDS && !get_transient('ccat_pull_'.$bot)) {
-                set_transient('ccat_pull_'.$bot,1,10*MINUTE_IN_SECONDS);
-                ccat_sync_page($bot,$url,3);
-            }
-        }
+        if($pin==='')$pin=$url;
     }
+    if($read && !$labels){
+        ccat_trace('retry','All requested pages already supplied in full');
+        return ['intent'=>'unknown','answer'=>'','sources'=>[]];
+    }
+    $read=array_diff($read,$config['complete_pages']??[]);
     $exclude=[];
     if(!$read) foreach($sources as $s) if(!empty($s['page'])) $exclude[$s['page']."\n".$s['text']]=1;
     $reformulated=trim($query.' '.implode(' ',$labels).' '.$config['retrieval_query']);
@@ -112,6 +129,11 @@ function ccat12_expand($selection,&$sources,&$context,$config,$token,$start) {
         $pool=ccat_source_map('',$result['text'],'');
         foreach($pool as $k=>$row) if(($result['pages'][$row['page']]['score']??0)>0) $new['R'.$k]=$row;
     }
+    foreach($new as $key=>$entry){
+        foreach($sources as $existing){
+            if(($existing['page']??'')===$entry['page'] && str_contains($existing['text'],$entry['text'])){unset($new[$key]);break;}
+        }
+    }
     if(!$new) {ccat_trace('retry','No additional matching evidence');return $selection;}
     $seconds=(int)floor($budget['seconds']-(microtime(true)-$start)-4);
     if($seconds<2) {ccat_trace('retry','Time budget reached');return $selection;}
@@ -124,7 +146,12 @@ function ccat_private_export($id) {
     $list=ccat_library_index($id);
     $out="# Website index\n\n";
     foreach ($list as $row) $out.='- '.$row['label']."\n";
-    foreach ($list as $row) $out.="\n---\n\n".ccat_markdown($row['url'],get_post_meta($id,ccat_source_key($row['url']),true));
+    $links=(array)get_post_meta($id,'_ccat_page_ids',true);
+    foreach ($list as $row){
+        $url=$row['url'];
+        $s=ccat18_trim_snapshot(get_post_meta($id,ccat_source_key($url),true),ccat18_event($links[$url]??0));
+        $out.="\n---\n\n".ccat18_clean_lines(ccat_markdown($url,$s));
+    }
     $out.="\n## Approved FAQs\n\n".get_post_field('post_content',$id,'raw');
     foreach (ccat_docs($id) as $url=>$item) {
         $state=get_post_meta($id,ccat_doc_key($url),true);

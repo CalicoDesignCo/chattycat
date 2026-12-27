@@ -20,7 +20,13 @@ $portrait = $avatar ? '<img alt="" src="'.esc_url($avatar).'">' : '<span aria-hi
             <?php endif; ?>
         </div>
         <button type="button" data-action="back" hidden><?php echo $l('options'); ?></button>
-        <iframe title="<?php echo $l('chat_title'); ?>" data-view="chat" hidden data-src="<?php echo esc_url($url); ?>"></iframe>
+        <div class="ccat-chat-stage">
+            <iframe title="<?php echo $l('chat_title'); ?>" data-view="chat" hidden data-src="<?php echo esc_url($url); ?>"></iframe>
+            <div class="ccat-startup" role="status" hidden>
+                <span><?php echo $l('chat_loading_1'); ?></span>
+                <div aria-hidden="true"></div>
+            </div>
+        </div>
         <?php if ($native): ?>
         <iframe title="<?php echo $l('form_title'); ?>" data-view="human" hidden data-src="<?php echo esc_url(add_query_arg('ccat_contact','1',home_url('/'))); ?>"></iframe>
         <?php endif; ?>

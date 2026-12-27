@@ -7,6 +7,10 @@ require_once __DIR__.'/intent.php';
 require_once __DIR__.'/grounding.php';
 require_once __DIR__.'/trace.php';
 require_once __DIR__.'/dialogue.php';
+require_once __DIR__.'/visitor.php';
+require_once __DIR__.'/concierge.php';
+require_once __DIR__.'/menu-images.php';
+require_once __DIR__.'/ai-led.php';
 
 function ccat_blocked_task($question) {
     if(ccat15_file_request($question))return true;
@@ -40,8 +44,7 @@ function ccat_response($answer,$action='',$gap='') {
     return ['answer'=>$answer,'action'=>$action,'gap'=>$gap];
 }
 function ccat_unknown_reply($config,$text=null) {
-    $action=(ccat_form_ready($config) || ccat_contact_link($config))?'handoff':'';
-    return ccat_response($text??ccat_say('unknown'),$action,'knowledge');
+    return ccat_response($text??ccat_say('unknown'),'','knowledge');
 }
 function ccat_quote_request($question) {
     return (bool)preg_match('/\b(?:how much|how expensive|what do you charge|pricing|prices?|costs?|rates?|fares?|quotes?|estimates?|get a price|book(?:ing)?|reserve|reservations?|availability|available)\b/iu',$question);
@@ -67,6 +70,7 @@ function ccat_local_reply($question,$config=[]) {
     if (preg_match('/\b(?:show|see|view|share|send|have|provide|give|display|any|got|look at)\b.{0,55}\b(?:photos?|pictures?|images?|pics?)\b|^(?:[\pL -]{2,30} )?(?:photos?|pictures?|images?|pics?)(?: of .*)?[?!. ]*$/iu',$question)
         && !preg_match('/\b(?:generate|create|draw|design|paint|render|make|edit|upload|links?|urls?|where|policy|allowed|take)\b/iu',$question)) return ccat_response(ccat_say('photo_help'));
     if (ccat_blocked_task($question)) return ccat_response(ccat_say('blocked'));
+    if (ccat20_social($question))return ccat_response(ccat_say('hello'));
     if (preg_match('/^(hi|hey|hello|good (morning|afternoon|evening))[.!? ]*$/iu',$question)) {
         return ccat_response(ccat_say('hello'));
     }
@@ -75,7 +79,8 @@ function ccat_local_reply($question,$config=[]) {
 }
 function ccat_route_request($plan,$places,$config) {
     $type=$plan['topic'];
-    if (in_array($type,['book','call','human'],true)) return ccat_action_reply($type,$config);
+    if ($type==='book')return ccat191_booking($config);
+    if (in_array($type,['call','human'],true)) return ccat_action_reply($type,$config);
     if (in_array($type,['clarify','which_topic'],true)) return ccat_clarify_reply(ccat_say($type));
     if ($type==='ack') return ccat_response(ccat_say($type));
     $names=$plan['places'];
@@ -106,7 +111,7 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     if (ccat_sensitive($current,false)) { $current=''; $removed=true; }
     $docs=ccat_safe_material($docs,"\n",$removed);
     $event=$removed?['event'=>'source']:[];
-    $fallback = ccat_unknown_reply($config);
+    $fallback = ccat191_gap($plan['utterance']??$question,$config);
     $sources=ccat_source_map($faq,$website,$docs);
     $policyHelp=(bool)preg_match('/\b(?:cancel\w*|refund\w*|reschedul\w*|change (?:a|my|the) (?:booking|reservation|appointment))\b/iu',$question);
     if ($policyHelp) {
@@ -128,10 +133,12 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
         'business_restrictions'=>$config['restrictions']??'',
         'directory'=>array_map(static fn($r)=>(($counts[$r['title']??'']??0)===1)?$r['title']:$r['label'],$directory),
         'local_time'=>ccat_at(time(),'l, F j, Y H:i T'),'current_page'=>$current,
+        'active_page'=>$config['active_page']??'','complete_pages'=>$config['complete_pages']??[],
         'business_guidance'=>$instructions,'sources'=>$sources,
         'previous_turns'=>array_reverse($history),'question'=>$question,
     ];
     $started=microtime(true);
+    if(!empty($config['route20']['topic']))$context['visitor_topic']=$config['route20']['topic'];
     $budget=ccat12_limits();
     $context['lookup_pages']=$budget['pages'];
     if (!empty($plan['confirmed'])) $context['confirmed_topic']=$plan['confirmed'];
@@ -149,6 +156,12 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     ccat_trace('checks','Model selection · '.(is_string($selection['intent']??null)?sanitize_key($selection['intent']):'no decision'));
     if ($selection===null) return ccat_response(ccat_say('offline'),'','knowledge')+$event;
     $intent=$selection['intent']??'general';
+    if($intent==='greet' && empty($config['restrictions']))return ccat_response(ccat_say('hello'))+$event;
+    if($intent==='clarify' && empty($selection['sources']) && empty($config['restrictions'])){
+        $ask=($config['route20']['topic']??'')==='events'?'ask_event_date':'more_context';
+        return ccat_clarify_reply(ccat_say($ask))+$event;
+    }
+    if(!$policyHelp && $intent==='unknown')$fallback=ccat191_gap($plan['utterance']??$question,$config,$selection);
     if (!in_array($intent,['general','price','quote','booking','clarify','unrelated','unknown'],true)) return $fallback+$event;
     if ($intent==='unrelated') {
         if ($help=ccat12_topic_help($question,$sources,$config)) return $help+$event;
@@ -169,7 +182,20 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
     if ($intent!=='unknown' && trim($draft)!=='') {
         if (isset($selection['answer'])) {
             $answer=ccat_reviewed_answer($selection,$sources,$context,$config,$token,$started);
-            if($answer===false && $intent!=='clarify' && !$event &&
+            // The shorter statement has its own citations and must pass all
+            // normal checks. Never display fragments cut from a rejected draft.
+            $part=$selection['essential']??null;
+            if($answer===false && !$event && $intent==='general' && is_array($part) &&
+                is_string($part['answer']??null) && trim($part['answer'])!=='' && $part['answer']!==$draft &&
+                in_array($GLOBALS['ccat_trace110']['checks']??'',['Number or contact detail not in cited material','Price absent from cited material','Clock time not supported by cited material'],true)){
+                $safePart=['intent'=>'general','answer'=>$part['answer'],'sources'=>$part['sources']??[],'review'=>$selection['review']??true];
+                $answer=ccat_reviewed_answer($safePart,$sources,$context,$config,$token,$started);
+                if($answer!==false){
+                    ccat_trace('repair','Independently verified core detail · additional draft withheld');
+                    return ccat_response($answer,'','knowledge')+['partial'=>true]+$event;
+                }
+            }
+            if($answer===false && $intent!=='clarify' && !$event && empty($config['focused_event']) &&
                 ccat14_sensitive_topic($question,$draft,$intent)!=='') {
                 $answer=ccat13_repair($sources,$context,$config,$token,$started);
                 if(!empty($config['lab']))$GLOBALS['ccat_lab_context']=$context;
@@ -192,7 +218,8 @@ function ccat_grounded_answer($question,$current,$history,$website,$faq,$instruc
             $choices=array_filter($choices,static fn($v)=>ccat_next_choice($v,$facts) && stripos($answer,$v)!==false);
             return ccat_clarify_reply($answer,$choices)+$event;
         }
-        return ccat_response($answer,$offer?'quote':'')+$event;
+        $partial=!empty($selection['missing_detail']) || ($selection['partial']??false)===true;
+        return ccat_response($answer,$offer?'quote':'',$partial?'knowledge':'')+['partial'=>$partial]+$event;
     }
     if (!$event && empty($config['restrictions']) && !$policyHelp && !$pricing && !$capacity &&
         ($intent==='unknown' || ($GLOBALS['ccat_trace110']['checks']??'')==='Review failed · supported')) {

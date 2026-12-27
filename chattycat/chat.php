@@ -12,7 +12,7 @@ function ccat_error($message, $status) {
     return new WP_Error('chattycat', $message, ['status'=>$status]);
 }
 // One counter per bot. Conditional database updates serialize competing reservations.
-function ccat_reserve($bot, $limit) {
+function ccat_reserve($bot, $limit, $leave=0) {
     $name = 'ccat_daily_'.$bot;
     $day = gmdate('Ymd').':';
     // Compare the complete old value so a concurrent reservation or UTC rollover
@@ -20,7 +20,7 @@ function ccat_reserve($bot, $limit) {
     for ($attempt=0;$attempt<10;$attempt++) {
         $old=ccat_counter_read($name);
         $count=str_starts_with($old,$day)?(int)substr($old,9):0;
-        if ($count>=$limit) return false;
+        if ($count+$leave>=$limit) return false;
         if (!ccat_counter_claim($name,$old,$day.($count+1))) continue;
         if (empty($GLOBALS['ccat_testing_only']) && $count+1===$limit && ccat_site_config()['limit_email']!=='') ccat_limit_alert($bot);
         return true;
@@ -34,6 +34,8 @@ add_action('rest_api_init', function () {
 });
 function ccat_reply($req) {
     global $wpdb;
+    $entry=microtime(true);
+    $entryQueries=(int)$wpdb->num_queries;
     $bot = ccat_public_bot((int)$req['bot']);
     if (!$bot) return ccat_error('Chat unavailable.',404);
     $data = $req->get_json_params();
@@ -57,22 +59,15 @@ function ccat_reply($req) {
     $config = ccat_site_config();
     $started=microtime(true);
     $GLOBALS['ccat_trace110']=['calls'=>0,'prompt'=>0,'completion'=>0];
+    if(ccat_preview())$GLOBALS['ccat_trace110']['perf']=['lookup'=>0,'api'=>0];
     ccat_trace('mode',ccat15_mode_name($config));
     $plan=[];$current = ccat_current_page($bot->ID,$data['page'] ?? '');
-    $direct=ccat15_direct($config);
-    $local=$direct?ccat15_screen($question):ccat_local_reply($question,$config);
+    $local=ccat15_screen($question);
     if ($local) {
         ccat_trace('resolved',ccat_request_type($question).' · local');
         ccat_trace('checks',($local['event']??'')?: (ccat_blocked_task($question)?'Unsupported task blocked':'Local response'));
     }
     $table = ccat_table();
-    if (!$local && !$direct) {
-        $places=ccat_locations($config['locations']) ?: [];
-        $history=ccat_history($bot->ID,$session,ccat_preview());
-        $plan=ccat_dialogue_plan($question,$places,$history,$current);
-        $local=ccat12_disambiguate($plan,$history,$config) ?? ccat_route_request($plan,$places,$config);
-
-    }
     $token = $local ? '' : ccat_token();
     if ((!$token || !$config['model']) && !$local) {
         return ccat_error(ccat_preview() ? 'Save an OpenAI project key in ChattyCat to test AI answers.' : 'Chat is currently unavailable. Please contact the business directly.',503);
@@ -81,29 +76,22 @@ function ccat_reply($req) {
     $claim = ccat_claim_message($key,$fingerprint,$bot->ID,$session);
     if ($claim!==true) return $claim;
     $reply=$local;
-    if (!$reply && $direct) {
+    if (!$reply) {
         $history=ccat_history($bot->ID,$session,ccat_preview(),true);
-        $prepared=ccat15_prepare($bot->ID,$question,$current,$history);
-        $reply=ccat15_answer($prepared,$config,$token);
+        $prepared=ccat21_prepare($bot->ID,$question,$current,$history,'',$config);
+        $reply=ccat21_answer($prepared,$config,$token);
         if(is_wp_error($reply)) {
             $wpdb->delete(ccat_receipts(),['request_key'=>$key,'turn_id'=>0]);
             return ccat_error('The daily chat limit has been reached.',429);
         }
-    } elseif (!$reply) {
-        [$website,$docs]=ccat12_sources($bot->ID,$plan,$current,$config);
-        $faq = trim(wp_strip_all_tags($bot->post_content));
-        $instructions = get_post_meta($bot->ID,'_ccat_instructions',true);
-        if (($website || $faq || $docs) && !ccat_reserve($bot->ID,$config['limit'])) {
-            $wpdb->delete(ccat_receipts(),['request_key'=>$key,'turn_id'=>0]);
-            return ccat_error('The daily chat limit has been reached.',429);
-        }
-        $config['business_name'] = $bot->post_title;
-        $reply = ccat_grounded_answer($question,$current,$plan['history'],$website,$faq,$instructions,$config,$token,$docs,$plan);
     }
-    if(!$direct)$reply=ccat_finish_dialogue($reply,$plan,$config);
+    $reply=ccat18_check_reply($reply,$question,$config);
     if (ccat_sensitive($reply['answer'],false)) $reply=ccat_response(ccat_guard_rules()['marker'])+['event'=>'output'];
     $mailed=empty($config['inbox']) || $config['delivery']==='off' ? 2 : ($config['delivery']==='instant'?0:3);
-    $saved = $wpdb->insert($table,['recipient'=>ccat_recipient_id($config),'mailed'=>$mailed,'bot'=>$bot->ID,'brand_id'=>(int)get_post_meta($bot->ID,'_ccat_brand',true),'session'=>$session,'created'=>current_time('mysql',true),'question'=>$question,'answer'=>$reply['answer']]);
+    $row=['recipient'=>ccat_recipient_id($config),'mailed'=>$mailed,'bot'=>$bot->ID,'brand_id'=>(int)get_post_meta($bot->ID,'_ccat_brand',true),'session'=>$session,'created'=>current_time('mysql',true),'question'=>$question,'answer'=>$reply['answer']];
+    $saveStart=microtime(true);
+    $saved=$wpdb->insert($table,$row);
+    ccat211_add('save',microtime(true)-$saveStart);
     if (!$saved) return ccat_error('Chat is temporarily unavailable.',503);
     $turn_id = (int)$wpdb->insert_id;
     $event=$reply['event']??'';
@@ -113,12 +101,22 @@ function ccat_reply($req) {
     if (get_option('ccat_metric_schema')==='4') $metrics['dialogue']=$reply['dialogue']??($event || !empty($reply['gap']) || ccat_request_type($question)==='ack' || ccat_local_reply($question,$config)?'other':'answered');
     $reply['titles']=ccat12_titles($bot->ID,$reply['answer']);
     if(get_option('ccat_reason_schema')==='1') $metrics['reason']=ccat12_reason($reply,$GLOBALS['ccat_trace110']);
+    $traceStart=microtime(true);
     if(get_option('ccat13_schema')==='1')$metrics['trace_data']=ccat13_trace_record($current,$plan,$GLOBALS['ccat_trace110'],$event);
-    if ($preview) $reply['diagnostics']=ccat_preview_trace($started,$config,$event,$reply);
+    if ($preview) {
+        ccat211_add('trace',microtime(true)-$traceStart);
+        $perf=ccat211_server($entry,$entryQueries,$started);
+        if(!empty($metrics['trace_data'])){
+            $stored=json_decode($metrics['trace_data'],true);
+            if(is_array($stored))$metrics['trace_data']=wp_json_encode($stored+['performance'=>$perf]);
+        }
+        $reply['diagnostics']=ccat_preview_trace($started,$config,$event,$reply)+ccat211_fields($perf);
+        $reply['performance']=$perf;
+    }
     unset($GLOBALS['ccat_trace110'],$reply['dialogue']);
     $wpdb->insert(ccat_activity(),$metrics);
     $reply['tag']=ccat_click_tag($turn_id,$session);
-    unset($reply['gap'],$reply['event']);
+    unset($reply['gap'],$reply['event'],$reply['partial']);
     $wpdb->update(ccat_receipts(),['turn_id'=>$turn_id,'action_name'=>$reply['action']],['request_key'=>$key]);
     if ($event) ccat_alert_admin($event,$preview);
     return rest_ensure_response($reply);

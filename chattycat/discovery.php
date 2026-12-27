@@ -52,8 +52,10 @@ function ccat16_boot() {
 }
 add_action('init','ccat16_boot',25);
 function ccat16_forget($id,$url) {
+    delete_post_meta($id,ccat20_image_key($url));
     delete_post_meta($id,ccat_source_key($url));
     wp_clear_scheduled_hook('ccat_sync_source',[$id,$url]);
+    wp_clear_scheduled_hook('ccat181_retry',[$id,$url]);
 }
 function ccat16_schedule($id,$urls) {
     $when=time();
@@ -66,13 +68,17 @@ function ccat16_scan($full=true,$schedule=true){
     $id=ccat_bot_id();
     if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return [];
     ccat16_boot();
+    ccat18_sweep();
     if($full)ccat_visibility_scan(get_option('ccat_visibility',[]));
     $policy=ccat16_policy();
     $prior=(array)get_option('ccat16_sources',[]);
     $old=$prior+(array)get_post_meta($id,'_ccat_page_ids',true)+array_fill_keys(ccat_pages($id),0);
     $known=[];$blocked=[];$seen=[];
-    foreach(ccat_public_catalog() as $g)foreach($g['items'] as $pid=>$item){
+    $catalog=ccat_public_catalog();
+    foreach(ccat18_managed() as $type)ccat18_prime(array_keys($catalog[$type]['items']??[]));
+    foreach($catalog as $g)foreach($g['items'] as $pid=>$item){
         $url=$item['url'];$seen[untrailingslashit($url)]=true;
+        if(ccat18_reason($pid))continue;
         if(ccat16_post_ok($pid,$url))$known[$url]=(int)$pid;
         else $blocked[$url]='Restricted page, address or indexing setting';
     }
@@ -90,21 +96,28 @@ function ccat16_scan($full=true,$schedule=true){
     $chat=[];$all=[];$fresh=[];$changed=[];$steady=[];$excluded=0;
     foreach($known as $url=>$pid){
         $use=!isset($policy['bot'][ccat16_key($url,$pid)]);
-        if($use)$chat[$url]=$pid;else $excluded++;
+        if($use)$chat[$url]=$pid;
+        else{$excluded++;delete_post_meta($id,ccat20_image_key($url));}
         if(!$use && !ccat16_marked($url,$pid,$policy))continue;
         $all[$url]=$pid;
         $s=get_post_meta($id,ccat_source_key($url),true);
         if(!isset($old[$url]) || empty($s['success']))$fresh[]=$url;
-        elseif(!empty($s['error']) || !isset($s['v16']) || ($pid && ($s['revision']??'')!==get_post_field('post_modified_gmt',$pid)))$changed[]=$url;
+        elseif(!empty($s['error']) || (!isset($s['calendar']) && ccat18_overview($url,$s['title']??'')) || !isset($s['v16']) || ($pid && ($s['revision']??'')!==get_post_field('post_modified_gmt',$pid)))$changed[]=$url;
         else $steady[]=$url;
     }
     $removed=array_diff_key($old,$all);
     update_option('ccat16_sources',$all,false);
+    $held=ccat181_held($id);
+    if($held){
+        $left=array_diff($held,array_keys($all));
+        if($held!==$left)update_post_meta($id,'_ccat181_held',wp_slash($left));
+    }
     update_option('ccat16_blocked',$blocked,false);
     update_post_meta($id,'_ccat_page_ids',array_filter($all));
     update_post_meta($id,'_ccat_pages',wp_slash(array_keys($chat)));
     foreach($removed as $url=>$pid)ccat16_forget($id,$url);
     $run=array_merge($fresh,$changed,$full?$steady:[]);
+    unset($GLOBALS['ccat18_mentions']);
     $summary=['at'=>time(),'new'=>count($fresh),'updated'=>count($changed),'removed'=>count($removed),'excluded'=>$excluded+count($blocked),'queued'=>count($run)];
     update_option('ccat16_refresh',$summary,false);
     if($schedule)ccat16_schedule($id,$run);
@@ -118,7 +131,15 @@ function ccat16_changed($pid,$post,$deleted=false) {
     $type=get_post_type_object($post->post_type);
     if(!$type || !$type->public || ccat_excluded_type($type))return;
     $id=ccat_bot_id();if(!$id || !get_option('ccat16_policy'))return;
+    unset($GLOBALS['ccat18_mentions']);
     $policy=ccat16_policy();$url=get_permalink($post);
+    $held=ccat181_held($id);
+    if(isset($held[$pid]) && ($deleted || !ccat181_keep($pid,$held[$pid])))ccat181_release_hold($id,$pid,true);
+    if(!$deleted && $post->post_status==='publish' && !$post->post_password && ccat18_reason($pid)){
+        // Defer removal until plugins have finished writing all date fields.
+        if(ccat_site_config()['sync']!=='manual' && !wp_next_scheduled('ccat16_scan'))wp_schedule_single_event(time()+15,'ccat16_scan');
+        return;
+    }
     $prior=(array)get_post_meta($id,'_ccat_page_ids',true);
     $eligible=!$deleted && $url && ccat16_post_ok($pid,$url);
     foreach($prior as $old=>$linked)if((int)$linked===$pid){
@@ -132,6 +153,8 @@ function ccat16_changed($pid,$post,$deleted=false) {
             // Even two edits in the same second must trigger a refresh.
             $s=get_post_meta($id,ccat_source_key($url),true);
             if(is_array($s)){$s['revision']='';update_post_meta($id,ccat_source_key($url),wp_slash($s));}
+            if(ccat_site_config()['sync']!=='manual' && ccat16_wanted($id,$url) && !wp_next_scheduled('ccat_sync_source',[$id,$url]))
+                wp_schedule_single_event(time()+5,'ccat_sync_source',[$id,$url]);
         }
     }
     if(!$eligible && $url)$policy['retired'][$url]=true;

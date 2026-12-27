@@ -82,9 +82,8 @@ function ccat12_suggestion($q,$titles) {
 }
 function ccat12_disambiguate(&$plan,$history,$c) {
     if(!empty($plan['link_request']) && !empty($history[0]->answer)) {
-        // Recheck the current website allowlist before repeating a previous link.
-        $titles=ccat12_titles(ccat_bot_id(),$history[0]->answer);
-        if($titles)return ccat_response(ccat_say('page_link')."\n".implode("\n",array_slice(array_keys($titles),0,2)));
+        $link=ccat19_repeat(ccat_bot_id(),$plan['utterance'],$plan['recent']??[],$c,$c['draft_rule']??ccat13_match($plan));
+        if($link)return $link;
     }
     if(!in_array($plan['topic'],['book','fact','which_topic','ack'],true)) return null;
     $q=$plan['utterance'];$last=$history[0]??null;

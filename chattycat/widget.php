@@ -70,11 +70,10 @@ font:var(--cc-handoff-weight) var(--cc-handoff-size)/1.35 var(--cc-handoff-face)
 <body data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
 <?php if(!empty($c13_test)): ?>
 <div id="c13-test" data-grant="<?php echo esc_attr($c13_test['id']); ?>" data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-nonce="<?php echo esc_attr(wp_create_nonce('ccat_panel')); ?>" style="padding:6px;background:#fff2d5;color:#633a03;font:12px/1.5 system-ui;border-radius:6px">
-<strong><?php echo $c13_test['raw']?'Test mode · Unverified answers':(!empty($c13_test['direct'])?'Test mode · Core security only':'Test mode · Checks on'); ?></strong> <time></time><br>
-<button type="button" id="c13-restore"><?php echo $c13_test['raw']?'Restore guardrails':'End preview'; ?></button>
-<button type="button" id="c13-compare" hidden>Compare with checks on</button></div>
+<strong>Test mode · AI-led</strong> <time></time><br>
+<button type="button" id="c13-restore">End preview</button></div>
 <?php elseif (!empty($preview_nonce)): ?>
-<div id="ccat-test"><span>Admin preview · <?php if(ccat15_direct($cfg))echo 'Core security only · ';echo ccat_token() ? 'Key saved' : 'Add a key for AI replies'; ?></span>
+<div id="ccat-test"><span>Admin preview · <?php echo esc_html(ccat15_mode_name($cfg)).' · ';echo ccat_token() ? 'Key saved' : 'Add a key for AI replies'; ?></span>
 <button type="button" id="retry" hidden title="Check that resending the last message uses its saved answer">Test retry</button></div>
 <?php endif; ?>
 <div id="session">

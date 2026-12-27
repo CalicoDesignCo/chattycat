@@ -14,7 +14,7 @@
     if(test){
         hub.searchParams.set('ccat_testing','1');chat.dataset.src=hub.href;
         action('human')?.remove();find('[data-view=human]')?.remove();find('.ccat-contact-link')?.remove();
-        const title=find('.ccat-title strong');if(title)title.textContent=test.raw?'Test · Unverified answers':test.direct?'Test · Core security only':'Test · Checks on';
+        const title=find('.ccat-title strong');if(title)title.textContent='Test · AI-led';
     }
     const key = test?'ccat13:'+test.id:'chattycat:3:' + hub.href;
     const guard=JSON.parse(root.dataset.guard);
@@ -34,6 +34,43 @@
     const toggle = action('toggle');
     const contact = find('.ccat-contact-link');
     const words = JSON.parse(root.dataset.words||'{}');
+    const startup = find('.ccat-startup');
+    let chatReady = false, typingTimer;
+    function showStartup() {
+        if (!startup) return;
+        const visible = state.open && state.view === 'chat' && !chatReady;
+        if (visible === !startup.hidden) return;
+        startup.hidden = !visible;
+        clearTimeout(typingTimer);
+        if (!visible) return;
+        // Only the visual copy changes. Screen readers get one stable status.
+        const bubble = startup.querySelector('div');
+        const lines = [1,2,3,4].map(n=>words['chat_loading_'+n]).filter(Boolean);
+        if (!lines.length) { startup.hidden=true; return; }
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            bubble.textContent=lines[0];
+            return;
+        }
+        let phrase=0, length=0;
+        const letters=lines.map(line=>Array.from(line));
+        function type() {
+            const current=letters[phrase];
+            bubble.textContent=current.slice(0,++length).join('');
+            const complete=length===current.length;
+            if (complete) { phrase=(phrase+1)%letters.length; length=0; }
+            typingTimer=setTimeout(type,complete?1050:52);
+        }
+        type();
+    }
+    function finishStartup() {
+        chatReady=true;
+        showStartup();
+    }
+    // Let a failed or redirected frame display its own response, too.
+    chat.addEventListener('load',()=>{
+        if (chat.hasAttribute('src') && chat.contentDocument?.URL!=='about:blank') finishStartup();
+    });
+    chat.addEventListener('error',finishStartup);
     const siteFace = getComputedStyle(document.body).fontFamily;
     root.style.setProperty('--cc-site-face',siteFace);
     for(const frame of root.querySelectorAll('iframe')) frame.addEventListener('load',()=>{
@@ -100,6 +137,7 @@
             frame.hidden = state.view !== frame.dataset.view;
             if (state.open && !frame.hidden && !frame.hasAttribute('src')) frame.src = frame.dataset.src;
         }
+        showStartup();
         save();
     }
     function minimize() {
@@ -153,7 +191,7 @@
     window.addEventListener('message', event => {
         if (event.origin !== hub.origin || event.source !== chat.contentWindow) return;
         if(test && event.data?.type==='ccat:stop'){sessionStorage.removeItem(key);sessionStorage.removeItem('ccat13:pilot');location.reload();return}
-        if (event.data?.type === 'ccat:ready') sendContext();
+        if (event.data?.type === 'ccat:ready') { sendContext(); finishStartup(); }
         if (event.data?.type === 'ccat:close') minimize();
         if (['ccat:quote','ccat:human'].includes(event.data?.type) && state.open && state.view === 'chat' && action('human')) {
             const frame = find('[data-view=human]');

@@ -6,27 +6,23 @@ function ccat13_session_key(){
 function ccat13_grant(){
     if(!is_user_logged_in() || !current_user_can('manage_options'))return false;
     $g=get_transient(ccat13_session_key());
-    return is_array($g) && ($g['until']??0)>time() && ($g['direct']??false)===ccat15_direct(ccat_site_config())?$g:false;
+    return is_array($g) && ($g['until']??0)>time() && ($g['mode']??'')===ccat15_mode_name(ccat_site_config())?$g:false;
 }
 function ccat13_preview_panel(){
-    $direct=ccat15_direct(ccat_site_config());
     ?>
     <section class="cat-card" id="c13-launch" data-home="<?php echo esc_url(home_url('/')); ?>">
     <div class="cat-row"><h2>Try the website widget</h2><span class="cat-tag">Private · 10 minutes</span></div>
     <p>Use fictional questions only. This starts a separate conversation in this tab. Tests count toward the daily allowance and are saved privately in Conversations → Test. Forms, messages and reporting stay off.</p>
-    <?php if($direct): ?><p><strong>Core security only is active for this site.</strong> Ending this preview leaves that setting unchanged.</p><?php endif; ?>
-    <label class="cat-toggle"<?php if($direct)echo ' hidden'; ?>><input id="c13-off" type="checkbox" <?php disabled($direct); ?>> <strong>Disable ChattyCat answer guardrails</strong></label>
-    <p class="cc12-warning" id="c13-warning" hidden>Warning · Responses may be incorrect. This skips topic routing, business instructions, citation requirements and final review. Approved content, privacy, provider protections and request limits still apply.</p>
+    <p><strong>AI-led</strong> uses the same answer workflow and core security as visitor chat.</p>
     <button type="button" class="button button-primary" id="c13-start">Open front-end preview</button>
     <button type="button" class="button" id="c13-end">End preview</button><p role="status"></p>
     </section>
     <?php
 }
-function ccat13_begin($raw){
+function ccat13_begin(){
     if(!current_user_can('manage_options'))return false;
     $id=wp_generate_uuid4();
-    $direct=ccat15_direct(ccat_site_config());
-    $g=['id'=>$id,'raw'=>!$direct && (bool)$raw,'direct'=>$direct,'until'=>time()+600];
+    $g=['id'=>$id,'raw'=>false,'direct'=>true,'mode'=>ccat15_mode_name(ccat_site_config()),'until'=>time()+600];
     set_transient(ccat13_session_key(),$g,600);
     return $g;
 }
@@ -35,7 +31,7 @@ add_action('wp_ajax_ccat13_launch',function(){
     if(!empty($_POST['stop'])){delete_transient(ccat13_session_key());wp_send_json_success([]);}
     if(!ccat_token())wp_send_json_error('Save a model and API key before starting a preview.');
     if(!ccat_site_config()['enabled'] && !ccat_site_config()['preview'])wp_send_json_error('Enable private preview in Settings first.');
-    wp_send_json_success(ccat13_begin(!empty($_POST['raw'])));
+    wp_send_json_success(ccat13_begin());
 });
 function ccat13_history($pairs) {
     $out=[];$bytes=0;
@@ -48,11 +44,11 @@ function ccat13_history($pairs) {
     }
     return $out;
 }
-function ccat13_try($q,$page,$pairs,$override=null,$pin='',$temporary=false) {
+function ccat13_try($q,$page,$pairs,$override=null,$pin='') {
     $GLOBALS['ccat_testing_only']=true;
     unset($GLOBALS['ccat13_reply']);
     try{
-        $result=ccat12_trial(['q'=>$q,'page'=>$page,'operation'=>'run','why'=>$pin,'pin'=>$pin!==''],ccat13_history($pairs),$override,true,$temporary);
+        $result=ccat12_trial(['q'=>$q,'page'=>$page,'operation'=>'run','why'=>$pin,'pin'=>$pin!==''],ccat13_history($pairs),$override,true);
         if(is_wp_error($result))return $result;
         unset($result['Ranked pages'],$result['Standard response']);
         $reply=$GLOBALS['ccat13_reply'];
@@ -60,21 +56,15 @@ function ccat13_try($q,$page,$pairs,$override=null,$pin='',$temporary=false) {
         return $reply+['diagnostics'=>$result];
     }finally{unset($GLOBALS['ccat_testing_only'],$GLOBALS['ccat13_reply'],$GLOBALS['ccat_lab_context'],$GLOBALS['ccat_lab_draft'],$GLOBALS['ccat_lab_rank'],$GLOBALS['ccat_trace110']);}
 }
-function ccat13_raw($q,$page,$pairs){
-    if(!current_user_can('manage_options'))return new WP_Error('access','Private preview is unavailable.');
-    if(ccat15_screen($q))return new WP_Error('privacy','Private data, protected requests and file creation cannot be tested in this mode.');
-    return ccat13_try($q,$page,$pairs,null,'',true);
-}
 function ccat13_front($data) {
     $g=ccat13_grant();
     if(!$g || !is_string($data['id']??null) || !hash_equals($g['id'],$data['id']))return new WP_Error('expired','This private test has ended.');
     $q=sanitize_textarea_field($data['question']??'');
     if(!$q || strlen($q)>2000 || !is_array($data['pairs']??null))return new WP_Error('input','Check the test question.');
-    $raw=$g['raw'] && empty($data['normal']);
     $page=ccat_current_page(ccat_bot_id(),$data['page']??'');
-    $reply=$raw?ccat13_raw($q,$page,$data['pairs']):ccat13_try($q,$page,$data['pairs']);
+    $reply=ccat13_try($q,$page,$data['pairs']);
     if((ccat13_grant()['id']??'')!==$g['id'])return new WP_Error('expired','This private test has ended.');
-    ccat16_log_test('Website preview',$g['id'],$q,$page,$reply,$raw?'Temporary checks off':ccat15_mode_name(ccat_site_config()));
+    ccat16_log_test('Website preview',$g['id'],$q,$page,$reply,ccat15_mode_name(ccat_site_config()));
     return $reply;
 }
 add_action('wp_ajax_ccat13_front',function(){

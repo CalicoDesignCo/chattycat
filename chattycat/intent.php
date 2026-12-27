@@ -3,6 +3,10 @@ defined('ABSPATH') || exit;
 
 function ccat_request_type($q) {
     $text=trim(preg_replace('/\s+/u',' ',strtolower($q))," \t\n\r.!?");
+    if(ccat191_ticket_request($text) && !preg_match('/\b(?:human|team|agent|someone|call|contact|speak)\b/',$text))return 'fact';
+    if(preg_match('/\b(?:reservations?|tables?|bookings?|dinner|brunch|lunch)\b/',$text)
+        && preg_match('/\b(?:how (?:do|can) (?:i|we) (?:make |get |book |reserve )|(?:make|request) (?:a )?(?:dinner |brunch |lunch )?reservation|(?:any|have|available|open) tables?|check availability|reservation (?:availability|link)|tables? (?:for \d+|available)|(?:book|reserve) (?:us |me )?a table)\b/',$text)
+        && !preg_match('/\b(?:cancel\w*|change|reschedule|refund\w*|price|policy|minimum|rules|fee|phone|call|contact|human|team|how much|tickets?|included|without|before|after|accessible|outdoor|parking|specials?)\b/',$text))return 'book';
     if (preg_match('/^(?:ok(?:ay)?|got it|all right|alright|understood|sounds good|cool|great|perfect|sure)(?:,? thanks)?$/u',$text)) return 'ack';
     if (preg_match('/^(?:(?:that|this|it|your (?:reply|answer)) (?:makes? no sense|doesn[’\x27]?t make sense|is (?:unclear|confusing))|i (?:don[’\x27]?t (?:get it|understand(?: that)?)|am confused)|(?:can you )?(?:clarify|explain)(?: that| it| your answer)?|what do you mean(?: by that)?)$/u',$text)) return 'clarify';
     if (preg_match('/^(?:(?:what is|what[’\x27]s|show me|give me|send me|can i get) (?:the |a )?)?(?:booking (?:page|link|url)|link to (?:book|schedule)(?: online)?|online booking(?: link| page)?|book online (?:link|page))$/iu',$text)) return 'book';
@@ -56,6 +60,9 @@ function ccat_plan_request($q,$places,$history=[]) {
         strpos($history[0]->answer,'?')!==false &&
         preg_match('/(?<![\pL\d])'.preg_quote($part,'/').'(?![\pL\d])/iu',$history[0]->answer);
     $ref=$ref || $choice;
+    // "What about ..." can also open a conversation with a complete subject.
+    if(!$history && !$names && !$pronoun && $part!=='' && !preg_match(ccat_day_pattern(),$part)
+        && preg_match('/^(?:what|how) about /iu',$q) && !preg_match('/^(?:it|that|this|there|those|them|the other one)$/D',ccat12_norm($part)))$ref=false;
     if ($ref && $topic==='fact' && !ccat_price_question($q) && !ccat_policy_question($q) && !ccat_capacity_question($q)) {
         $turn=array_shift($history);
         if (!$turn || ccat_sensitive($turn->question) || ccat_sensitive($turn->answer,false) ||

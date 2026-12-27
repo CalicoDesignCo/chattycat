@@ -96,6 +96,8 @@ require_once __DIR__.'/documents.php';
 require_once __DIR__.'/knowledge-admin.php';
 require_once __DIR__.'/library.php';
 require_once __DIR__.'/visibility.php';
+require_once __DIR__.'/events.php';
+require_once __DIR__.'/performance.php';
 require_once __DIR__.'/chat.php';
 require_once __DIR__.'/reports.php';
 require_once __DIR__.'/inbox.php';

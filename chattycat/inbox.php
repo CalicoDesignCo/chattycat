@@ -119,10 +119,20 @@ function ccat_inbox_page() {
                 <div class="ccat-pair">
                     <div class="ccat-bubble"><b>Visitor</b><time><?php echo esc_html(ccat_thread_time($turn->created,'M j · g:i a')); ?></time><p><?php echo esc_html($turn->question); ?></p></div>
                     <div class="ccat-bubble ccat-answer"><b>ChattyCat</b><?php
-                    $mode=(json_decode($turn->trace_data??'',true)?:[])['mode']??'';
+                    $trace=json_decode($turn->trace_data??'',true)?:[];
+                    $mode=$trace['mode']??'';
                     if(!empty($turn->preview))echo ' <small class="cat-tag">Admin preview</small>';
                     if($mode==='Core security only')echo ' <small class="cat-tag">Core security only</small>';
-                    ?><p><?php echo wp_kses(make_clickable(esc_html($turn->answer)),['a'=>['href'=>true,'rel'=>true]],['https','mailto','tel']); ?></p><?php if($test)ccat16_test_details($turn);ccat13_controls($turn); ?></div>
+                    if($mode==='AI-led')echo ' <small class="cat-tag">AI-led</small>';
+                    ?><p><?php echo wp_kses(make_clickable(esc_html($turn->answer)),['a'=>['href'=>true,'rel'=>true]],['https','mailto','tel']); ?></p><?php
+                    if(!empty($turn->preview) && !empty($trace['performance']) && current_user_can('manage_options')){
+                        echo '<details><summary>Server timing</summary>';
+                        echo '<small>'.esc_html(($trace['model']??'').' · '.(ccat211_efforts()[$trace['effort']??'']??'No answer generation')).'</small>';
+                        foreach(ccat211_fields($trace['performance']) as $key=>$v)echo '<div>'.esc_html($key.' · '.$v).'</div>';
+                        if(!empty($trace['documents']))echo '<div>Google Docs · '.esc_html($trace['documents']).'</div>';
+                        echo '</details>';
+                    }
+                    if($test)ccat16_test_details($turn);ccat13_controls($turn); ?></div>
                 </div>
             <?php endforeach; ?>
             <small>Session <?php echo esc_html($first->session); ?></small>

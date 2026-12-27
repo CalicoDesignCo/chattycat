@@ -2,8 +2,15 @@
 if (PHP_SAPI!=='cli') exit;
 define('ABSPATH',__DIR__);
 function add_action(...$args){}
+function register_deactivation_hook(...$args){}
+// Test questions are ASCII. WordPress normally supplies this function.
+function remove_accents($text){return $text;}
 function ccat_site_config(){return [];}
+// This standalone test has no WordPress catalog. Exercise the real filter for a site without event types.
+function ccat18_managed(){return [];}
+require __DIR__.'/../chattycat/event-answers.php';
 require __DIR__.'/../chattycat/preferences.php';
+require_once __DIR__.'/../chattycat/search.php';
 require __DIR__.'/../chattycat/answers.php';
 function check_answer($ok,$name){if (!$ok) throw new RuntimeException($name);echo "PASS $name\n";}
 check_answer(ccat_mask('test@example.invalid')==='[private message removed]','mask address');
