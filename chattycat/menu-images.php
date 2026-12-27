@@ -127,23 +127,16 @@ function ccat20_menu_panel($bot,$pages){
         $choices[$url]=$title;
         if(get_post_meta($bot,ccat20_image_key($url),true))$candidates[$url]=$title;
     }
-    if(!$choices)return;
-    asort($choices,SORT_NATURAL|SORT_FLAG_CASE);
-    echo '<section id="menu-images" class="cat-card"><h2>Menu image recognition</h2><p>Choose only a public menu page. Enabling this sends up to eight large images in the page body from this site’s media library to your configured OpenAI model on sync. Each new or changed image uses one paid request and counts toward the daily limit. Clear item names enter private chat search. Uncertain text waits for your review. Public Markdown is unchanged.</p>';
+    if(!$candidates)return;
+    echo '<section id="menu-images" class="cat-card"><h2>Menu image recognition</h2><p>Use the Menu images checkbox in the page list to enable or disable a menu. New or changed images use one paid AI request each, up to eight per page. Only approved names enter private chat search.</p>';
     $form=static function($url=''){
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ccat20_menus">';
         wp_nonce_field('ccat20_menus');
         if($url)echo '<input type="hidden" name="menu_page" value="'.esc_attr($url).'">';
     };
-    if($remaining=array_diff_key($choices,$candidates)){
-        $form();
-        echo '<label>Approved menu page <select required name="menu_page"><option value="">Choose a page</option>';
-        foreach($remaining as $url=>$title)echo '<option value="'.esc_attr($url).'">'.esc_html($title.' · '.wp_parse_url($url,PHP_URL_PATH)).'</option>';
-        echo '</select></label> <button class="button button-primary" name="op" value="enable">Enable and scan menu</button></form>';
-    }
     foreach($candidates as $url=>$title){
         $record=get_post_meta($bot,ccat20_image_key($url),true);
-        echo '<h3>'.esc_html($title).'</h3>';
+        echo '<h3 id="menu-'.md5($url).'">'.esc_html($title).'</h3>';
         $form($url);
         echo '<button name="op" class="button" value="scan">Refresh menu images</button> <button name="op" class="button" value="off">Disable and clear image text</button></form>';
         if(empty($record['images']))echo '<p>No eligible images found yet. Check the website sync status and reload this page.</p>';

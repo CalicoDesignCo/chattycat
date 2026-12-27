@@ -37,14 +37,26 @@ function ccat_token() {
     }
 }
 
+// Resolve old bookmarks before WordPress checks menu access (before admin_init).
+add_action('admin_menu',static function(){
+    global $pagenow;
+    if($pagenow!=='admin.php' || !current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD']??'GET')!=='GET')return;
+    $dest=ccat250_legacy_page($_GET['page']??'');
+    if($dest){wp_safe_redirect(admin_url('admin.php?page='.$dest));exit;}
+},1);
+function ccat250_legacy_page($slug){
+    return match($slug){
+        'ccat-coverage'=>'ccat-knowledge',
+        'ccat-visibility'=>'chattycat&section=advanced',
+        default=>''
+    };
+}
 add_action('admin_menu',function () {
     add_menu_page('ChattyCat','ChattyCat','manage_options','chattycat','ccat_settings_page','dashicons-format-chat');
     add_submenu_page('chattycat','Settings','Settings','manage_options','chattycat','ccat_settings_page');
     add_submenu_page('chattycat','Knowledge Base','Knowledge Base','manage_options','ccat-knowledge','ccat_library_page');
-    add_submenu_page('chattycat','Coverage','Coverage','manage_options','ccat-coverage','ccat12_coverage');
     add_submenu_page('chattycat','Testing','Testing','manage_options','ccat-testing','ccat12_lab');
     add_submenu_page('chattycat','Performance & Limits','Performance & Limits','manage_options','ccat-limits','ccat12_performance');
-    add_submenu_page('chattycat','AI Visibility','AI Visibility','manage_options','ccat-visibility','ccat_visibility_page');
     add_submenu_page('chattycat','ChattyCat Stats','Stats','manage_options','ccat-stats','ccat_stats_page');
 });
 add_action('admin_post_ccat_save',function () {

@@ -112,56 +112,8 @@ function ccat12_inventory($bot) {
     unset($row);
     return [$list,$counts,$catalog,$scan];
 }
-function ccat12_coverage() {
-    ccat_head('Knowledge coverage','ccat-coverage');
-    $id=ccat_bot_id();[$list,$counts,$catalog,$scan]=ccat12_inventory($id);
-    $options=get_option('ccat_search_options',[]);
-    $choices=[0=>'Normal',1=>'High',-1=>'Low'];
-    ?>
-    <section class="cat-card">
-    <div class="cat-row"><h2>What can the assistant find?</h2><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Select or sync pages</a></div>
-    <p>Counts overlap. Searchable means at least one usable passage, including any last good copy. Public Markdown is a separate choice.</p>
-    <p>Preview shows the current text available when the AI reads a page. Open Review passages to see matching text and reasons. Your decisions apply only to unchanged passages on that page. Protected values stay hidden.</p>
-    <details><summary>Import site-specific review decisions</summary><p>Only matching website passages can change. This does not publish Markdown.</p>
-    <input type="file" id="cc16-import" accept=".json"><button type="button" class="button" id="cc16-apply">Apply matching decisions</button></details>
-    <div class="cc12-counts"><?php foreach($counts as $k=>$v) echo '<button type="button" data-count="'.esc_attr($k).'" aria-pressed="'.($k==='Discovered'?'true':'false').'"><strong>'.(int)$v.'</strong>'.esc_html($k).'</button>'; ?></div>
-    <p><?php echo esc_html(empty($scan['sitemap'])?'Sitemap not verified. Run discovery under AI Visibility.':('Sitemap · '.count($scan['urls']).' URLs'.(!empty($scan['partial'])?' · Partial scan. '.($scan['reason']??'A time, file or URL limit was reached.'):' · Checked '.ccat_at($scan['checked'])))); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-visibility')); ?>">AI Visibility</a></p>
-    <p><?php echo count(array_filter(explode("\n",get_post_field('post_content',$id,'raw')))); ?> FAQ lines · <?php echo count(ccat_docs($id)); ?> active Google Docs. Review their sync details in Knowledge Base. Stale flags use the modified date, failed refreshes or the scheduled interval plus a grace period.</p>
-    </section>
-    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-    <?php wp_nonce_field('ccat12_weights'); ?>
-    <input type="hidden" name="action" value="ccat12_weights">
-    <section class="cat-card"><div class="cat-row"><h2>Page priorities</h2><button type="submit" class="button button-primary">Save priorities</button></div>
-    <p>Adjust the order of relevant sources. Low priority pages remain searchable.</p>
-    <details><summary>Set priorities by post type or topic</summary><div class="cat-grid">
-    <?php foreach($catalog as $type=>$group) ccat_select('types['.$type.']',$group['label'],$options['types'][$type]??0,$choices); ?>
-    </div><label>Topics · one topic and preferred path prefix per line<textarea name="topics" rows="3" maxlength="3000" placeholder="reservations | /book-online/"><?php echo esc_textarea($options['topics']??''); ?></textarea></label></details>
-    <div class="cat-row cc12-filter"><input type="search" id="cc12-filter" placeholder="Find a title, path or type" aria-label="Filter coverage"><span id="cc12-shown" role="status"></span></div>
-    <div class="cc161-tools" id="cc161-tools" hidden>
-        <label><input type="checkbox" id="cc161-all"> Select all in view</label>
-        <span id="cc161-selected" role="status"></span>
-        <button class="button" type="button" data-batch="skip" disabled>Save and skip selected</button>
-        <button class="button button-primary" type="button" data-batch="keep" disabled>Save and add selected for bot</button>
-        <small>Adding passages refreshes each affected page. Only visible selections are saved.</small>
-    </div>
-    <div id="cc161-result" class="cc161-notice" role="status" hidden></div>
-    <div id="cc12-pages">
-    <?php foreach($list as $url=>$row):$hash=md5($url);$selected=in_array('Selected',$row['tags'],true); ?>
-    <div class="cc12-page" data-flags="<?php echo esc_attr(implode('|',$row['tags'])); ?>" data-url="<?php echo esc_attr($url); ?>">
-    <div class="cc161-source"><?php if(!empty($row['review']) && array_filter($row['review'],static fn($r)=>!$r[2])): ?>
-    <input class="cc161-check" type="checkbox" data-review-page aria-label="<?php echo esc_attr('Select reviewable passages on '.$row['title']); ?>">
-    <?php endif; ?><b><?php echo esc_html($row['title']); ?></b><small><?php echo esc_html($row['type'].' · '.$url); ?></small>
-    <small><?php echo esc_html(implode(' · ',array_slice($row['tags'],1)).' · '.$row['sections'].' passages · '.$row['skip'].' skipped'); ?></small>
-    <small><?php echo esc_html('Last success · '.$row['last'].' · Markdown · '.$row['public']); ?></small>
-    <?php if($row['reason']) echo '<small class="cc12-note">'.esc_html($row['reason']).'</small>'; ?>
-    <?php ccat16_review_list($row,$url); ?><div class="cc12-preview" role="status"></div></div>
-    <?php if($selected): ccat_select('weights['.$hash.']','Priority',$options['weights'][$hash]??0,$choices); ?>
-    <div><?php if(in_array('Searchable',$row['tags'],true)): ?><button type="button" class="button" data-peek>Preview</button> <?php endif; ?><button type="button" class="button" data-again>Sync page</button></div>
-    <?php else: ?><a href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Review selection</a><?php endif; ?>
-    </div><?php endforeach; ?></div><input type="hidden" name="complete" value="1">
-    <p><button class="button button-primary">Save priorities</button></p></section></form></div>
-    <?php
-}
+// Backwards-compatible callback for integrations that render the old screen.
+function ccat12_coverage(){ccat_library_page();}
 add_action('wp_ajax_ccat12_peek',function(){
     ccat_verify_admin();
     $url=wp_unslash($_POST['url']??'');$id=ccat_bot_id();
@@ -175,20 +127,6 @@ add_action('wp_ajax_ccat12_peek',function(){
     if(empty($pages['W1']['text']))wp_send_json_error('Unavailable for chat. Check the current page, visibility, event dates and last sync.');
     wp_send_json_success($pages['W1']['text']);
 });
-add_action('admin_post_ccat12_weights',function(){
-    if(!current_user_can('manage_options')) wp_die('Administrator access required.');
-    check_admin_referer('ccat12_weights');
-    if(empty($_POST['complete'])) wp_die('Form incomplete. No priorities saved.');
-    $o=get_option('ccat_search_options',[]);
-    foreach(['types','weights'] as $key) {
-        $o[$key]=[];
-        foreach((array)($_POST[$key]??[]) as $k=>$v) if(in_array($v,['-1','1'],true)) $o[$key][sanitize_key($k)]=(int)$v;
-    }
-    $o['topics']=wp_html_excerpt(sanitize_textarea_field(wp_unslash($_POST['topics']??'')),3000);
-    update_option('ccat_search_options',$o,false);
-    wp_safe_redirect(admin_url('admin.php?page=ccat-coverage&saved=1'));exit;
-});
-
 function ccat12_performance() {
     ccat_head('Performance & Limits','ccat-limits');
     ccat211_panel();

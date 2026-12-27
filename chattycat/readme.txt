@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.4.2
+Stable tag: 2.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,9 +23,9 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 
 == Knowledge, privacy and visibility ==
 
-Sync Now and scheduled refreshes check published WordPress content plus same-site sitemap candidates. A limited sitemap scan does not limit WordPress discovery. Knowledge Base controls chatbot use and public Markdown separately. Public downloads use only verified site text. The two publishing switches in AI Visibility start disabled. An existing limited publication stays limited until you adopt automatic inclusion. Existing llms.txt providers keep control. Public copies are withdrawn on failed verification. Clear external caches after removing a page. Keep private downloads secure.
+Sync Now and scheduled refreshes check published WordPress content plus same-site sitemap candidates. A limited sitemap scan does not limit WordPress discovery. Knowledge Base controls chatbot use and public Markdown separately. Public downloads use only verified site text. The two publishing switches in Settings → Advanced Settings start disabled. An existing limited publication stays limited until you adopt automatic inclusion. Existing llms.txt providers keep control. Public copies are withdrawn on failed verification. Clear external caches after removing a page. Keep private downloads secure.
 
-Coverage lists reasons for exclusions, failed refreshes, protected passages and recommendations. Ambiguous editorial wording stays searchable until an administrator accepts a skip. You can keep or undo individual decisions. Changed wording reopens review. Protected text cannot be approved. Review decisions affect chatbot retrieval only. Under Page priorities, choose Review recommended, select passages or entire pages and save the selected decisions together. Adding passages automatically syncs the affected pages. Only unchanged passages retain their decisions. Sync Now shows progress and lists failures separately from successful refreshes.
+Knowledge Base lists reasons for exclusions, failed refreshes, protected passages and recommendations. Ambiguous editorial wording stays searchable until an administrator accepts a skip. You can keep or undo individual decisions. Changed wording reopens review. Protected text cannot be approved. Review decisions affect chatbot retrieval only. In the status filter, choose Review recommended, select passages or entire pages and save the selected decisions together. Adding passages automatically syncs the affected pages. Only unchanged passages retain their decisions. Sync Now shows progress and lists failures separately from successful refreshes.
 
 == Conversation mode ==
 
@@ -79,6 +79,12 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.5.0 =
+* Manage selection, sync, previews, passage review and per-page menu recognition together in Knowledge Base. Filter by status or Needs attention. Find priorities under Advanced.
+* Find both Markdown downloads in Knowledge Base. Settings → Advanced Settings now holds public publishing, previews, crawler diagnostics and request counts. Existing publications and exclusions carry forward.
+* Write a business summary for llms.txt or request a suggestion using selected verified public website pages. Each generation uses one paid request from your site's daily OpenAI budget. The 64 KiB limit applies only to this optional summary tool. Private sources are excluded.
+* Save drafts privately and approve or remove the public summary separately. Sync never generates or rewrites the summary. Review the text when business details change. Approving text does not switch on publishing.
 
 = 2.4.2 =
 * Show rotating, translatable typing text while the chat opens. Load immediately and clear the message as soon as the chat is ready. Respect reduced motion.

@@ -1,23 +1,19 @@
-## ChattyCat by Calico Design 2.4.2
-
-This release brings the changes since 1.7.0 to the WordPress updater. Download **chattycat.zip** for a new installation. Sites running 0.8.1 or later can use **Dashboard → Updates → Check again**. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS.
+## ChattyCat by Calico Design 2.5.0
 
 ### What changed
 
-* Visitors see a short, translatable typing animation while the chat window loads. It clears immediately when chat is ready and respects reduced motion.
-* All sites now use AI-led replies with core security. The assistant receives the full eligible website directory and all eligible synced Google Docs. It can request the complete approved content of relevant pages before answering.
-* Coverage previews use the same page reader as chat. Review individual exclusions and see why public links and descriptions of private spaces were included or withheld.
-* Event calendars support date mapping and expiry. Optional menu image reading, tap-to-call buttons and event and booking links help visitors find the next step.
-* Private diagnostics show source coverage and server and model timings. Supported models can use a custom reasoning effort.
+* **Knowledge Base** now includes Coverage. Filter by **Needs attention**, preview what the assistant can read, review passages in bulk, retry a sync, and manage menu image recognition for each page.
+* **Settings → Advanced Settings** contains AI Visibility, crawler checks, request counts, and public Markdown controls. Both downloads are in **Knowledge Base**. Existing bookmarks redirect to the new screens.
+* Add an optional business summary above the page directory in `llms.txt`. Write your own or generate a suggestion from verified public website pages. Edit, preview, save privately and approve when ready. Sync leaves the wording intact.
 
-### Before enabling public chat
+### Installation and compatibility
 
-Back up WordPress before upgrading. Review your eligible documents and pages, run **Knowledge Base → Sync Now**, and check Coverage. Source selections and conversations are retained. Previous conversation modes no longer apply. There is no separate factual review pass.
+Existing installations from 0.8.1 onward can use **Dashboard → Updates → Check again** in WordPress. For a new installation, download **chattycat.zip** below. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS. Back up your site before upgrading.
 
-Direct answers use one model request and answers that read pages use two. Both requests include all eligible synced documents and the directory. Large sources can raise cost or exceed model limits. Review your daily limit and test prices, dates, booking and contact options in private preview. New installations start with public chat off.
+Publishing settings and source selections carry forward. Approving a summary does not enable public publishing. Each optional generation uses one paid model request from the site's daily budget and accepts up to 64 KiB of complete public pages. Review the text when business details change.
 
 ### Verification
 
-The packaged plugin passed a clean install on WordPress 6.8.13 and upgrades from 1.7.0 on WordPress 6.8.13 and 7.2 with PHP 8.3.37. The 7.2 test checked the saved key, FAQ, document, approved page, preview settings and conversation order again after restarting WordPress. Pre-release tests supplied local release metadata and the ZIP to the WordPress updater. Answer and browser regressions used simulated provider responses.
+Local WordPress 7.2 tests covered fresh activation and upgrading from 2.4.2, including saved settings, page choices, existing published content, and admin controls. Provider responses were simulated.
 
-See the [full changelog and setup guide](https://github.com/CalicoDesignCo/chattycat/blob/v2.4.2/chattycat/readme.txt).
+[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.5.0/chattycat/readme.txt)

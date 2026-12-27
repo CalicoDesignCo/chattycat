@@ -180,7 +180,7 @@ function ccat21_answer($prepared,$c,$token){
             return ccat230_incomplete('Document availability changed while choosing pages.');
         }
         $web=ccat230_pages($prepared,$out['read']);
-        if(!$web)return ccat230_incomplete('Invalid or unavailable page selection. Check Coverage.');
+        if(!$web)return ccat230_incomplete('Invalid or unavailable page selection. Check Knowledge Base.');
         $ids=array_flip($dest);
         foreach($web as $key=>$part){
             $input['evidence'][$key]=['page'=>$ids[$part['page']],'text'=>$part['text']];

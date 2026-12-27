@@ -1,6 +1,8 @@
 <?php
 defined('ABSPATH') || exit;
 
+require_once __DIR__.'/summary.php';
+
 // Never use private exports for public output.
 function ccat16_public_text($text) {
     $lines=[];
@@ -51,8 +53,9 @@ function ccat_owns_index($opts) {
     if (empty($opts['index']) || !empty($opts['existing']) || empty($opts['checked'])) return false;
     return !is_file(ABSPATH.'llms.txt') && empty(get_option('wpseo',[])['enable_llms_txt']);
 }
-function ccat_index_markdown($pages,$opts) {
-    $body='# '.wp_strip_all_tags(get_bloginfo('name'))."\n\n## Pages\n\n";
+function ccat_index_markdown($pages,$opts,$preview=null) {
+    $summary=$preview??ccat250_approved_summary();
+    $body='# '.wp_strip_all_tags(get_bloginfo('name'))."\n\n".($summary!==''?"> ".$summary."\n\n":'')."## Pages\n\n";
     foreach ($pages as $pid=>$row) {
         $label=str_replace(["\r","\n",'[',']'],[' ',' ','',''],$row['label']);
         $body.='- ['.$label.']('.$row['url'].')';
@@ -205,12 +208,12 @@ function ccat_visibility_admin() {
         header('Content-Disposition: attachment; filename="chattycat-'.$op.'.md"');
         echo $text;exit;
     } else wp_die('Unknown operation.');
-    wp_safe_redirect(admin_url('admin.php?page=ccat-visibility&'.($op==='scan'?'scanned':'saved').'=1'));exit;
+    wp_safe_redirect(admin_url('admin.php?page=chattycat&section=advanced&'.($op==='scan'?'scanned':'saved').'=1'));exit;
 }
 add_action('admin_post_ccat_visibility','ccat_visibility_admin');
 
 function ccat_visibility_page() {
-    ccat_head('AI Visibility','ccat-visibility');
+    if(!current_user_can('manage_options'))wp_die('Administrator access required.');
     $o=get_option('ccat_visibility',[]);$scan=get_option('ccat_discovery',[]);
     $pages=ccat_public_pages($o);
     $missing=array_diff($scan['urls']??[],ccat_pages(ccat_bot_id()));
@@ -218,6 +221,7 @@ function ccat_visibility_page() {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ccat_visibility">';
         wp_nonce_field('ccat_visibility');
     };
+    ccat250_summary_editor($o,$pages);
     $form();
     ?>
     <section class="cat-card"><div class="cat-row"><h2>Discovery</h2><button class="button" name="operation" value="scan">Check crawlers and sitemap</button></div>
@@ -229,26 +233,24 @@ function ccat_visibility_page() {
     <details><summary><?php echo count($missing); ?> URLs outside the knowledge base</summary><p>The next sync checks these against access rules and saved exclusions.</p>
     <textarea readonly rows="6" aria-label="Discovered URLs"><?php echo esc_textarea(implode("\n",$missing)); ?></textarea></details>
     <?php endif; ?></section>
-    <section class="cat-card"><h2>Downloads</h2><p>Private downloads include approved FAQs and active document text. Keep them internal. Public downloads contain verified website text. Review exclusions in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Knowledge Base</a>.</p>
-    <button class="button" name="operation" value="private">Download full knowledge base</button>
-    <button class="button" name="operation" value="public" <?php disabled(!$pages); ?>>Download public Markdown (<?php echo count($pages); ?>)</button>
-    <?php if(!$pages)echo '<p>No public copies yet. Run Sync Now in Knowledge Base and check Coverage for reasons.</p>'; ?>
+    <section class="cat-card"><h2>Public requests</h2>
     <p>Requests since tracking began · Markdown <?php echo (int)get_option('ccat_md_requests'); ?> · Index <?php echo (int)get_option('ccat_index_requests'); ?>. Includes human readers. No IP addresses stored.</p></section></form>
     <?php $form(); ?>
-    <section class="cat-card"><h2>Access and refresh</h2>
-    <p>Publishing is independent of chat visibility. Both publishing options start off. Only selected WordPress pages with a current public snapshot are eligible. Website sync refreshes both libraries.</p>
+    <section class="cat-card"><h2>AI Visibility · Access and refresh</h2>
+    <p>Publishing is independent of chat visibility. Both publishing options start off. Only selected WordPress pages with a current public snapshot are eligible. Website sync refreshes both libraries. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge#cc250-downloads')); ?>">Download a copy in Knowledge Base</a>.</p>
     <?php foreach (['live'=>'Also queue ordinary pages older than a day for background refresh during chat. With automatic sync, events and specials qualify after 15 minutes. One chat-triggered refresh per site every ten minutes.','pages'=>'Serve selected pages as public Markdown with alternate links','index'=>'Publish /llms.txt when no other service owns it','track'=>'Count public Markdown and index requests'] as $k=>$label): ?>
     <label class="cat-toggle"><input type="checkbox" name="<?php echo esc_attr($k); ?>" value="1" <?php checked(!empty($o[$k]) || ($k==='track' && !isset($o[$k]))); disabled($k==='index' && !empty($scan['existing'])); ?>><?php echo esc_html($label); ?></label>
     <?php endforeach; ?></section>
     <section class="cat-card"><h2>Public Markdown · <?php echo count($pages); ?> ready</h2>
     <?php if(!ccat16_policy()['auto']): ?><label class="cat-toggle"><input type="checkbox" name="adopt" value="1"> Automatically include verified public pages, including future additions. This expands the saved selection and any live publication. Explicit exclusions in Knowledge Base stay excluded.</label><?php endif; ?>
     <p>Use the Markdown checkboxes in Knowledge Base to exclude pages. Google Docs, private instructions, conversations and FAQs stay internal.</p>
+    <details><summary>Browse verified Markdown copies</summary>
     <?php foreach ($pages as $pid=>$row): ?>
     <div class="ccat-publish"><b><?php echo esc_html($row['label']); ?></b>
     <details><summary>Preview Markdown</summary><pre><?php echo esc_html($row['markdown']); ?></pre>
     <?php if (isset($pages[$pid]) && !empty($o['pages'])) echo '<a href="'.esc_url(add_query_arg('chattycat_markdown',$pid,home_url('/'))).'">View public copy</a>'; ?></details></div>
-    <?php endforeach; ?>
-    <details><summary>Preview saved index</summary><pre><?php echo esc_html(ccat_index_markdown($pages,$o)); ?></pre></details>
+    <?php endforeach; ?></details>
+    <details><summary>Preview saved index</summary><pre id="cc250-index"><?php echo esc_html(ccat_index_markdown($pages,$o)); ?></pre></details>
     <input type="hidden" name="complete" value="1"><p><button type="submit" class="button button-primary" name="operation" value="save">Save visibility settings</button></p>
     </section></form></div>
     <?php

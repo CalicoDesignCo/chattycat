@@ -156,6 +156,6 @@ add_action('wp_ajax_ccat16_review',function(){
     $decisions=json_decode(wp_unslash($_POST['decisions']??''),true);
     $sync=[];
     $count=ccat16_save_reviews($decisions,$sync);
-    if(!$count)wp_send_json_error('No matching reviewable passages. Refresh Coverage or check the site.');
+    if(!$count)wp_send_json_error('No matching reviewable passages. Refresh Knowledge Base or check the site.');
     wp_send_json_success(empty($_POST['detail'])?$count:['saved'=>$count,'sync'=>$sync]);
 });

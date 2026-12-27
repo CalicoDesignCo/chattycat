@@ -247,7 +247,7 @@ const extra=one('#c13-extra'), undo=one('#c13-undo'), stack=[],query=one('#cat-s
 let eventFilter='';
 const extras=()=>extra.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const md=()=>many('[data-md]',lib);
-const snapshot=()=>({md:new Set(md().filter(p=>p.checked).map(p=>p.value)),selected:new Set(pages().filter(p=>p.checked).map(p=>p.value)),urls:extra.value});
+const snapshot=()=>({menu:new Set(many('[data-menu]:checked',lib).map(p=>p.value)),priority:new Map(many('[data-priority]',lib).map(p=>[p.dataset.priority,p.value])),md:new Set(md().filter(p=>p.checked).map(p=>p.value)),selected:new Set(pages().filter(p=>p.checked).map(p=>p.value)),urls:extra.value});
 let prior=snapshot(),initial=snapshot();
 const item=p=>p.closest('.c13-row'), kids=(row,items)=>items.filter(p=>item(p).dataset.chain.split(' ').includes(row.dataset.id));
 function lamp(el,items,why=''){
@@ -258,7 +258,7 @@ function lamp(el,items,why=''){
 }
 function paint(){
  const all=pages();
- const overall=one('.cat-tools .c13-dot');if(overall)lamp(overall,all,'Saved availability');
+ const overall=one('.cc250-tools .c13-dot');if(overall)lamp(overall,all,'Saved availability');
  for(const type of many('.cat-type')){
   const list=many('[data-page]',type);
   const n=list.filter(p=>p.checked).length;
@@ -267,21 +267,23 @@ function paint(){
   for(const p of list){
    const el=item(p),children=el.querySelector('.c13-kids')?kids(el,list):[];
    lamp(one('.c13-dot',el),[p,...children],(children.length?'Parent page · ':'')+el.dataset.why);
+   const menu=one('[data-menu]',el);
+   if(menu){menu.disabled=!p.checked;if(!p.checked)menu.checked=false}
    el.classList.toggle('pending',p.checked!==initial.selected.has(p.value));
   }
  }
  const now=snapshot(), included=new Set([...now.selected,...extras()]);
- for(const btn of many('[data-remove-page]'))btn.textContent=included.has(btn.closest('li').dataset.url)?'Remove from Knowledge Base':'Undo removal';
  for(const btn of many('[data-restore]'))btn.disabled=included.has(btn.dataset.restore);
- let n=all.filter(p=>initial.selected.has(p.value)!==p.checked).length+md().filter(p=>initial.md.has(p.value)!==p.checked).length;
- one('#c13-dirty').textContent=(query.value||eventFilter?'Bulk controls affect filtered rows only. ':'')+(n||extra.value!==initial.urls?'Unsaved changes · '+n+' page selections'+(extra.value!==initial.urls?' and additional URLs':'')+'. Save changes to apply.':'');
+ const n=all.filter(p=>initial.selected.has(p.value)!==p.checked||initial.menu.has(p.value)!==now.menu.has(p.value)||initial.md.has(p.value)!==now.md.has(p.value)).length;
+ const priorities=[...now.priority].filter(([k,v])=>initial.priority.get(k)!==v).length;
+ one('#c13-dirty').textContent=(n||priorities||extra.value?'Unsaved changes · '+n+' page selections · '+priorities+' priorities'+(extra.value?' and additional URLs':'')+'. Save changes to apply.':'');
  undo.disabled=!stack.length;
 }
 function refresh(){
  for(const type of many('.cat-type'))mark(one('[data-group]',type),shown(type));
  mark(one('#cat-all'),shown(lib));
- one('#cat-total').textContent=pages().filter(p=>p.checked).length+' of '+pages().length+' selected';
- prior=snapshot();paint();
+ one('#cat-total').textContent=shown(lib).length+' shown · '+pages().filter(p=>p.checked).length+' of '+pages().length+' selected';
+ paint();prior=snapshot();
 }
 function applySelection(items,on){
  const affected=items.filter(p=>p.checked!==on);
@@ -290,16 +292,16 @@ function applySelection(items,on){
 }
 lib.onchange=e=>{
  if(e.target.matches('#cat-all,[data-group]'))return applySelection(shown(e.target.closest('.cat-type')||lib),e.target.checked);
- if(e.target.matches('[data-page],#c13-extra,[data-md]')){stack.push(prior);refresh()}
+ if(e.target.matches('[data-page],#c13-extra,[data-md],[data-menu],[data-priority]')){stack.push(prior);refresh()}
 };
 root.addEventListener('click',e=>{
- const btn=e.target.closest('[data-bulk],[data-restore],[data-remove-page]');if(!btn)return;
+ const btn=e.target.closest('[data-bulk],[data-restore]');if(!btn)return;
  e.preventDefault();
  if(btn.hasAttribute('data-bulk')){
   const scope=btn.closest('.cat-type')||lib,row=btn.closest('[data-id]'),items=shown(scope);
   applySelection(row?kids(row,items):items,btn.dataset.bulk==='1');return;
  }
- const u=btn.dataset.restore||btn.closest('li').dataset.url;
+ const u=btn.dataset.restore;
  const p=pages().find(p=>p.value===u);
  stack.push(prior);
  if(p)p.checked=!p.checked;
@@ -312,6 +314,8 @@ lib.addEventListener('click',e=>{
 });
 undo.onclick=()=>{
  const s=stack.pop();if(!s)return;
+ many('[data-menu]',lib).forEach(p=>p.checked=s.menu.has(p.value));
+ many('[data-priority]',lib).forEach(p=>p.value=s.priority.get(p.dataset.priority));
  md().forEach(p=>p.checked=s.md.has(p.value));pages().forEach(p=>p.checked=s.selected.has(p.value));extra.value=s.urls;refresh();
 };
 lib.addEventListener('click',e=>{
@@ -319,8 +323,76 @@ lib.addEventListener('click',e=>{
  eventFilter=chip.dataset.cc181Filter;
  query.oninput();
 });
+const filter=one('#cc250-filter'),master=one('#cc161-all'),notice=one('#cc161-result');
+const rows=()=>many('.cc250-row',lib);
+const boxes=r=>many('[data-review-hash]',r).filter(b=>!b.hidden);
+const visible=()=>rows().filter(r=>!r.hidden).flatMap(boxes);
+const batches=many('[data-batch]'),apply=one('#cc16-apply');
+let busy=false;
+function selection(){
+ for(const box of many('[data-review-page]',lib))mark(box,boxes(item(box)));
+ const items=visible(), n=new Set(items.filter(b=>b.checked).map(b=>b.dataset.reviewHash)).size;
+ one('#cc161-tools').hidden=!items.length||(!n&&filter.value!=='Review recommended');
+ mark(master,items);
+ one('#cc161-selected').textContent=n+' selected';
+ batches.forEach(b=>b.disabled=busy||!n);
+}
+function lock(on){
+ busy=on;
+ for(const el of many('[data-decision],[data-batch],[data-review-hash],[data-again],#cc16-apply,#ccat-sync,#ccat-rebuild,[data-sync-doc],#cat-scan,#ccat-library [type=submit]'))el.disabled=on;
+ selection();
+}
+function expand(row,open){
+ one('.cc250-detail',row).hidden=!open;
+ one('[data-expand]',row).setAttribute('aria-expanded',String(open));
+}
+master.onchange=()=>{visible().forEach(b=>b.checked=master.checked);selection()};
+lib.addEventListener('change',e=>{
+ const target=e.target;
+ if(target.hasAttribute('data-review-page')){
+  boxes(item(target)).forEach(b=>b.checked=target.checked);
+ }else if(target.hasAttribute('data-review-hash')){
+  boxes(item(target)).filter(b=>b.dataset.reviewHash===target.dataset.reviewHash).forEach(b=>b.checked=target.checked);
+ }else return;
+ selection();
+});
+lib.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-expand],[data-peek],[data-again]');
+ if(!b)return;
+ const row=item(b),out=one('.cc12-preview',row);
+ if(b.hasAttribute('data-expand')){
+  const open=one('.cc250-detail',row).hidden;
+  expand(row,open);
+  const review=one('.cc16-reviews',row);
+  if(review)review.open=open;
+  return;
+ }
+ if(b.hasAttribute('data-again')){
+  if(busy)return;
+  lock(true);out.textContent='Refreshing…';
+  notice.hidden=false;notice.textContent='Refreshing '+row.dataset.url;
+  try{
+   const result=await api('ccat_sync_page',{url:row.dataset.url,detail:'1'});
+   notice.textContent=row.dataset.url+' · '+result.message;
+   notice.classList.toggle('cc161-warning',!result.ok);
+   await refreshLights();
+  }catch(err){out.textContent=notice.textContent=err.message}
+  finally{lock(false)}
+  return;
+ }
+ if(b.textContent==='Close'){out.textContent='';b.textContent='Preview';return}
+ b.disabled=true;out.textContent='Loading passages…';
+ try{out.textContent=await api('ccat12_peek',{url:row.dataset.url});b.textContent='Close'}
+ catch(err){out.textContent=err.message}finally{b.disabled=false}
+});
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-count]');
+ if(b){filter.value=b.dataset.count;query.oninput()}
+});
+filter.onchange=()=>query.oninput();
 query.oninput=function(){
- const q=this.value.toLowerCase().trim(),chips=one('.cc181-chips',lib);
+ const q=this.value.toLowerCase().trim(),chips=one('.cc181-chips',lib),key=filter.value;
+ for(const b of many('[data-count]'))b.setAttribute('aria-pressed',String(b.dataset.count===key));
  if(!chips)eventFilter='';
  else {
   chips.hidden=false;
@@ -328,29 +400,93 @@ query.oninput=function(){
  }
  let count=0;
  for(const el of many('.cat-page')){
-  const row=el.closest('.c13-row');
-  const match=(!eventFilter||one('.cc18-badge',row)?.dataset.status===eventFilter)&&(!q||el.textContent.toLowerCase().includes(q));
+  const row=item(el);
+  const match=row.dataset.flags.split('|').includes(key)&&(!eventFilter||one('.cc18-badge',row)?.dataset.status===eventFilter)&&(!q||(el.textContent+' '+row.dataset.url).toLowerCase().includes(q));
   row.hidden=el.hidden=!match;
   if(match)count++;
+  for(const b of many('[data-review-hash]',row)){
+   b.hidden=key==='Review recommended'&&b.dataset.state!=='pending'&&b.dataset.state!=='hold';
+   if(b.hidden||!match)b.checked=false;
+  }
+  const review=one('.cc16-reviews',row);
+  if(match&&key==='Review recommended'&&review){expand(row,true);review.open=true}
  }
+ one('#cc250-empty').hidden=!!count;
  if(chips)one('.cc181-count',chips).textContent=(eventFilter||q)?count+' matches':'';
- for(const t of many('.cat-type')){t.hidden=!shown(t).length;if((q||eventFilter)&&!t.hidden)t.open=true}
- refresh();
+ for(const t of many('.cat-type')){t.hidden=!shown(t).length;if((q||eventFilter||key!=='Discovered')&&!t.hidden)t.open=true}
+ refresh();selection();
 };
 one('#cat-scan').onclick=async function(){
- this.disabled=true;
- try{
-  const doc=new DOMParser().parseFromString(await (await fetch(location.href,{cache:'no-store'})).text(),'text/html');
-  const fresh=doc.getElementById('cat-catalog');if(!fresh)throw Error();
-  const selection=new Map(pages().map(i=>[i.value,i.checked]));
-  one('#cat-catalog').replaceWith(fresh);
-  for(const p of md())if(initial.md.has(p.value)||prior.md.has(p.value)||selection.has(p.value))p.checked=prior.md.has(p.value);
-  for(const item of pages())if(selection.has(item.value))item.checked=selection.get(item.value);
-  one('#cat-search').oninput();this.textContent='Scan again';
- }catch{this.textContent='Scan failed. Retry'}finally{this.disabled=false}
+ if(busy)return;
+ lock(true);
+ try{await refreshLights();this.textContent='Scan again'}
+ catch{this.textContent='Scan failed. Retry'}finally{lock(false)}
 };
-lib.addEventListener('submit',()=>{const field=one('#cc16-selection');if(field)field.value=JSON.stringify(Object.fromEntries(md().map(p=>[p.value,p.checked])))});
-lib.addEventListener('submit',()=>one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked).map(p=>p.value)));query.oninput();
+lib.addEventListener('submit',e=>{
+ if(busy){e.preventDefault();return}
+ const changes={},newMenus=[];
+ for(const row of rows()){
+  const priority=one('[data-priority]',row),menu=one('[data-menu]',row),delta={};
+  if(!priority.selectedOptions[0].defaultSelected)delta.priority=priority.value;
+  if(menu&&menu.checked!==menu.defaultChecked){
+   delta.menu=menu.checked;
+   if(menu.checked)newMenus.push(row.dataset.url);
+  }
+  if(Object.keys(delta).length)changes[row.dataset.url]=delta;
+ }
+ if(newMenus.length&&!confirm('Enable menu image recognition on '+newMenus.length+' page(s)? Each new or changed menu image uses a paid OpenAI request, up to eight per page per sync.')){e.preventDefault();return}
+ one('#cc250-changes').value=JSON.stringify(changes);
+ one('#cc16-selection').value=JSON.stringify(Object.fromEntries(md().map(p=>[p.value,p.checked])));
+ one('#cat-selection').value=JSON.stringify(pages().filter(p=>p.checked&&!p.hasAttribute('data-extra')).map(p=>p.value));
+ one('#cc250-extra').value=JSON.stringify(pages().filter(p=>p.checked&&p.hasAttribute('data-extra')).map(p=>p.value));
+});
+query.oninput();
+async function decide(decisions){
+    const entries=Object.entries(decisions);
+    if(busy||!entries.length)return;
+    lock(true);notice.hidden=false;notice.textContent='Saving selections…';
+    const jobs=new Map(), issues=[];
+    let saved=0,synced=0,done=0;
+    try{
+        for(let i=0;i<entries.length;i+=500){
+            const part=Object.fromEntries(entries.slice(i,i+500));
+            const data=await api('ccat16_review',{detail:'1',decisions:JSON.stringify(part)});
+            saved+=data.saved;
+            for(const [url,hashes] of Object.entries(data.sync)){
+                jobs.set(url,[...(jobs.get(url)||[]),...hashes]);
+            }
+        }
+        if(saved<entries.length)issues.push((entries.length-saved)+' no longer match. Review the current passages.');
+    }catch(e){issues.push('Some decisions could not be confirmed. '+e.message)}
+    for(const [url,hashes] of jobs){
+        notice.textContent=saved+' saved · Syncing page '+(++done)+' of '+jobs.size+'…';
+        try{
+            const result=await api('ccat_sync_page',{url,detail:'1',kept:JSON.stringify(hashes)});
+            if(!result.ok)throw Error(result.message);
+            synced++;
+            if(result.changed)issues.push(url+' · Content changed. Review the updated page.');
+        }catch(e){issues.push(url+' · Sync failed. '+e.message)}
+    }
+    try{await refreshLights()}catch{issues.push('Reload Knowledge Base to see the latest counts.')}
+    notice.textContent=saved+' decision'+(saved===1?'':'s')+' saved'+(jobs.size?' · '+synced+' of '+jobs.size+' pages synced':'')+'.';
+    for(const text of issues){const line=document.createElement('p');line.textContent=text;notice.append(line)}
+    notice.classList.toggle('cc161-warning',!!issues.length);
+    lock(false);
+}
+for(const b of batches)b.onclick=()=>decide(Object.fromEntries(visible().filter(i=>i.checked).map(i=>[i.dataset.reviewHash,b.dataset.batch])));
+lib.addEventListener('click',e=>{
+    const b=e.target.closest('[data-decision]');if(!b)return;
+    decide({[b.dataset.fingerprint]:b.dataset.decision});
+});
+if(apply)apply.onclick=async()=>{
+    try{
+        const f=one('#cc16-import').files[0];
+        if(!f||f.size>100000)throw Error('Choose a small review JSON file.');
+        const data=JSON.parse(await f.text());
+        if(data.site!==location.origin)throw Error('This file belongs to another site.');
+        if(confirm('Apply '+Object.keys(data.decisions).length+' decisions to matching passages on this site?'))decide(data.decisions);
+    }catch(e){alert(e.message)}
+};
 const addDoc=one('#cat-add-doc'),docList=one('#cat-doc-list');
 if(addDoc&&docList){
  let index=docList.children.length;
@@ -384,34 +520,43 @@ async function refreshLights(){
   one('#ccat-source-status').replaceWith(freshStatus);
   for(const b of many('[data-sync-doc]'))b.onclick=()=>sync(false,b.closest('li'));
  }
- if(!one('#c13-dirty').textContent.includes('Unsaved changes')){
-  const open=many('.cat-type',lib).map(t=>t.open);
-  one('#cat-catalog').replaceWith(one('#cat-catalog',doc));
-  many('.cat-type',lib).forEach((t,i)=>{if(i<open.length)t.open=open[i]});
-  const more=one('#cc161-extra-controls',doc);
-  if(more)one('#cc161-extra-controls').replaceWith(more);
-  const saved=one('#c13-extra',doc);
-  if(saved)extra.value=saved.value;
-  initial=snapshot();stack.length=0;query.oninput();return;
+ // Preserve only unsaved row deltas. New or changed rows inherit the server defaults.
+ const pending=new Map();
+ for(const row of rows()){
+  const state={open:!one('.cc250-detail',row).hidden,review:one('.cc16-reviews',row)?.open};
+  for(const selector of ['[data-page]','[data-md]','[data-menu]']){
+   const b=one(selector,row);
+   if(b&&b.defaultChecked!==b.checked)state[selector]=b.checked;
+  }
+  const p=one('[data-priority]',row);
+  if(!p.selectedOptions[0].defaultSelected)state.priority=p.value;
+  pending.set(row.dataset.url,state);
  }
- const rows=new Map(many('#cat-catalog [data-page]',doc).map(p=>[p.value,item(p)]));
- const filters=one('#cc181-filters',doc);
- if(filters&&one('#cc181-filters'))one('#cc181-filters').replaceWith(filters);
- for(const p of pages()){
-  const fresh=rows.get(p.value);
-  item(p).dataset.ready=fresh?.dataset.ready||'0';
-  item(p).dataset.why=fresh?.dataset.why||'Unavailable · Scan the website again';
-  const badge=fresh&&one('.cc18-badge',fresh);
-  if(badge)one('.cc18-badge',item(p))?.replaceWith(badge);
+ const opened=new Map(many('.cat-type').map(t=>[t.dataset.type,t.open]));
+ const scroll=one('#cat-catalog').scrollTop;
+ one('#cat-catalog').replaceWith(one('#cat-catalog',doc));
+ initial=snapshot();stack.length=0;
+ for(const type of many('.cat-type'))if(opened.has(type.dataset.type))type.open=opened.get(type.dataset.type);
+ for(const row of rows()){
+  const state=pending.get(row.dataset.url);
+  if(!state)continue;
+  for(const selector of ['[data-page]','[data-md]','[data-menu]']){
+   const b=one(selector,row);
+   if(b&&selector in state)b.checked=state[selector];
+  }
+  if(state.priority)one('[data-priority]',row).value=state.priority;
+  if(state.open)expand(row,true);
+  if(state.review&&one('.cc16-reviews',row))one('.cc16-reviews',row).open=true;
  }
  query.oninput();
+ one('#cat-catalog').scrollTop=scroll;
 }
 async function sync(rebuild,single=null){
  if(rebuild&&!confirm('Clear previous copies and fetch each saved source again? Unavailable sources will be left out until they sync.'))return;
  const panel=one('#cc161-progress'),status=one('#ccat-progress'),percent=one('#cc161-percent');
  const meter=one('#cc161-meter'),errors=one('#cc161-failures'),failed=one('ul',errors);
- const set=v=>{for(const button of many('#ccat-sync,#ccat-rebuild,[data-sync-doc],#cat-scan,#ccat-library [type=submit]'))button.disabled=v};
- set(true);
+ if(busy)return;
+ lock(true);
  panel.hidden=false;panel.classList.remove('cc161-warning');failed.replaceChildren();errors.hidden=true;errors.open=false;
  meter.hidden=false;meter.removeAttribute('value');percent.textContent='';
  status.textContent=single?'Preparing document…':'Scanning for new public pages…';
@@ -419,13 +564,7 @@ async function sync(rebuild,single=null){
   let rows=single?[single]:many('#ccat-source-status li');
   if(!single){
    const urls=await api('ccat16_discover',{});
-   const known=new Map(rows.filter(r=>!r.dataset.doc).map(r=>[r.dataset.url,r]));
-   const docs=rows.filter(r=>r.dataset.doc);
-   rows=[...new Set(urls)].map(url=>{
-    if(known.has(url))return known.get(url);
-    const row=document.createElement('li');row.dataset.url=url;row.append(document.createTextNode(url),document.createElement('span'));
-    one('#ccat-source-status').append(row);return row;
-   }).concat(docs);
+   rows=[...new Set(urls)].map(url=>({dataset:{url}})).concat(rows);
   }
   let done=0,ok=0;
   const total=rows.length;
@@ -439,16 +578,16 @@ async function sync(rebuild,single=null){
   if(!total)status.textContent='No eligible sources to sync. Check your saved selections.';
   else progress();
   for(const row of rows){
-   const label=one('span',row);
-   label.textContent='Syncing…';row.classList.remove('cc161-failed');
+   const label=row.dataset.doc?one('span',row):null;
+   if(label){label.textContent='Syncing…';row.classList.remove('cc161-failed')}
    try{
     const result=await api('ccat_sync_page',{detail:'1',url:row.dataset.url,doc:row.dataset.doc||'0',rebuild:rebuild?'1':'0'});
     if(!result.ok)throw Error(result.message);
-    label.textContent=result.message;ok++;
+    if(label)label.textContent=result.message;ok++;
    }catch(e){
-    label.textContent=e.message;row.classList.add('cc161-failed');
+    if(label){label.textContent=e.message;row.classList.add('cc161-failed')}
     const line=document.createElement('li');
-    line.textContent=(one('a',row)?.textContent||row.dataset.url)+' · '+e.message;
+    line.textContent=(label?one('a',row).textContent:row.dataset.url)+' · '+e.message;
     failed.append(line);errors.hidden=false;panel.classList.add('cc161-warning');
    }
    done++;progress();
@@ -457,7 +596,7 @@ async function sync(rebuild,single=null){
  }catch(e){
   meter.hidden=true;panel.classList.add('cc161-warning');
   status.textContent='Scan failed. '+e.message;
- }finally{set(false)}
+ }finally{lock(false)}
 }
 for(const button of many('[data-sync-doc]'))button.onclick=()=>sync(false,button.closest('li'));
 one('#ccat-sync').onclick=()=>sync(false);one('#ccat-rebuild').onclick=()=>sync(true);

@@ -22,7 +22,7 @@ function ccat12_remedy($code,$fallback) {
         'contact'=>['Missing action','chattycat','Review booking and contact settings'],
         'review','draft'=>['Draft or citation declined','ccat-testing','Compare evidence and review'],
         'time','limit'=>['Time or request budget','ccat-limits','Check limits'],
-        'empty'=>['No usable sources','ccat-coverage','Review source status and refresh'],
+        'empty'=>['No usable sources','ccat-knowledge','Review source status and refresh'],
         'unknown'=>['No confirmed match','ccat-testing','Check ranking or try a related term'],
         'provider','refusal'=>['Provider error or refusal','ccat-testing','Check model status and retry'],
         'missing'=>['Missing evidence','ccat-knowledge','Review the FAQ and approved pages'],
@@ -40,7 +40,7 @@ function ccat12_lab() {
     <div class="cat-row"><h2>Test a visitor question</h2><span class="cat-tag">Administrator only</span></div>
     <p>Check <strong>Conversation mode</strong> and <strong>Answer checks</strong> to see how the response was produced. <strong>Model timing</strong> shows the duration of each request.</p>
     <p>Use fictional questions. Keep personal details and secrets out. Search only is local. A live test uses the saved model and the daily allowance. Live tests are logged privately under Conversations → Test. No delivery, form or reservation is created.</p>
-    <p><?php echo (int)$stats['Searchable']; ?> searchable · <?php echo (int)$stats['Excluded']; ?> excluded. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-coverage')); ?>">Review coverage</a></p>
+    <p><?php echo (int)$stats['Searchable']; ?> searchable · <?php echo (int)$stats['Excluded']; ?> excluded. <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Review Knowledge Base</a></p>
     <form id="cc12-query"><input type="hidden" name="trial_session" value="<?php echo esc_attr(wp_generate_uuid4()); ?>">
     <label>Visitor question<textarea name="q" maxlength="1000" required rows="2" placeholder="What would a visitor ask?"></textarea></label>
     <div class="cat-grid">
@@ -123,7 +123,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
         }
         if(isset($GLOBALS['ccat_trace110']['documents']))$res['Google Docs']=$GLOBALS['ccat_trace110']['documents'];
         if($why && $direct){
-            $res['Page check']=!isset($rank['pages'][$why])?'Unavailable or excluded. Review Coverage.':
+            $res['Page check']=!isset($rank['pages'][$why])?'Unavailable or excluded. Review Knowledge Base.':
                 (in_array($why,array_column($sources,'page'),true)?'Full page included':($op==='run'?'In directory · no full page sent':'In directory · model selection runs only on a live test'));
         }
         $res['Approved directory']=implode("\n",array_map(static fn($row)=>$row['title'].' · '.$row['why'].' · '.round($row['score'],1).' · '.$row['url'],$rank['pages']));

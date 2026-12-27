@@ -25,23 +25,60 @@ function ccat_public_catalog() {
 function ccat13_lamp() {
     return '<span class="c13-dot" tabindex="0" role="img" aria-label="Checking availability"></span>';
 }
+function ccat250_status($row){
+    $tags=$row['tags'];
+    foreach(['Failed'=>'Failed','Pending'=>'Pending','Empty'=>'Empty','Review recommended'=>'Needs review','Stale'=>'Stale','Excluded'=>'Excluded'] as $tag=>$label)
+        if(in_array($tag,$tags,true))return $label;
+    return in_array('Searchable',$tags,true)?'Searchable':'Unavailable';
+}
+function ccat250_attention($row){
+    return in_array(ccat250_status($row),['Failed','Pending','Empty','Needs review','Stale','Unavailable'],true);
+}
 function ccat_catalog_rows($items,$children,$parent,$depth,&$seen,$selected,$states=[],$ancestors=[]) {
-    foreach ($children[$parent]??[] as $pid) {
-        if (isset($seen[$pid])) continue;
-        $seen[$pid]=true;
-        $row=$items[$pid]; $url=$row['url'];
-        $st=$states[$url]??[];
-        $ev=ccat18_event($pid);
-        $badge=$ev?(!isset($selected[$url])?'Manually excluded':$ev['status']):'';
-        $on=in_array('Searchable',$st['tags']??[],true);
+    $priority=get_option('ccat_search_options',[])['weights']??[];
+    $bot=ccat_bot_id();
+    foreach ($children[$parent]??[] as $key) {
+        if (isset($seen[$key])) continue;
+        $seen[$key]=true;
+        $row=$items[$key]; $url=$row['url'];$pid=(int)$key;
+        $st=$states[$url];$tags=$st['tags'];
+        $ev=$pid?ccat18_event($pid):null;
+        $badge=$ev?(isset(ccat16_policy()['bot'][ccat16_key($url,$pid)])?'Manually excluded':$ev['status']):'';
+        $on=in_array('Searchable',$tags,true);
         $msg=($on?'Available':'Unavailable').(empty($st['reason'])?'':' · '.$st['reason']);
+        $status=ccat250_status($st);
+        if(ccat250_attention($st))$tags[]='Needs attention';
+        $menu=$pid && !$ev && ccat16_post_ok($pid,$url);
+        $enabled=$menu && !empty(get_post_meta($bot,ccat20_image_key($url),true)['on']);
+        if($enabled)$tags[]='Menu images';
+        $choices=[0=>'Normal',1=>'High',-1=>'Low'];
+        $hash=md5($url);
         ?>
-        <div class="c13-row" data-id="<?php echo (int)$pid; ?>" data-chain="<?php echo esc_attr(implode(' ',$ancestors)); ?>" data-ready="<?php echo (int)$on; ?>" data-why="<?php echo esc_attr($msg); ?>" style="--level:<?php echo min(8,$depth); ?>">
-        <?php echo ccat13_lamp(); ?><label class="cat-page"<?php if(!empty($children[$pid])) echo ' title="This page only"'; ?>><input type="checkbox" data-page value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?><?php if($badge): ?> <em class="cc18-badge" data-status="<?php echo esc_attr($badge); ?>"><?php echo esc_html($badge); ?></em><?php endif; ?></span><small><?php echo esc_html(wp_parse_url($url,PHP_URL_PATH)); ?></small></label>
+        <div class="c13-row cc250-row" data-url="<?php echo esc_attr($url); ?>" data-id="<?php echo esc_attr($key); ?>" data-chain="<?php echo esc_attr(implode(' ',$ancestors)); ?>" data-ready="<?php echo (int)$on; ?>" data-why="<?php echo esc_attr($msg); ?>" data-flags="<?php echo esc_attr(implode('|',$tags)); ?>" style="--level:<?php echo min(8,$depth); ?>">
+        <?php echo ccat13_lamp(); ?><label class="cat-page"><input type="checkbox" data-page <?php if(!$pid)echo 'data-extra'; ?> value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?><?php if($badge): ?> <em class="cc18-badge" data-status="<?php echo esc_attr($badge); ?>"><?php echo esc_html($badge); ?></em><?php endif; ?><small><?php echo esc_html(wp_parse_url($url,PHP_URL_PATH)); ?></small></span></label>
+        <span class="cc250-pill" data-status="<?php echo esc_attr($status); ?>"><?php echo esc_html($status); ?></span>
         <label class="cc16-md"><input type="checkbox" data-md value="<?php echo esc_attr($url); ?>" <?php checked(ccat16_marked($url,$pid)); ?>> Markdown</label>
-        <?php if(!empty($children[$pid])): ?><span class="c13-kids"><button type="button" data-bulk="1">Select all children</button><button type="button" data-bulk="0">Clear all children</button></span><?php endif; ?></div>
+        <?php if($menu): ?><label class="cc16-md"><input type="checkbox" data-menu value="<?php echo esc_attr($url); ?>" <?php checked($enabled); ?>> Menu images</label><?php endif; ?>
+        <div class="cc250-buttons">
+        <?php if($on): ?><button type="button" class="button" data-peek>Preview</button><?php endif; ?>
+        <?php if(empty($st['new']) && (in_array('Selected',$tags,true) || isset(get_option('ccat16_sources',[])[$url]))): ?><button type="button" class="button" data-again><?php echo $status==='Failed'?'Retry':'Sync page'; ?></button><?php endif; ?>
+        <button type="button" class="button" aria-expanded="false" data-expand><?php echo empty($st['review'])?'Details':'Review'; ?></button></div>
+        <?php if(!empty($children[$key])): ?><span class="c13-kids"><button type="button" data-bulk="1">Select all children</button><button type="button" data-bulk="0">Clear all children</button></span><?php endif; ?>
+        <div class="cc12-preview" role="status"></div>
+        <div class="cc250-detail" hidden>
+        <div class="cat-row"><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($url); ?></a>
+        <?php if($enabled): ?><a href="#menu-<?php echo $hash; ?>">Review menu images</a><?php endif; ?></div>
+        <p><?php echo esc_html(implode(' · ',array_slice($st['tags'],1)).' · '.$st['sections'].' passages · '.$st['skip'].' skipped'); ?></p>
+        <?php if($st['reason']): ?><p class="cc12-note"><?php echo esc_html($st['reason']); ?></p><?php endif; ?>
+        <p><?php echo esc_html('Last success · '.$st['last'].' · Markdown · '.$st['public']); ?></p>
+        <?php if(!empty($st['review']) && array_filter($st['review'],static fn($r)=>!$r[2])): ?>
+        <label class="cat-toggle"><input type="checkbox" data-review-page> Select reviewable passages on this page</label>
+        <?php endif; ccat16_review_list($st,$url); ?>
+        <details><summary>Advanced · Page priority</summary>
+        <label>Priority <select data-priority="<?php echo $hash; ?>"><?php foreach($choices as $v=>$label)echo '<option value="'.$v.'" '.selected($priority[$hash]??0,$v,false).'>'.$label.'</option>'; ?></select></label>
+        </details></div></div>
         <?php
-        ccat_catalog_rows($items,$children,$pid,$depth+1,$seen,$selected,$states,array_merge($ancestors,[$pid]));
+        ccat_catalog_rows($items,$children,$key,$depth+1,$seen,$selected,$states,array_merge($ancestors,[$key]));
     }
 }
 function ccat_doc_row($key,$url,$row) {
@@ -57,53 +94,107 @@ function ccat_doc_row($key,$url,$row) {
 function ccat_library_page() {
     ccat_head('Knowledge Base','ccat-knowledge');
     $id=ccat_bot_id(); $c=ccat_site_config(); $pages=ccat_pages($id); $selected=array_flip($pages);
-    $catalog=ccat_public_catalog();
-    $docs=ccat_docs($id,false);
-    $active=ccat_docs($id);
-    // General settings may store an empty page list before the first library save.
+    [$states,$counts,$catalog,$scan]=ccat12_inventory($id);
+    $docs=ccat_docs($id,false);$active=ccat_docs($id);
     $initial=!$pages && !metadata_exists('post',$id,'_ccat_page_ids');
-    if ($initial) foreach ($catalog as $group) foreach ($group['items'] as $item) $selected[$item['url']]=true;
-    $policy=ccat16_policy();
-    foreach($catalog as $group)foreach($group['items'] as $pid=>$row)if(!isset($policy['bot'][ccat16_key($row['url'],$pid)]))$selected[$row['url']]=true;
-    $known=[];[$states]=ccat12_inventory($id);
-    echo '<div id="cc161-summary">';ccat16_summary($states);echo '</div>';
+    $policy=ccat16_policy();$options=get_option('ccat_search_options',[]);
+    $choices=[0=>'Normal',1=>'High',-1=>'Low'];
+    $counts['Menu images']=0;
+    $groups=$catalog;$known=[];
+    foreach($states as $url=>$row){
+        $pid=$row['pid'];$known[$url]=$pid;
+        if($pid){
+            // Newly discovered pages are preselected until the first save or sync.
+            // Report these as pending only in the editor. They are not chat evidence yet.
+            if(!isset($selected[$url]) && !isset($policy['bot'][ccat16_key($url,$pid)])){
+                $selected[$url]=true;
+                if(!ccat18_reason($pid) && ccat16_post_ok($pid,$url)){
+                    $states[$url]['tags']=['Discovered','Selected','Pending'];
+                    $states[$url]['reason']='New page · Save changes or run Sync Now';
+                    $counts['Excluded']--;$counts['Pending']++;
+                }else{
+                    // Retain the selection rule for held events and restricted posts.
+                    // Selecting a page never bypasses the actual visibility checks.
+                    $states[$url]['tags'][]='Selected';
+                    $states[$url]['reason']=ccat18_reason($pid)?:'Unavailable until page access allows a refresh';
+                }
+                $states[$url]['new']=true;
+                $counts['Selected']++;
+            }
+            if(!empty(get_post_meta($id,ccat20_image_key($url),true)['on']))$counts['Menu images']++;
+        }else{
+            $groups['cc250_urls']['label']='Additional URLs and sitemap';
+            $groups['cc250_urls']['items']['u'.md5($url)]=['url'=>$url,'title'=>$row['title']?:$url,'parent'=>0];
+        }
+    }
+    $counts['Needs attention']=count(array_filter($states,'ccat250_attention'));
     ?>
-    <p>Check which passages are searchable, review skipped pages and adjust priorities in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-coverage')); ?>">Coverage</a>.</p>
-    <p><a href="<?php echo esc_url(admin_url('admin.php?page=ccat-corrections')); ?>">Custom Corrections</a> · Review the answers saved for this site.</p>
-    <?php ccat20_menu_panel($id,$pages);ccat18_panel($catalog); ?>
+    <section class="cat-card cc250-top">
+    <div class="cat-row"><h2>Website content</h2><div><button class="button" type="button" id="ccat-rebuild">Rebuild from scratch</button> <button class="button button-primary" type="button" id="ccat-sync">Sync Now</button></div></div>
+    <div id="cc161-summary">
+    <div class="cc12-counts"><?php foreach(['Discovered','Selected','Searchable','Pending','Failed','Needs attention'] as $k) echo '<button type="button" data-count="'.esc_attr($k).'" aria-pressed="'.($k==='Discovered'?'true':'false').'"><strong>'.(int)$counts[$k].'</strong>'.esc_html($k==='Discovered'?'All pages':$k).'</button>'; ?></div>
+    <?php $last=get_option('ccat16_refresh',[]);if($last): ?>
+    <p><?php echo esc_html('Last scan · '.ccat_at($last['at']).' · '.$last['new'].' new · '.$last['updated'].' updates queued · '.$last['removed'].' removed'); ?></p>
+    <?php endif; ?></div>
+    <details><summary>How status and syncing work</summary>
+    <p>Counts can overlap. New preselected pages appear as pending until the first sync. Searchable means at least one usable passage, including the last good copy. Needs attention includes pending, stale, empty, failed, unavailable and reviewable pages. Preview shows what the bot can read. Protected values stay hidden.</p>
+    <p>Sync Now checks new content and refreshes saved pages and documents. Save selection changes first. Failed website refreshes keep the last copy. A failed Google Doc is excluded until it syncs again. Rebuild clears each copy before fetching it.</p>
+    <p><?php echo esc_html(empty($scan['sitemap'])?'Sitemap not verified.':('Sitemap · '.count($scan['urls']).' URLs'.(!empty($scan['partial'])?' · Partial scan. '.($scan['reason']??'A scan limit was reached.'):' · Checked '.ccat_at($scan['checked'])))); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=chattycat&section=advanced')); ?>">Crawler diagnostics</a></p></details>
+        <div id="cc161-progress" class="cc161-notice" hidden>
+        <div class="cat-row"><strong id="ccat-progress" role="status"></strong><span id="cc161-percent"></span></div>
+        <progress id="cc161-meter" aria-label="Source refresh progress"></progress>
+        <details id="cc161-failures" hidden><summary>Sources needing attention</summary><ul></ul></details>
+    </div>
+    </section>
     <form method="post" id="ccat-library" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_library'); ?>
     <input type="hidden" name="action" value="ccat_library"><input type="hidden" name="selection" id="cat-selection">
+    <input type="hidden" name="md_selection" id="cc16-selection"><input type="hidden" name="row_changes" id="cc250-changes"><input type="hidden" name="extra_choices" id="cc250-extra">
     <section class="cat-card">
-    <div class="cat-row"><div><h2>Website content</h2><p><?php echo $initial?'All eligible public pages and posts are preselected. Review them before saving.':'New public content is checked automatically. Clear a checkbox to exclude it from future refreshes.'; ?></p></div><button type="button" class="button" id="cat-scan">Scan all pages</button></div>
-    <div class="cat-row cat-tools"><input type="search" id="cat-search" aria-label="Filter available pages" placeholder="Find a page by title or path"><label><?php echo ccat13_lamp(); ?> <input type="checkbox" id="cat-all"> Select all</label><button type="button" class="button" data-bulk="0">Clear all</button><button type="button" class="button" id="c13-undo" disabled>Undo</button><button type="submit" class="button button-primary">Save changes</button><b id="cat-total" aria-live="polite"></b></div>
-    <div class="c13-guide"><span><i class="c13-dot" data-lit="green"></i> Available</span><span><i class="c13-dot" data-lit="orange"></i> Partly available</span><span><i class="c13-dot" data-lit="red"></i> Unavailable</span><span>Lights show saved availability. Checkboxes change the next save. Select a parent alone or use the children buttons.</span></div>
+    <div class="cat-row"><h2>Pages and posts</h2><div><button type="button" class="button" id="cat-scan">Scan all pages</button> <button type="submit" class="button button-primary">Save changes</button></div></div>
+    <p><?php echo $initial?'Eligible public pages and posts start selected. Review them before saving.':'The first checkbox controls chatbot access. Lights show saved availability.'; ?> Markdown controls public eligibility. <a href="<?php echo esc_url(admin_url('admin.php?page=chattycat&section=advanced')); ?>">Publishing settings</a></p>
+    <div class="cat-row cat-tools"><input type="search" id="cat-search" aria-label="Filter available pages" placeholder="Find a page by title or path">
+    <select id="cc250-filter" aria-label="Filter by saved status"><?php foreach($counts as $k=>$n)echo '<option value="'.esc_attr($k).'">'.esc_html($k==='Discovered'?'All statuses':$k).'</option>'; ?></select>
+    <b id="cat-total" aria-live="polite"></b></div>
+    <div class="cat-row cc250-tools"><label><?php echo ccat13_lamp(); ?> <input type="checkbox" id="cat-all"> Select all</label><button type="button" class="button" data-bulk="0">Clear all</button><button type="button" class="button" id="c13-undo" disabled>Undo</button>
+    <button type="button" class="button" data-md-bulk="1">Select all Markdown</button><button type="button" class="button" data-md-bulk="0">Clear Markdown</button></div>
+    <p class="cat-help">Bulk controls affect filtered rows. Menu image recognition uses up to eight paid requests per page for new or changed images. Recognized names stay private.</p>
     <p id="c13-dirty" role="status"></p>
-    <div class="cat-row"><b>Use in chatbot</b><span>First checkbox in each row</span><b>Include in public Markdown</b>
-    <button type="button" class="button" data-md-bulk="1">Select all Markdown</button>
-    <button type="button" class="button" data-md-bulk="0">Clear Markdown</button></div>
-    <input type="hidden" name="md_selection" id="cc16-selection">
+        <div class="cc161-tools" id="cc161-tools" hidden>
+        <label><input type="checkbox" id="cc161-all"> Select all matching passages</label>
+        <span id="cc161-selected" role="status"></span>
+        <button class="button" type="button" data-batch="skip" disabled>Save and skip selected</button>
+        <button class="button button-primary" type="button" data-batch="keep" disabled>Save and add selected for bot</button>
+        <small>Adding passages refreshes each affected page. Only selected matching passages are saved.</small>
+    </div>
+    <div id="cc161-result" class="cc161-notice" role="status" hidden></div>
     <div id="cat-catalog">
     <?php ccat181_filters($catalog); ?>
-    <?php foreach ($catalog as $key=>$group):
+    <p id="cc250-empty" hidden>No pages match. Try another status or search term.</p>
+        <?php foreach ($groups as $key=>$group):
         $items=$group['items']; $children=$seen=[];
         foreach ($items as $pid=>$item) {
             $children[isset($items[$item['parent']])?$item['parent']:0][]=$pid;
             $known[$item['url']]=$pid;
         }
         ?>
-        <details class="cat-type" <?php echo $key==='page'?'open':''; ?>>
+        <details class="cat-type" data-type="<?php echo esc_attr($key); ?>" <?php echo $key==='page'?'open':''; ?>>
             <summary><?php echo esc_html($group['label']); ?> <small><?php echo count($items); ?></small> <span class="c13-group"><?php echo ccat13_lamp(); ?><span data-tally></span> <button type="button" data-bulk="1">Select all</button><button type="button" data-bulk="0">Clear all</button></span></summary>
             <div class="c13-row c13-parent"><?php echo ccat13_lamp(); ?><label class="cat-select"><input type="checkbox" data-group> Select all <?php echo esc_html(strtolower($group['label'])); ?></label></div>
             <?php ccat_catalog_rows($items,$children,0,0,$seen,$selected,$states); ?>
         </details>
     <?php endforeach; ?>
     </div>
-    <p class="cat-help">Bulk actions apply to search results. Publishing online is controlled in AI Visibility. Security and visibility checks still apply.</p>
-    <details><summary>Additional URLs on this website</summary><p>Use one public HTTPS address per line for pages outside the WordPress list.</p>
-    <div id="cc161-extra-controls"><?php ccat16_extra_controls($id,$known); ?></div>
-    <textarea rows="3" id="c13-extra" name="extra" aria-label="Additional URLs"><?php echo esc_textarea(implode("\n",array_diff($pages,array_keys($known)))); ?></textarea>
+    <details><summary>Add a website address</summary><p>Use one public HTTPS address per line for new pages outside the WordPress list.</p>
+    <textarea rows="3" id="c13-extra" name="extra" aria-label="Additional URLs"></textarea>
     <?php foreach(array_diff((array)get_post_meta($id,'_ccat_removed_extras',true),$pages,array_keys($known)) as $oldurl): ?><p><button type="button" class="button" data-restore="<?php echo esc_attr($oldurl); ?>">Restore URL</button> <?php echo esc_html($oldurl); ?></p><?php endforeach; ?></details>
+    <details><summary>Advanced · Page priorities</summary>
+    <p>Set a page's priority under Details or Review. Low priority pages remain searchable. Save changes to apply these preferences.</p>
+    <div class="cat-grid"><?php foreach($catalog as $type=>$group)ccat_select('types['.$type.']',$group['label'],$options['types'][$type]??0,$choices); ?></div>
+    <label>Topics · one topic and preferred path prefix per line<textarea name="topics" rows="3" maxlength="3000" placeholder="reservations | /book-online/"><?php echo esc_textarea($options['topics']??''); ?></textarea></label></details>
+        <details><summary>Import site-specific review decisions</summary><p>Only matching website passages can change. This does not publish Markdown.</p>
+    <input type="file" id="cc16-import" accept=".json"><button type="button" class="button" id="cc16-apply">Apply matching decisions</button></details>
+    <input type="hidden" name="cc250_priorities" value="1">
     </section>
     <section class="cat-card" id="cat-docs">
         <input type="hidden" name="docs_present" value="1">
@@ -116,8 +207,14 @@ function ccat_library_page() {
         <p id="cat-doc-help">Add up to 20 single-tab documents, each up to 256 KiB of text. Start FAQ lines with Q: and A: and keep conditions with the answer. Save changes, then use Sync now to refresh the copy. Check private Answer diagnostics for actual coverage per question.</p>
         <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs before website pages','website'=>'Website pages before Google Docs']); ?>
         <p>Approved FAQs always come first. Enabled documents follow the automatic refresh schedule below.</p>
+    <ul id="ccat-source-status">
+    <?php foreach ($active as $url=>$row): $state=get_post_meta($id,ccat_doc_key($url),true); ?>
+    <li data-doc="1" data-url="<?php echo esc_attr($url); ?>"><div><small>Google Doc</small><br><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($row['label']?:$url); ?></a></div>
+    <span><?php echo esc_html(ccat_source_status(is_array($state)?$state:[])); ?></span><button type="button" class="button" data-sync-doc>Sync now</button></li>
+    <?php endforeach; ?></ul>
     </section>
     <section class="cat-card"><h2>Answers and instructions</h2>
+    <p><a href="<?php echo esc_url(admin_url('admin.php?page=ccat-corrections')); ?>">Custom Corrections</a> · Review answers saved for this site.</p>
     <label>Approved FAQs and corrections<textarea name="faq" rows="7"><?php echo esc_textarea(get_post_field('post_content',$id,'raw')); ?></textarea></label>
     <p>Write one complete, conversational answer per line. These take priority over website text.</p>
     <label>Bot instructions<textarea name="ccat_instructions" rows="4"><?php echo esc_textarea(get_post_meta($id,'_ccat_instructions',true)); ?></textarea></label></section>
@@ -125,23 +222,46 @@ function ccat_library_page() {
     <?php ccat_clock_fields('sync','sync',['manual'=>'Manual only','daily'=>'Daily','weekly'=>'Weekly','monthly'=>'Monthly'],$c); ?>
     <p><?php $next=wp_next_scheduled('ccat_schedule_sources'); echo esc_html($next?'Next refresh · '.ccat_at($next).' · '.ccat_zone()->getName():'Manual refresh only'); ?></p></section>
     <div class="cat-actions"><button class="button button-primary" type="submit">Save knowledge base</button><span>New pages and enabled documents sync after saving.</span></div></form>
-    <section class="cat-card"><div class="cat-row"><h2>Saved sources · <?php echo count($pages)+count($active); ?></h2>
-    <div><button class="button" type="button" id="ccat-sync">Sync Now</button> <button class="button" type="button" id="ccat-rebuild">Rebuild from scratch</button></div></div>
-    <p>Sync Now scans for new content and refreshes saved selections. Save checkbox changes first. Failed website refreshes keep the last copy. A failed Google Doc is excluded until it syncs again. Rebuild clears each copy before fetching it.</p>
-    <div id="cc161-progress" class="cc161-notice" hidden>
-        <div class="cat-row"><strong id="ccat-progress" role="status"></strong><span id="cc161-percent"></span></div>
-        <progress id="cc161-meter" aria-label="Source refresh progress"></progress>
-        <details id="cc161-failures" hidden><summary>Sources needing attention</summary><ul></ul></details>
-    </div>
-    <ul id="ccat-source-status">
-    <?php foreach ($active as $url=>$row): $state=get_post_meta($id,ccat_doc_key($url),true); ?>
-    <li data-doc="1" data-url="<?php echo esc_attr($url); ?>"><div><small>Google Doc</small><br><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($row['label']?:$url); ?></a></div>
-    <span><?php echo esc_html(ccat_source_status(is_array($state)?$state:[])); ?></span><button type="button" class="button" data-sync-doc>Sync now</button></li>
-    <?php endforeach; ?>
-    <?php foreach ($pages as $url): $state=get_post_meta($id,ccat_source_key($url),true); ?>
-    <li data-url="<?php echo esc_attr($url); ?>"><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener"><?php echo esc_html($url); ?></a><span><?php echo esc_html(ccat_source_status(is_array($state)?$state:[])); ?></span><button type="button" class="button" data-remove-page>Remove from Knowledge Base</button></li>
-    <?php endforeach; ?></ul></section></div>
+    <?php ccat20_menu_panel($id,$pages);ccat18_panel($catalog); ?>
+    <section class="cat-card" id="cc250-downloads"><h2>Downloads</h2>
+    <p>The private knowledge base includes FAQs and active document text. Keep it internal. Public Markdown includes verified website text and any approved business summary.</p>
+    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+    <?php wp_nonce_field('ccat_visibility'); ?><input type="hidden" name="action" value="ccat_visibility">
+    <button type="submit" class="button" name="operation" value="private">Download private knowledge base</button>
+    <button type="submit" class="button" name="operation" value="public">Download public Markdown</button>
+    </form></section></div>
     <?php
+}
+// Row deltas fit in one JSON field even on large sites.
+function ccat250_apply_changes($id,$changes,$data,$known,$groups){
+    $options=get_option('ccat_search_options',[]);
+    if(!empty($data['cc250_priorities'])){
+        foreach((array)($data['types']??[]) as $type=>$v){
+            if(!isset($groups[$type]))continue;
+            if(in_array($v,['1','-1'],true))$options['types'][$type]=(int)$v;
+            elseif($v==='0')unset($options['types'][$type]);
+        }
+        $options['topics']=wp_html_excerpt(sanitize_textarea_field($data['topics']??''),3000);
+    }
+    $queue=[];
+    foreach($changes as $url=>$change){
+        if(!is_array($change) || !is_string($url) || !ccat_valid_source($url,ccat_origin()))continue;
+        if(isset($change['priority'])){
+            if(in_array($change['priority'],['1','-1'],true))$options['weights'][md5($url)]=(int)$change['priority'];
+            elseif($change['priority']==='0')unset($options['weights'][md5($url)]);
+        }
+        if(!isset($change['menu'],$known[$url]))continue;
+        $key=ccat20_image_key($url);$record=get_post_meta($id,$key,true);
+        if($change['menu']===false){
+            foreach(array_keys($record['images']??[]) as $src)wp_clear_scheduled_hook('ccat20_read_image',[$id,$url,$src]);
+            delete_post_meta($id,$key);
+        }elseif($change['menu']===true && empty($record['on']) && ccat20_images_ok($id,$url)){
+            update_post_meta($id,$key,['on'=>true,'images'=>[]]);
+            $queue[]=$url;
+        }
+    }
+    if($queue)ccat16_schedule($id,$queue);
+    update_option('ccat_search_options',$options,false);
 }
 add_action('admin_post_ccat_library',function(){
     if (!current_user_can('manage_options')) wp_die('Administrator access required.');
@@ -155,8 +275,14 @@ add_action('admin_post_ccat_library',function(){
     $urls=json_decode($d['selection']??'',true);
     if (!$id || !is_array($urls)) wp_die('Reload the library to scan the website before saving.');
     $known=[];
-    foreach (ccat_public_catalog() as $group) foreach ($group['items'] as $pid=>$row) $known[$row['url']]=$pid;
+    $changes=json_decode($d['row_changes']??'{}',true);
+    if(!is_array($changes))wp_die('Reload the library before saving page changes.');
+    $groups=ccat_public_catalog();
+    foreach ($groups as $group) foreach ($group['items'] as $pid=>$row) $known[$row['url']]=$pid;
     foreach ($urls as $url) if (!is_string($url) || !isset($known[$url])) wp_die('The website changed. Scan the pages again.');
+    $extraChoices=json_decode($d['extra_choices']??'[]',true);
+    if(!is_array($extraChoices))wp_die('Reload the page before saving URL choices.');
+    foreach($extraChoices as $url)if(is_string($url))$urls[]=$url;
     foreach (preg_split('/\R/',$d['extra']??'') as $line) if ($url=trim($line)) $urls[]=$url;
     $urls=array_values(array_unique($urls));
     foreach ($urls as $url) {
@@ -178,8 +304,11 @@ add_action('admin_post_ccat_library',function(){
     update_post_meta($id,'_ccat_instructions',wp_slash(sanitize_textarea_field($d['ccat_instructions']??'')));
     update_post_meta($id,'_ccat_removed_extras',wp_slash(array_values(array_unique($removedExtras))));
     $policy=ccat16_policy();
-    $policy['extras']=array_values(array_diff($urls,array_keys($known)));
-    $extra=array_unique(array_merge(array_keys(get_option('ccat16_sources',[])),$old,$policy['extras']));
+    $scanned=get_option('ccat_discovery',[])['urls']??[];
+    // A manually entered URL can remain public Markdown after chat access is cleared.
+    $publicOnly=array_intersect($policy['extras'],array_keys(array_filter((array)$md)));
+    $policy['extras']=array_values(array_unique(array_merge($publicOnly,array_diff($urls,array_keys($known),array_diff($scanned,$policy['extras'])))));
+    $extra=array_unique(array_merge(array_keys(get_option('ccat16_sources',[])),$old,$policy['extras'],array_intersect($scanned,array_keys((array)$md))));
     foreach($known+array_fill_keys($extra,0) as $url=>$pid){
         $key=ccat16_key($url,$pid);
         if(in_array($url,$urls,true))unset($policy['bot'][$key]);else $policy['bot'][$key]=true;
@@ -191,6 +320,7 @@ add_action('admin_post_ccat_library',function(){
     }
     update_option('ccat_local_config',$c,false);
     ccat16_scan(false);
+    ccat250_apply_changes($id,$changes,$d,$known,$groups);
     ccat_plan_changes($prior,$c);
     wp_safe_redirect(admin_url('admin.php?page=ccat-knowledge&saved=1'));
     exit;

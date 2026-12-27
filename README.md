@@ -16,7 +16,7 @@ OpenAI charges for applicable usage. ChattyCat stores conversations locally and 
 
 Filter Website content by event status. If dates need review, open Event settings, preview the fields and save the corrected mapping first. Previously indexed copies with unreadable dates stay on hold, unavailable to chat or public Markdown. To clear those copies, review the saved mapping, check the confirmation box and save. A privacy change or a verified expiration still removes unavailable content automatically.
 
-Include exceptions and closures alongside your regular schedule. Check how the assistant handles the current week, overlapping events and follow-up questions about dates. Ordinary website refreshes keep the last good copy on timeout. Check Saved sources for progress.
+Include exceptions and closures alongside your regular schedule. Check how the assistant handles the current week, overlapping events and follow-up questions about dates. Ordinary website refreshes keep the last good copy on timeout. Check the progress bar in Knowledge Base.
 
 In Knowledge Base → Event settings, review the detected event post types and preview dates. Choose custom date and time fields, formats or a timezone when needed. The default uses the WordPress timezone. Auto recognizes common event fields, JetEngine companion fields, repeated start/end values and bounded weekly rules with explicit weekdays. A WordPress publish date never substitutes for an event date. Missing or invalid dates require review. Use separate occurrences for complex exceptions.
 
@@ -26,9 +26,13 @@ Enable both the public calendar page and the relevant event posts. Sync Now refr
 
 Run **Knowledge Base → Sync Now** after upgrading. Discovery checks eligible published content and same-site sitemap URLs. The progress bar shows processed sources, the successful sync count and failures. Scheduled sites also queue discovery on publication or edits. Manual-only sites discover additions during Sync Now. Previously excluded pages stay excluded.
 
-**Coverage → Review recommended** shows passages that deserve a second look. In **Page priorities**, select passages, a whole page or all matching recommendations. Saving additions syncs the affected pages once each. Protected text stays blocked. Review decisions apply to chatbot retrieval.
+Use **Knowledge Base → Needs attention** to find pages with missing or stale content and passages that need a decision. Preview the available text, retry a sync or open **Review** for the reason behind each flag. Filter by **Review recommended** to select passages in bulk. Adding passages refreshes affected pages. Protected text stays blocked. Look under **Advanced** for priorities.
 
-**AI Visibility** offers a separate download of verified public website text. Use the Markdown checkboxes in Knowledge Base to exclude pages. Enabled Google Docs and private FAQs stay out of the public copy. Online Markdown and the optional llms.txt index start off. Existing limited publications require an explicit choice to expand automatically. Keep one index provider. Search engine rankings and citations are never guaranteed.
+The first checkbox controls chatbot access. **Markdown** controls public eligibility separately. To read menu images on multiple pages, check **Menu images** beside each approved menu and save. New and changed images can use up to eight paid requests per page per sync. Review the recognized item names before relying on them.
+
+Find both downloads in **Knowledge Base → Downloads**. Keep the private knowledge export internal. **Settings → Advanced Settings** contains publication controls, crawler checks, request counts and previews. Publishing starts disabled. Existing exclusions and index providers are respected.
+
+For an optional business summary in `llms.txt`, write a draft or select verified website pages and click **Generate draft**. Each generation uses one paid request and accepts up to 64 KiB of complete public pages. Private Google Docs, instructions, FAQs and chats are excluded. Review the suggestion, edit the wording, and preview the index. **Save draft** keeps the text private. **Approve summary** updates the public index if ChattyCat already publishes it. Approval never switches on publishing. Routine syncs refresh the page directory and preserve approved wording. Review the summary when the business changes.
 
 ## How answers work
 
@@ -70,6 +74,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.5.0** unifies Knowledge Base and Coverage, moves public publishing to Advanced Settings, and adds optional AI-assisted, editable business summaries for `llms.txt`.
 - **2.4.2** displays translatable typing messages while chat loads. The chat opens as soon as it is ready. Visitors who prefer reduced motion see static text.
 - **2.4.1** improves recognition of public links and venue descriptions. Coverage shows what the assistant can read and explains individual passage decisions.
 - **2.4.0** uses AI-led answers on every site, including upgrades. Core security, site guidance, conversations and source selections remain in place.

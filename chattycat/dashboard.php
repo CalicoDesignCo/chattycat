@@ -6,14 +6,15 @@ function ccat_verify_admin() {
 }
 add_action('admin_enqueue_scripts',function(){
     $page=$_GET['page']??'';
-    if (!in_array($page,['chattycat','ccat-knowledge','ccat-gaps','ccat-stats','ccat-visibility','ccat-inbox','ccat-security','ccat-coverage','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
-    if ($page==='chattycat') {
+    if (!in_array($page,['chattycat','ccat-knowledge','ccat-gaps','ccat-stats','ccat-inbox','ccat-security','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
+    if ($page==='chattycat' && ($_GET['section']??'')!=='advanced') {
         wp_enqueue_media();
         wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
     }
     wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION);
-    if(in_array($page,['ccat-testing','ccat-coverage','ccat-limits'],true)) wp_enqueue_script('ccat-workbench',plugins_url('workbench.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    if(in_array($page,['ccat-testing','ccat-limits'],true)) wp_enqueue_script('ccat-workbench',plugins_url('workbench.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
     wp_enqueue_script('ccat-studio',plugins_url('studio.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    if($page==='chattycat' && ($_GET['section']??'')==='advanced')wp_enqueue_script('ccat-summary',plugins_url('summary.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
     wp_enqueue_script('ccat-admin',plugins_url('admin.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
 });
 function ccat_head($title,$page) {
@@ -22,7 +23,7 @@ function ccat_head($title,$page) {
     $status=$c['preview']?'Private preview':($c['enabled']?'Public chat':'Chat off');
     echo '<div class="wrap cat-dash" data-nonce="'.esc_attr(wp_create_nonce('ccat_panel')).'"><div class="cat-mast"><div class="cat-brand"><span class="dashicons dashicons-format-chat"></span> ChattyCat</div><span class="cat-state">'.esc_html($status).'</span></div>';
     echo '<h1>'.esc_html($title).'</h1><nav class="cat-nav" aria-label="ChattyCat">';
-    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-coverage'=>'Coverage','ccat-corrections'=>'Custom Corrections','ccat-testing'=>'Testing','ccat-limits'=>'Performance & Limits','ccat-visibility'=>'AI Visibility','ccat-inbox'=>'Conversations','ccat-gaps'=>'Information Gaps','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
+    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-corrections'=>'Custom Corrections','ccat-testing'=>'Testing','ccat-limits'=>'Performance & Limits','ccat-inbox'=>'Conversations','ccat-gaps'=>'Information Gaps','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
         echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
     echo '</nav>';
     if(!empty($_GET['cleared']))echo '<div class="notice notice-success inline"><p>Operation completed for this site.</p></div>';
@@ -52,11 +53,18 @@ function ccat_settings_page() {
     $c=ccat_site_config(); $id=ccat_bot_id();
     if (!$id) wp_die('Reactivate ChattyCat to restore the local bot.');
     $ready=ccat_token()!=='';
+    $advanced=($_GET['section']??'')==='advanced';
+    $tabs=['general'=>'General','actions'=>'Booking &amp; Actions','design'=>'Design','copy'=>'Widget text','email'=>'QA email','guardrails'=>'Guardrails','privacy'=>'Privacy','templates'=>'Templates'];
+    echo '<div class="cat-tabs">';
+    foreach($tabs as $key=>$label){
+        echo $advanced?'<a href="'.esc_url(admin_url('admin.php?page=chattycat#'.$key)).'">'.$label.'</a>':'<button type="button" data-tab="'.$key.'">'.$label.'</button>';
+    }
+    echo '<a '.($advanced?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page=chattycat&section=advanced')).'">Advanced Settings</a></div>';
+    if($advanced){ccat_visibility_page();return;}
     ?>
     <form id="ccat-config" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('ccat_save'); ?>
     <input type="hidden" name="action" value="ccat_save"><input type="hidden" name="dashboard" value="1">
-    <div class="cat-tabs"><?php foreach (['general'=>'General','actions'=>'Booking &amp; Actions','design'=>'Design','copy'=>'Widget text','email'=>'QA email','guardrails'=>'Guardrails','privacy'=>'Privacy','templates'=>'Templates'] as $key=>$label) echo '<button type="button" data-tab="'.$key.'">'.$label.'</button>'; ?></div>
     <?php ccat_guard_panel($c); ?>
     <div data-panel="general"><section class="cat-card"><h2>Site and visibility</h2>
     <div class="cat-grid"><?php

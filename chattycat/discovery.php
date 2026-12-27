@@ -172,15 +172,3 @@ add_action('wp_ajax_ccat16_discover',function(){
     ccat_verify_admin();
     wp_send_json_success(ccat16_scan(true,false));
 });
-
-function ccat16_summary($states){
-    $r=get_option('ccat16_refresh');
-    if(!$r)return;
-    $failed=count(array_filter($states,static fn($s)=>in_array('Failed',$s['tags'],true)));
-    echo '<section class="cat-card"><h2>Last scan · '.esc_html(ccat_at($r['at'])).'</h2><p>'.(int)$r['new'].' new · '.(int)$r['updated'].' updates queued · '.(int)$r['removed'].' removed · '.(int)$r['excluded'].' excluded · '.$failed.' failed</p></section>';
-}
-function ccat16_extra_controls($id,$known){
-    foreach(array_diff(ccat16_all($id),array_keys($known)) as $url){
-        echo '<label class="cat-toggle"><input type="checkbox" data-md value="'.esc_attr($url).'" '.checked(ccat16_marked($url,0),true,false).'> Markdown · '.esc_html($url).'</label>';
-    }
-}
