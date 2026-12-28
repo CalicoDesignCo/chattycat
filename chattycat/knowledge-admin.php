@@ -119,6 +119,9 @@ function ccat_doc_row($key,$url,$row) {
 }
 function ccat_library_page() {
     ccat_head('Knowledge Base','ccat-knowledge');
+    $links=($_GET['view']??'')==='links';
+    ccat280_nav($links);
+    if($links){ccat280_screen(ccat_bot_id());return;}
     $id=ccat_bot_id(); $c=ccat_site_config(); $pages=ccat_pages($id); $selected=array_flip($pages);
     [$states,$counts,$catalog,$scan]=ccat12_inventory($id);
     $docs=ccat_docs($id,false);$active=ccat_docs($id);

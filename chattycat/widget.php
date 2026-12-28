@@ -67,7 +67,7 @@ font:var(--cc-handoff-weight) var(--cc-handoff-size)/1.35 var(--cc-handoff-face)
 #log .handoff:hover{background:var(--cc-handoff_hover);color:var(--cc-handoff_hover_text)}
 #log .handoff:focus-visible{outline:2px solid var(--cc-handoff_focus);outline-offset:2px}
 </style></head>
-<body data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
+<body data-approved="<?php echo esc_attr(wp_json_encode(ccat280_active($bot->ID))); ?>" data-routes="<?php echo esc_attr(wp_json_encode(ccat_action_routes($cfg))); ?>" data-guard="<?php echo esc_attr(wp_json_encode(ccat_guard_rules())); ?>" data-words="<?php echo esc_attr(wp_json_encode($words)); ?>" data-welcome="<?php echo esc_attr($cfg['welcome']); ?>" style="<?php echo esc_attr(ccat_skin($cfg)); ?>" data-origin="<?php echo esc_attr(get_post_meta($bot->ID,'_ccat_origin',true)); ?>">
 <?php if(!empty($c13_test)): ?>
 <div id="c13-test" data-grant="<?php echo esc_attr($c13_test['id']); ?>" data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-nonce="<?php echo esc_attr(wp_create_nonce('ccat_panel')); ?>" style="padding:6px;background:#fff2d5;color:#633a03;font:12px/1.5 system-ui;border-radius:6px">
 <strong>Test mode · AI-led</strong> <time></time><br>

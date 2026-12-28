@@ -35,13 +35,14 @@ function ccat_pages($id) {
 function ccat_source_key($url) {
     return '_ccat_source_'.hash('sha256',$url);
 }
-function ccat_page_text($html,&$calendar=null,&$button=null,&$images=null) {
+function ccat_page_text($html,&$calendar=null,&$button=null,&$images=null,&$anchors=null) {
     if (!class_exists('DOMDocument')) throw new RuntimeException('Enable the PHP DOM extension on this site.');
     $dom = new DOMDocument();
     if (!$html || !@$dom->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
         throw new RuntimeException('Page could not be read.');
     }
     $xpath = new DOMXPath($dom);
+    if(is_array($anchors))$anchors=ccat280_anchors($xpath);
     $button='';
     // Remember a known public navigation label only, never its external URL.
     foreach($xpath->query('//a[@href and (ancestor::header or ancestor::nav or ancestor::*[@data-elementor-type="header"])]') as $a){
@@ -65,6 +66,8 @@ function ccat_page_text($html,&$calendar=null,&$button=null,&$images=null) {
     $calendar=str_contains($html,'jet-calendar-grid')?ccat18_calendar($xpath,$root):[];
     foreach ($xpath->query('.//a[@href]', $root) as $link) {
         $href = $link->getAttribute('href');
+        // Preserve the visible link text, without adding navigation URLs to the page index.
+        if(is_array($anchors) && ccat280_url(trim($href)))continue;
         if (preg_match('~^(https?://|/(?!/)|tel:|mailto:)~i',$href)) $link->appendChild($dom->createTextNode(' ('.$href.') '));
     }
     // Ignore HTML source line wrapping. Only block boundaries should split evidence.
@@ -141,7 +144,8 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null,$attempt=0) {
         }
         $opt=get_post_meta($id,ccat20_image_key($url),true);
         $images=!empty($opt['on']) && ccat20_images_ok($id,$url)?[]:null;
-        $state['text'] = ccat_page_text($body,$calendar,$button,$images);
+        $anchors=in_array($url,ccat_pages($id),true)?[]:null;
+        $state['text'] = ccat_page_text($body,$calendar,$button,$images,$anchors);
         unset($state['menu_images']);
         if(is_array($images))$state['menu_images']=$images;
         $state['booking_button']=$button;
@@ -154,6 +158,8 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null,$attempt=0) {
             $status=403;throw new RuntimeException('Indexing restricted by website.');
         }
         ccat12_public_snapshot($res,$visible,(int)($linked[$url]??0),$state);
+        // A public Markdown selection alone does not make a page a referrer.
+        $state['anchors']=!empty($state['allow_public']) && is_array($anchors)?$anchors:[];
         $state=ccat18_trim_snapshot($state,ccat18_event($linked[$url]??0));
         $state['index']=ccat12_index($state);
         $state['revision']=isset($linked[$url])?get_post_field('post_modified_gmt',$linked[$url]):'';

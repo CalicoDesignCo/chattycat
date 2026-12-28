@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.7.2
+Stable tag: 2.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.8.0 =
+* Knowledge Base → Approved Links collects exact HTTPS destinations on official subdomains from approved public pages. Review labels and referring pages, pause automatic approval, or add, revoke and restore individual links.
+* Sync existing website sources to discover links. Revocations survive refreshes. Automatic approvals expire with the last eligible referring page. Additional destinations do not become knowledge sources. Booking and Contact settings remain separate.
 
 = 2.7.2 =
 * Use business-neutral replies that ask a helpful follow-up or suggest a next step. The Internal reply no longer names sensitive credentials.

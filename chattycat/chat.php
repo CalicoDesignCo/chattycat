@@ -99,7 +99,7 @@ function ccat_reply($req) {
     $metrics=['turn_id'=>$turn_id,'gap'=>$reply['gap']??'','preview'=>(int)$preview];
     if (in_array(get_option('ccat_metric_schema'),['3','4'],true)) $metrics['guard_event']=$event;
     if (get_option('ccat_metric_schema')==='4') $metrics['dialogue']=$reply['dialogue']??($event || !empty($reply['gap']) || ccat_request_type($question)==='ack' || ccat_local_reply($question,$config)?'other':'answered');
-    $reply['titles']=ccat12_titles($bot->ID,$reply['answer']);
+    $reply['titles']=ccat280_titles($bot->ID,$reply['answer']);
     if(get_option('ccat_reason_schema')==='1') $metrics['reason']=ccat12_reason($reply,$GLOBALS['ccat_trace110']);
     $traceStart=microtime(true);
     if(get_option('ccat13_schema')==='1')$metrics['trace_data']=ccat13_trace_record($current,$plan,$GLOBALS['ccat_trace110'],$event);

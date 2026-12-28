@@ -353,3 +353,19 @@
  .cc250-detail,.cc250-editor>div{padding:10px}
  .cat-tools #cat-total{margin-left:0}
 }
+
+.cc280-nav{display:flex;gap:24px;margin:8px 0 18px;border-bottom:1px solid #ccd9d8}
+.cc280-nav a{font-size:14px;font-weight:600;color:#385351;text-decoration:none;padding:10px 2px;border-bottom:3px solid transparent}
+.cc280-nav a[aria-current=page]{color:#116756;border-color:#116756}
+.cc280 .cat-row>div{flex:1 1 380px}
+.cc280-add,.cc280-edit{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:12px}
+.cc280 label{flex:1 1 230px;font-weight:600}
+.cc280 input[type=text],.cc280 input[type=url]{display:block;width:100%;margin:5px 0 0;font-weight:400}
+.cc280-add label:nth-child(2){flex-grow:2}
+.cc280-row{border-top:1px solid #dbe6e5;padding:19px 0;overflow-wrap:anywhere}
+.cc280-row h3{margin:0;font-size:15px}
+.cc280-row details{margin:10px 0}
+.cc280-row summary{cursor:pointer;font-weight:500}
+.cc280-status{display:inline-block;border-radius:16px;background:#ffeded;color:#91271f;font-size:12px;padding:4px 10px}
+.cc280-status.is-active{background:#e3f5ef;color:#10604b}
+.cc280-row .button.cc280-revoke{color:#962819;border-color:#d99c97}

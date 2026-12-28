@@ -133,7 +133,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     if($reply['answer']!=='') $res['Standard response']=ccat_mask($reply['answer'],false);
     $res+=ccat_preview_trace($start,$c,$reply['event']??'',$reply);
     if($front) {
-        $GLOBALS['ccat13_reply']=['answer'=>$reply['answer'],'choices'=>$reply['choices']??[],'action'=>$reply['action']??'','titles'=>ccat12_titles($bot,$reply['answer']),'gap'=>$reply['gap']??'','dialogue'=>$reply['dialogue']??'answered'];
+        $GLOBALS['ccat13_reply']=['answer'=>$reply['answer'],'choices'=>$reply['choices']??[],'action'=>$reply['action']??'','titles'=>ccat280_titles($bot,$reply['answer']),'gap'=>$reply['gap']??'','dialogue'=>$reply['dialogue']??'answered'];
     }
     return array_filter($res,'strlen');
 }
@@ -149,6 +149,6 @@ add_action('wp_ajax_ccat12_trial',function(){
     }
     finally {unset($GLOBALS['ccat_testing_only'],$GLOBALS['ccat_lab_context'],$GLOBALS['ccat_lab_draft'],$GLOBALS['ccat_lab_rank'],$GLOBALS['ccat_trace110']);}
     if(is_wp_error($out)) wp_send_json_error($out->get_error_message());
-    $out['titles']=ccat12_titles(ccat_bot_id(),$out['Standard response']??'');
+    $out['titles']=ccat280_titles(ccat_bot_id(),$out['Standard response']??'');
     wp_send_json_success($out);
 });

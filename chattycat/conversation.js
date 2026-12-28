@@ -16,6 +16,7 @@
     let conversation = fresh();
     let diagnostic = null;
     const reset = document.getElementById('new-chat');
+    const approved = JSON.parse(document.body.dataset.approved||'{}');
     const routes = JSON.parse(document.body.dataset.routes||'{}');
     const words=JSON.parse(document.body.dataset.words||'{}');
     const guard=JSON.parse(document.body.dataset.guard);
@@ -82,7 +83,8 @@
         const configured=Object.values(routes[turn.action]||{}).map(r=>r.href);
         let offset = 0;
         for (const match of text.matchAll(pattern)) {
-            const value = match[0].replace(/[.,;!?)]+$/, '');
+            const exact = Object.prototype.hasOwnProperty.call(approved,match[0]);
+            const value = exact ? match[0] : match[0].replace(/[.,;!?)]+$/, '');
             const phone = !/^https:/i.test(value);
             const a = document.createElement('a');
             if (phone) {
@@ -128,13 +130,15 @@
             } else {
                 let url;
                 try { url = new URL(value); } catch { continue; }
-                if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) continue;
-                a.href = url.href;
-                a.target = '_top';
-                a.rel = 'noopener noreferrer';
+                if (url.protocol !== 'https:' || url.username || url.password) continue;
                 const source = match.index > 0 && text[match.index-1] === '\n';
+                const external = url.origin !== origin;
+                if (external && (!source || !exact || !turn.titles?.[value])) continue;
+                a.href = url.href;
+                a.target = external ? '_blank' : '_top';
+                a.rel = 'noopener noreferrer';
                 const fallback = url.pathname.split('/').filter(Boolean).pop()?.replace(/[-_]+/g,' ') || url.hostname;
-                a.textContent = source ? (turn.titles?.[value] || fallback) : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
+                a.textContent = external ? approved[value] : source ? (turn.titles?.[value] || fallback) : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
                 if (source) a.className = 'source';
             }
             a.addEventListener('click',()=>track(turn,value));

@@ -62,6 +62,11 @@ function ccat_record_click($req) {
         $valid=isset(ccat_action_routes(ccat_site_config())[$row->action_name][$target]);
     }
     if (preg_match('/^tel:\+1(\d{10})$/D',$target,$m)) $valid=str_contains(preg_replace('/\D/','',$row->answer),$m[1]);
+    if(ccat280_url($target,false)===$target && in_array($target,explode("\n",$row->answer),true)
+        && isset(ccat280_active($bot->ID)[$target])){
+        $valid=true;
+        $target=preg_split('/[?#]/',$target,2)[0];
+    }
     if (ccat_valid_source($target,ccat_origin()) && str_contains($row->answer,$target)) {
         $valid=true;
         $target=explode('?',$target)[0];

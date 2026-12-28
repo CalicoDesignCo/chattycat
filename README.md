@@ -12,6 +12,12 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Approved Links
+
+Sync an approved, public website page. Under **Knowledge Base → Approved Links**, review the exact destinations, labels and referring pages. Automatic approval starts on for clickable HTTPS links to subdomains of the WordPress home hostname (excluding a leading www). A changed URL needs its own approval. A link disappears when its last eligible referring page is gone. Revocations persist. An edited label alone never creates a manual approval.
+
+Use **Add link** for trusted external HTTPS destinations that appear only in a Google Doc, spreadsheet or FAQ. A manual entry stays approved until removed or revoked. These links are public navigation options, never sources for answers. Do not add sensitive or personalized URLs. Manage ordinary website pages in Sources and the Booking and Contact buttons in Settings.
+
 ## Embedded contact forms
 
 When a visitor opens **Message a human**, ChattyCat loads the selected Gravity Forms or Elementor form in a separate frame. The form uses the provider's scripts, styles and dependencies. Site-wide promotions, tracking snippets and other widgets stay on the main page. External contact links are unchanged.
@@ -106,6 +112,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.8.0** adds automatic and manual approved links, exact URL controls and persistent revocations.
 - **2.7.2** makes default replies more helpful across businesses and offers an optional contact button when a question remains unanswered and the site has a contact route.
 - **2.7.1** raises the site limit to 50 sheet tabs with a separate allowance of 20 Google Docs. The picker shows both counts, including disabled sources.
 - **2.7.0** adds Google Sheets, tab selection, manual and scheduled refresh, and eligible text previews for Docs and Sheets.

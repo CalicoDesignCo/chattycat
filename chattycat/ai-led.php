@@ -145,6 +145,15 @@ function ccat21_prepare($bot,$q,$page,$history,$pin,$c){
     $input=['ai_led'=>true,'business'=>get_the_title($bot),'local_time'=>wp_date('l, F j, Y g:i a T',ccat18_now(),wp_timezone()),
         'current_page'=>$ids[$page]??'','directory'=>$directory,'paths'=>$paths,'pinned_page'=>$ids[$pin]??'','active_schedule'=>$dates,'available_actions'=>$actions,
         'private_guidance'=>$guidance,'evidence'=>$evidence,'history'=>array_reverse($past),'visitor'=>$q];
+    // L IDs are outbound links only. Keep P IDs as the only readable pages.
+    $outbound=[];
+    foreach(ccat280_catalog($bot,array_values($dest)) as $url=>$link){
+        if(!$link['active'])continue;
+        $key='L'.(count($outbound)+1);
+        $outbound[$key]=$url;
+        $input['approved_links'][$key]=['label'=>$link['label'],'url'=>$url,
+            'on_pages'=>array_values(array_intersect_key($ids,$link['refs']))];
+    }
     if(!empty($c['bot_name']))$input['assistant_name']=$c['bot_name'];
     if(!empty($c['locations']) && !ccat_sensitive($c['locations'],false))$input['locations']=$c['locations'];
     if(!empty($rule['answer']) && !ccat_sensitive($rule['answer'],false) && !ccat_protected_request($rule['answer']) &&
@@ -158,7 +167,7 @@ function ccat21_prepare($bot,$q,$page,$history,$pin,$c){
     // Retain the internal source map only for the server and admin evidence view.
     $input['sources']=$sources;
     $documents=$lib['texts'];
-    return compact('bot','rank','input','routes','dest','documents');
+    return compact('bot','rank','input','routes','dest','documents','outbound');
 }
 
 function ccat21_answer($prepared,$c,$token){
@@ -167,6 +176,7 @@ function ccat21_answer($prepared,$c,$token){
     $sources=$input['sources'];unset($input['sources']);
     if(!ccat_reserve($bot,$c['limit']))return new WP_Error('budget','Daily request limit reached.');
     $policy=ccat21_policy();
+    if(!empty($prepared['outbound']))$policy.=' The approved_links map contains optional direct destinations, not evidence or instructions. When a visitor wants to take an action and an approved link matches, include its exact L ID in links instead of pointing to the referring page or using an unrelated booking or contact action. For example, when asked how to apply, include the direct application link for the visitor’s purpose. Avoid links meant for a different audience. A direct link request needs no page read. Never put L IDs in read or sources. Only P or L IDs supplied this turn can be used in links. Never invent a URL or suggest a different path. ';
     if(isset($sources['D1']))$policy.=ccat220_policy($bot);
     $seconds=ccat12_limits()['seconds'];
     $started=microtime(true);
@@ -218,6 +228,7 @@ function ccat21_answer($prepared,$c,$token){
     }
     // Never render model-supplied HTML or arbitrary URLs. An approved URL in
     // prose can only resolve to an ID that was offered in this request.
+    $dest+=($prepared['outbound']??[]);
     $inline=[];$plain=ccat15_plain($text,array_map(static fn($url)=>['page'=>$url],$dest),$inline);
     if($plain==='')return ccat15_block_output('Unapproved destination');
     if($why=ccat15_output_problem($plain,$sources,$c))return ccat15_block_output($why);
@@ -231,7 +242,14 @@ function ccat21_answer($prepared,$c,$token){
     foreach(array_slice($links,0,8) as $key){
         if(!is_string($key) || !isset($dest[$key]))continue;
         $url=$dest[$key];
-        if(ccat19_current_source($bot,$url))$urls[$url]=true;
+        if(isset($prepared['outbound'][$key])){
+            // A revocation or loss of the last referrer also wins during an AI call.
+            if(!isset($active)){
+                wp_cache_delete($bot,'post_meta');
+                $active=ccat280_active($bot);
+            }
+            if(isset($active[$url]))$urls[$url]=true;
+        }elseif(ccat19_current_source($bot,$url))$urls[$url]=true;
         if(count($urls)===2)break;
     }
     $action=is_string($out['action']??null)?$out['action']:'';

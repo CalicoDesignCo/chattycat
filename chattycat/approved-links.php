@@ -1,0 +1,219 @@
+<?php
+defined('ABSPATH') || exit;
+
+// Only the canonical WordPress home host establishes the business boundary.
+// Never derive a registrable domain by taking the last two labels.
+function ccat280_domain(){
+    $host=strtolower((string)wp_parse_url(ccat_origin(),PHP_URL_HOST));
+    $host=preg_replace('/^www\./','',$host);
+    return str_contains($host,'.') && filter_var($host,FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)
+        && !filter_var($host,FILTER_VALIDATE_IP) ? $host : '';
+}
+function ccat280_url($url,$automatic=true) {
+    if(!is_string($url) || strlen($url)>2048 || !preg_match('~^https://([a-z0-9.-]+)([/?#].*)?$~iD',$url,$match))return '';
+    $base=ccat280_domain();$host=strtolower($match[1]);
+    if(!$base || !str_contains($host,'.') || !filter_var($host,FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)
+        || str_ends_with($host,'.') || filter_var($host,FILTER_VALIDATE_IP) || preg_match('/\.(?:[0-9]+|0x[\da-f]+|local|internal|localhost)$/iD',$host)
+        || $host===wp_parse_url(ccat_origin(),PHP_URL_HOST))return '';
+    $official=str_ends_with($host,'.'.$base);
+    if(!$official && ($automatic || ($host!==$base && str_contains($host,$base))))return '';
+    // Keep path, query and fragment exact. Reject ambiguous browser rewrites and private URLs.
+    $tail=$match[2]??'';
+    if(!str_starts_with($tail,'/'))$tail='/'.$tail;
+    $url='https://'.$host.$tail;
+    if(strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL) || preg_match('~[\x00-\x20\x7f<>"\x27\x60\\\\]|%(?![a-f0-9]{2})~i',$tail))return '';
+    $decoded=rawurldecode($tail);
+    if(preg_match('~[\x00-\x1f\x7f\\\\]|(?:^|/)\.{1,2}(?:/|[?#]|$)|(?:^|/)(?:wp-admin|wp-login\.php|wp-json|wp-includes|logout|reset-password)(?:/|[?#]|$)|[?&#](?:_?wpnonce|nonce|token|access_token|auth|password|signature|session|api_key|key|secret|redirect(?:_uri|_to)?|return_url)=~i',$decoded)
+        || ccat_sensitive($decoded) || ccat_protected_request($decoded))return '';
+    return $url;
+}
+function ccat280_label($value){
+    $label=trim(preg_replace('/\s+/u',' ',wp_strip_all_tags((string)$value)));
+    if($label==='' || strlen($label)>350 || preg_match('~(?:https?://|www\.|[\x00-\x1f\x7f])~i',$label)
+        || ccat_sensitive($label) || ccat_protected_request($label) || (ccat16_classify($label)[2]??false))return '';
+    return $label;
+}
+// Read anchors from this HTML response only. No network access or link following.
+function ccat280_anchors($xpath) {
+    $links=[];
+    foreach($xpath->query('//a[@href]') as $a){
+        $url=ccat280_url(trim($a->getAttribute('href')));
+        if(!$url || $a->hasAttribute('download') || preg_match('/\b(?:ugc|sponsored)\b/i',$a->getAttribute('rel')))continue;
+        if($xpath->query('ancestor-or-self::*[@hidden or @inert or @data-nosnippet or @aria-hidden="true" or @aria-disabled="true" or self::template or self::script or self::style or self::noscript or self::form or self::textarea or @id="comments"]',$a)->length)continue;
+        for($node=$a;$node instanceof DOMElement;$node=$node->parentNode){
+            if(preg_match('/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i',$node->getAttribute('style'))
+                || preg_match('/\b(?:cgr-reviews|comments-area|comment-list|comment-content|wp-block-comments|wp-block-comment-content)\b/i',$node->getAttribute('class')))continue 2;
+        }
+        $raw=trim($a->textContent) ?: ($a->getAttribute('aria-label') ?: ($a->getAttribute('title') ?: $xpath->evaluate('string(.//img/@alt)',$a)));
+        $label=ccat280_label($raw);
+        if($raw!=='' && !$label && trim($raw)!==$url)continue;
+        // Prefer a text button over a preceding unlabeled thumbnail to the same URL.
+        if(empty($links[$url]))$links[$url]=$label;
+    }
+    return $links;
+}
+function ccat280_policy($id){
+    $rules=get_post_meta($id,'_ccat280_links',true);
+    return (is_array($rules)?$rules:[])+['auto'=>true,'items'=>[]];
+}
+// Automatic entries live with their source snapshots. Intersect with currently
+// selected, readable pages on every use, including after edits and removals.
+function ccat280_catalog($id,$pages=null){
+    if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return [];
+    $rules=ccat280_policy($id);
+    $rows=[];$ids=(array)get_post_meta($id,'_ccat_page_ids',true);
+    foreach(($pages??ccat_pages($id)) as $source){
+        $s=get_post_meta($id,ccat_source_key($source),true);
+        $pid=(int)($ids[$source]??0);
+        if(empty($s['anchors']) || empty($s['allow_public']) || ($s['source_url']??'')!==$source
+            || ($pages===null && (!ccat230_readable($id,$source,$pid) || ccat18_reason($pid))))continue;
+        foreach($s['anchors'] as $url=>$label){
+            if(ccat280_url($url)!==$url)continue;
+            $rows[$url]['refs'][$source]=$label;
+            if(empty($rows[$url]['label']) && $label!=='')$rows[$url]['label']=$label;
+        }
+    }
+    foreach($rules['items'] as $url=>$rule){
+        if(ccat280_url($url,false)!==$url || (!isset($rows[$url]) && empty($rule['manual']) && empty($rule['revoked'])))continue;
+        $rows[$url]??=[];
+    }
+    foreach($rows as $url=>&$row){
+        $rule=$rules['items'][$url]??[];
+        $row+=['refs'=>[],'label'=>wp_parse_url($url,PHP_URL_HOST).rtrim(wp_parse_url($url,PHP_URL_PATH),'/')];
+        $row['label']=$rule['label']??$rule['previous']??$row['label'];
+        $row['manual']=!empty($rule['manual']);
+        $row['status']=!empty($rule['revoked'])?'Revoked':($row['manual']?'Manual':($rules['auto']?'Automatic':'Paused'));
+        $row['active']=in_array($row['status'],['Manual','Automatic'],true);
+    }
+    unset($row);
+    return $rows;
+}
+function ccat280_active($id,$pages=null){
+    $out=[];
+    foreach(ccat280_catalog($id,$pages) as $url=>$row)if($row['active'])$out[$url]=$row['label'];
+    return $out;
+}
+function ccat280_titles($id,$answer){
+    $titles=ccat12_titles($id,$answer);
+    foreach(explode("\n",$answer) as $url){
+        if(!str_starts_with($url,'https://') || ccat280_url($url,false)!==$url)continue;
+        $approved??=ccat280_active($id);
+        if(isset($approved[$url]))$titles[$url]=$approved[$url];
+    }
+    return $titles;
+}
+function ccat280_change($id,$op,$url='',$label=''){
+    if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return false;
+    $old=get_post_meta($id,'_ccat280_links',true);
+    $rules=ccat280_policy($id);
+    if(in_array($op,['enable','disable'],true))$rules['auto']=$op==='enable';
+    else{
+        $url=ccat280_url(trim($url),false);
+        if(!$url)return false;
+        $row=ccat280_catalog($id)[$url]??null;
+        if(!$row && $op!=='add')return false;
+        $item=$rules['items'][$url]??[];
+        switch($op){
+            case 'add':
+            case 'edit':
+                $clean=ccat280_label($label);
+                if(!$clean)return false;
+                if($op==='add'){
+                    if(!empty($item['revoked']))return false;
+                    $item['manual']=true;
+                }
+                $item['label']=$clean;
+                break;
+            case 'revoke':
+                $item['revoked']=true;
+                $item['previous']=$row['label'];
+                break;
+            case 'restore':
+                unset($item['revoked'],$item['previous']);
+                break;
+            case 'unpin':
+                unset($item['manual']);break;
+            default:return false;
+        }
+        if($item)$rules['items'][$url]=$item;
+        else unset($rules['items'][$url]);
+    }
+    if($old===$rules)return true;
+    return $old===''?(bool)add_post_meta($id,'_ccat280_links',wp_slash($rules),true)
+        :(bool)update_post_meta($id,'_ccat280_links',wp_slash($rules),$old);
+}
+add_action('admin_post_ccat280_links',static function(){
+    if(!current_user_can('manage_options'))wp_die('Administrator access required.');
+    check_admin_referer('ccat280_links');
+    $fields=wp_unslash($_POST);
+    foreach(['operation','destination','label'] as $key)if(!is_string($fields[$key]??''))wp_die('Invalid link field.');
+    $ok=ccat280_change(ccat_bot_id(),$fields['operation']??'',$fields['destination']??'',$fields['label']??'');
+    wp_safe_redirect(admin_url('admin.php?page=ccat-knowledge&view=links&'.($ok?'saved=1':'link_error=1')));
+    exit;
+});
+function ccat280_form($url=''){
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+    echo '<input type="hidden" name="_wpnonce" value="'.esc_attr(wp_create_nonce('ccat280_links')).'">';
+    echo '<input type="hidden" name="action" value="ccat280_links">';
+    if($url!=='')echo '<input type="hidden" name="destination" value="'.esc_attr($url).'">';
+}
+function ccat280_nav($links){
+    $home=admin_url('admin.php?page=ccat-knowledge');
+    echo '<nav class="cc280-nav" aria-label="Knowledge Base"><a '.(!$links?'aria-current="page" ':'').'href="'.esc_url($home).'">Sources</a><a '.($links?'aria-current="page" ':'').'href="'.esc_url($home.'&view=links').'">Approved Links</a></nav>';
+}
+function ccat280_screen($id){
+    $rows=ccat280_catalog($id);
+    $auto=ccat280_policy($id)['auto'];
+    $total=count(array_filter($rows,static fn($row)=>$row['active']));
+    $ids=(array)get_post_meta($id,'_ccat_page_ids',true);
+    if(isset($_GET['link_error']))echo '<div class="notice notice-error inline"><p>Could not save this link. Use a public HTTPS address outside this site and a short label. Restore a revoked link before adding it again.</p></div>';
+    ?>
+    <section class="cat-card cc280">
+        <div class="cat-row"><h2>Approved Links</h2><strong><?php echo (int)$total; ?> active</strong></div>
+        <p>These destinations can appear in replies. ChattyCat never visits or indexes them. Manage ordinary website pages in Sources and Booking and Contact buttons in Settings.</p>
+        <?php ccat280_form(); ?>
+        <div class="cat-row"><div><strong>Automatic approval is <?php echo $auto?'on':'off'; ?></strong>
+        <p>Sync an approved public page to find links to subdomains of <strong><?php echo esc_html(ccat280_domain()); ?></strong>. Each approval covers one exact HTTPS address. Removing the last referring link ends automatic approval.</p></div>
+        <button name="operation" class="button" value="<?php echo $auto?'disable':'enable'; ?>"><?php echo $auto?'Pause automatic approval':'Enable automatic approval'; ?></button></div>
+        </form>
+    </section>
+    <section class="cat-card cc280">
+        <h2>Add a link manually</h2>
+        <p>Use this for trusted external destinations mentioned only in a Doc, Sheet or FAQ. Manual approvals stay active independently of page syncs.</p>
+        <?php ccat280_form(); ?>
+        <div class="cc280-add"><label>Display label<input type="text" required name="label" maxlength="120" placeholder="Start an application"></label>
+        <label>Destination URL<input type="url" required name="destination" maxlength="2048" placeholder="https://apply.example.com/"></label>
+        <button class="button button-primary" name="operation" value="add">Add link</button></div>
+        </form>
+    </section>
+    <section class="cat-card cc280">
+        <h2>Destinations</h2>
+        <p>Revoking a destination keeps it out of new replies across syncs. Saving a label leaves the approval status unchanged.</p>
+        <?php if(!$rows): ?><p>No links yet. Sync a page under Sources or add a link above.</p><?php endif; ?>
+        <?php foreach($rows as $url=>$row): ?>
+            <article class="cc280-row">
+            <div class="cat-row"><h3><?php echo esc_html($row['label']); ?></h3>
+            <strong class="cc280-status <?php echo $row['active']?'is-active':''; ?>"><?php echo esc_html($row['active']?'Approved · '.$row['status']:$row['status']); ?></strong></div>
+            <a href="<?php echo esc_url($url); ?>" rel="noopener noreferrer" target="_blank"><?php echo esc_html($url); ?> ↗</a>
+            <?php if($row['refs']): ?>
+            <details <?php if(count($row['refs'])===1)echo 'open'; ?>><summary>Referring pages (<?php echo count($row['refs']); ?>)</summary>
+            <ul><?php foreach($row['refs'] as $source=>$anchor):
+                $pid=(int)($ids[$source]??0); ?>
+                <li><a target="_blank" rel="noopener noreferrer" href="<?php echo esc_url($source); ?>"><?php echo esc_html(($pid?get_the_title($pid):'')?:$source); ?></a><?php echo $anchor?' · '.esc_html($anchor):''; ?></li>
+            <?php endforeach; ?></ul></details>
+            <?php else: ?><p>No current referring page</p><?php endif; ?>
+            <?php ccat280_form($url); ?>
+            <div class="cc280-edit">
+                <label>Display label<input type="text" name="label" maxlength="120" value="<?php echo esc_attr($row['label']); ?>"></label>
+                <button class="button" name="operation" value="edit">Save label</button>
+                <?php if($row['status']==='Revoked'): ?>
+                    <button class="button" name="operation" value="restore">Restore</button>
+                <?php else: ?>
+                    <?php if($row['manual']): ?><button class="button" name="operation" value="unpin">Remove manual approval</button><?php endif; ?>
+                    <button class="button cc280-revoke" name="operation" value="revoke">Revoke</button>
+                <?php endif; ?>
+            </div></form></article>
+        <?php endforeach; ?>
+    </section></div>
+    <?php
+}
