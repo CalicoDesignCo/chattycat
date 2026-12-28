@@ -74,7 +74,7 @@ function ccat_clarify_reply($text,$choices=[]) {
 }
 function ccat_stuck($config) {
     $r=ccat_action_routes($config);
-    $reply=ccat_unknown_reply($config);
+    $reply=ccat_unknown_reply($config,ccat_words($config)['stuck']);
     $reply['action']=isset($r['human']['contact_team'])?'handoff':($r['call']?'call':'');
     return $reply+['dialogue'=>'escalated'];
 }

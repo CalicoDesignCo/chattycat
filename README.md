@@ -106,6 +106,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.7.2** makes default replies more helpful across businesses and offers an optional contact button when a question remains unanswered and the site has a contact route.
 - **2.7.1** raises the site limit to 50 sheet tabs with a separate allowance of 20 Google Docs. The picker shows both counts, including disabled sources.
 - **2.7.0** adds Google Sheets, tab selection, manual and scheduled refresh, and eligible text previews for Docs and Sheets.
 - **2.6.3** adds page-specific widget visibility and an optional credit link. All pages and the visible credit remain the defaults.

@@ -44,7 +44,9 @@ function ccat_response($answer,$action='',$gap='') {
     return ['answer'=>$answer,'action'=>$action,'gap'=>$gap];
 }
 function ccat_unknown_reply($config,$text=null) {
-    return ccat_response($text??ccat_say('unknown'),'','knowledge');
+    if($text!==null)return ccat_response($text,'','knowledge');
+    $routes=ccat_action_routes($config);
+    return ccat_response(ccat_words($config)['unknown'],isset($routes['human']['contact_team'])?'handoff':'','knowledge');
 }
 function ccat_quote_request($question) {
     return (bool)preg_match('/\b(?:how much|how expensive|what do you charge|pricing|prices?|costs?|rates?|fares?|quotes?|estimates?|get a price|book(?:ing)?|reserve|reservations?|availability|available)\b/iu',$question);
