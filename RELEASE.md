@@ -1,19 +1,19 @@
-## ChattyCat by Calico Design 2.6.2
+## ChattyCat by Calico Design 2.6.3
 
 ### What changed
 
-* In **Knowledge Base → Pages and posts**, choose **Move to quarantine** beside any group and save. This keeps current and future items out of chat. **Restore** returns the group to its prior choices. Known design tools get suggestions. You choose which groups to move.
-* **Additional URLs and sitemap** has an exclusion switch for the whole group, including future addresses. Rows distinguish sitemap discoveries from added addresses.
-* **Category and tag archives** start excluded from chat. This includes custom event categories. You can enable them separately. Individual events, other posts and public Markdown keep their own controls.
+* In **Settings → General → Page visibility**, choose **All pages**, **Only selected pages** or **All except selected pages**. Search by title or path and filter by type. Select each child page separately.
+* Hidden pages skip the widget, greeting, Elementor launcher and chat assets. The conversation can resume when the visitor returns to an allowed page in the same tab.
+* Uncheck **Show “Chatbot by ChattyCat” in the chat window** to remove the credit link and its footer.
 
 ### Installation and compatibility
 
 Existing installations from 0.8.1 onward can use **Dashboard → Updates → Check again** in WordPress. For a new installation, download **chattycat.zip** below. Requires WordPress 6.2 or later, PHP 8.0 or later with DOM, and HTTPS. Back up your site before upgrading.
 
-Upgrading removes recognized taxonomy archives from chat by default, including previously indexed ones. Existing rules and individual choices are retained. No groups move to quarantine automatically.
+New and upgraded sites default to All pages with the credit visible. Public chat and private preview keep their existing on/off settings. The page list stays independent of the Knowledge Base. Save your settings and clear any page caches to see changes.
 
 ### Verification
 
-Disposable WordPress tests covered a 2.6.1 upgrade, flat and nested sitemaps, category and tag archives, identical group names, quarantine and restore, new posts, manual and scheduled sync and independent Markdown choices. Editor checks included bulk actions, Undo and rescanning.
+Disposable WordPress tests covered installation, upgrading from 2.6.2, page selection, public and preview visibility, credit removal and preservation of existing settings. Local browser simulations covered the picker and conversation continuity.
 
-[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.6.1/chattycat/readme.txt)
+[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.6.3/chattycat/readme.txt)

@@ -78,6 +78,10 @@ Review the preselected public content on first setup. Saving an empty or partial
 
 ## Launchers and contact options
 
+**Settings → General → Page visibility** offers **All pages** (default), **Only selected pages**, and **All except selected pages**. Search published content by title or path. Each choice follows its WordPress ID through renames. Select children separately. Only selected pages with an empty list hides chat everywhere. When a page is hidden, the launcher, timed greeting and ChattyCat Elementor button are absent. Chat can resume on the next allowed page in the same tab. Knowledge Base selections and service access are independent.
+
+The **Show “Chatbot by ChattyCat” in the chat window** setting starts on. Turn it off to remove the footer link. Save settings and clear page caches as needed. These display settings stay on this site.
+
 When a visitor opens the assistant, short messages rotate while the chat loads. Customize the four phrases in **Settings → Widget text**. The animation stops when the chat is ready and respects reduced motion.
 
 Use Settings → Design to choose the top or bottom edge and left, center or right alignment. Centered positions ignore the side margin. Set the dot size and active and inactive colors, then preview the contact button typography, colors, border, padding and radius. The waiting text remains available to screen readers. A missing answer can offer the existing human contact route without opening a form automatically.
@@ -96,6 +100,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.6.3** adds page-specific widget visibility and an optional credit link. All pages and the visible credit remain the defaults.
 - **2.6.2** adds per-site group quarantine, a persistent switch for additional addresses, and a separate control for taxonomy archives. Archive chat access starts off. Moving a group to quarantine requires an administrator's choice.
 - **2.6.1** adds optional onboarding recommendations and persistent exclusions for parent pages and their current and future descendants.
 

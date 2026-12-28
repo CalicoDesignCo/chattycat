@@ -68,12 +68,53 @@ add_action('admin_post_ccat_save',function () {
     wp_safe_redirect(admin_url('admin.php?page=chattycat&saved=1'));
     exit;
 });
+function ccat263_display_modes(){
+    return ['all'=>'All pages','only'=>'Only selected pages','except'=>'All except selected pages'];
+}
+// One JSON field avoids PHP's input count limit. Keep previously chosen IDs
+// through temporary unpublishing, but validate every new selection on this site.
+function ccat263_save_display(&$config,$data){
+    if(!array_key_exists('display_mode',$data) && !array_key_exists('display_pages',$data))return true;
+    $mode=$data['display_mode']??null;
+    $targets=is_string($data['display_pages']??null)?json_decode($data['display_pages']):null;
+    $invalid=new WP_Error('display_pages','Check your page visibility settings. Reload the page list and try again.');
+    if(!is_string($mode) || !isset(ccat263_display_modes()[$mode]) || !is_array($targets))return $invalid;
+    $known=array_fill_keys($config['display_pages'],true);
+    $unique=$posts=[];
+    foreach($targets as $key){
+        if(!is_string($key))return $invalid;
+        $unique[$key]=true;
+        if(isset($known[$key]))continue;
+        if($key==='home' && get_option('show_on_front')==='posts')continue;
+        if(preg_match('/^post:([1-9][0-9]*)$/D',$key,$m) && (string)(int)$m[1]===$m[1]){
+            $posts[$key]=(int)$m[1];
+            continue;
+        }
+        if(!str_starts_with($key,'archive:'))return $invalid;
+        $type=get_post_type_object(substr($key,8));
+        if(!$type || !$type->public || !$type->has_archive || !is_post_type_viewable($type) || ccat_excluded_type($type))return $invalid;
+    }
+    foreach(array_chunk($posts,100) as $ids){
+        _prime_post_caches($ids,false,false);
+        foreach($ids as $id){
+            $post=get_post($id);
+            $type=$post?get_post_type_object($post->post_type):null;
+            if(!$type || !$type->public || !is_post_type_viewable($type) || ccat_excluded_type($type) || $post->post_status!=='publish')return $invalid;
+        }
+    }
+    $config['display_mode']=$mode;
+    $config['display_pages']=array_keys($unique);
+    return true;
+}
 function ccat_save_settings($data) {
     $id = ccat_bot_id();
     if (!$id) return new WP_Error('bot','Reactivate ChattyCat to restore the local bot.');
     $config = ccat_site_config();
     $prior=$config;
     if (isset($data['dashboard'])) {
+        $display=ccat263_save_display($config,$data);
+        if(is_wp_error($display))return $display;
+        if(isset($data['credit_present']))$config['show_credit']=empty($data['show_credit'])?0:1;
         $data['ccat_pages']=implode("\n",ccat_pages($id));
         if (empty($data['imported'])) {
             $data['faq']=get_post_field('post_content',$id,'raw');
@@ -149,6 +190,8 @@ function ccat_save_settings($data) {
         if (!$saved && $prior['secret']!==$config['secret']) {
             return new WP_Error('key_storage','WordPress could not save the project key change. Check database access and try again.');
         }
+        if(!$saved && ($prior['display_mode']!==$config['display_mode'] || $prior['display_pages']!==$config['display_pages'] || $prior['show_credit']!==$config['show_credit']))
+            return new WP_Error('display_storage','WordPress could not save the chat display settings. Reload and try again.');
     } catch (Throwable $error) {
         return new WP_Error('settings_storage','WordPress could not save the ChattyCat settings. Check database access and try again.');
     }

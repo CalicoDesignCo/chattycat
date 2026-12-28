@@ -56,13 +56,33 @@ add_action('template_redirect',function () {
     exit;
 },5);
 
+// Gate only the host page. The conversation and contact frames, REST handlers
+// and background jobs have separate URLs and must keep their existing checks.
+function ccat_widget_visible(){
+    if(isset($_GET['ccat_contact']) || !ccat_live())return false;
+    $config=ccat_site_config();
+    if($config['display_mode']==='all')return true;
+    $target='';
+    if(is_singular()){
+        // A secondary loop (for example, a footer template) can change get_the_ID().
+        $target='post:'.get_queried_object_id();
+    }elseif(is_home()){
+        $posts=get_option('show_on_front')==='page'?(int)get_option('page_for_posts'):0;
+        $target=$posts?'post:'.$posts:'home';
+    }elseif(is_post_type_archive()){
+        $type=get_queried_object();
+        if($type instanceof WP_Post_Type)$target='archive:'.$type->name;
+    }
+    $match=$target!=='' && in_array($target,$config['display_pages'],true);
+    return $config['display_mode']==='except'?!$match:$match;
+}
 add_action('wp_enqueue_scripts',function () {
-    if (isset($_GET['ccat_contact']) || !ccat_live()) return;
+    if (!ccat_widget_visible()) return;
     wp_enqueue_style('ccat-site',plugins_url('launcher.css',__FILE__),[],CCAT_PLUGIN_VERSION);
     wp_enqueue_script('ccat-site',plugins_url('launcher.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
 });
 add_action('wp_footer',function () {
-    if (!ccat_live() || isset($_GET['ccat_contact'])) return;
+    if (!ccat_widget_visible()) return;
     $url = add_query_arg('chattycat',ccat_bot_id(),home_url('/'));
     // Separate the preview's browser session from the public conversation.
     if (ccat_preview()) $url = add_query_arg('ccat_preview','1',$url);

@@ -19,7 +19,84 @@ for(const row of many('[data-clock]')){
  select.onchange=change;change();
 }
 const form=one('#ccat-config');
+function setupDisplay(){
+ const panel=one('#ccat-display',form);if(!panel)return;
+ const el=id=>one('#cc263-'+id,panel);
+ const picker=el('picker'),list=el('list'),query=el('search'),group=el('group'),selected=el('selected');
+ const saved=form.elements.namedItem('display_pages'),mode=()=>form.elements.namedItem('display_mode').value;
+ const chosen=new Set(JSON.parse(saved.value));
+ let items=null,matches=[],limit=60,busy=false;
+ function summary(){
+  saved.value=JSON.stringify([...chosen]);
+  if(items===null)return;
+  const count=items.filter(item=>!item.missing&&chosen.has(item.key)).length;
+  const hidden=chosen.size-count,only=mode()==='only';
+  const status=count?(only?'Show chat only on ':'Hide chat on ')+count+' selected page'+(count===1?'':'s')+'.':
+   (only?'No pages selected. Chat will be hidden everywhere.':'No exclusions. Chat will appear on all pages.');
+  el('summary').textContent=status+(hidden?' '+hidden+' saved selection'+(hidden===1?' is':'s are')+' currently unavailable.':'');
+ }
+ function render(){
+  if(!items)return;
+  const search=query.value.trim().toLowerCase();
+  matches=items.filter(item=>(!group.value||item.group===group.value)&&(!selected.checked||chosen.has(item.key))&&item.search.includes(search));
+  const fragment=document.createDocumentFragment();
+  for(const item of matches.slice(0,limit)){
+   const row=document.createElement('label'),box=document.createElement('input'),caption=document.createElement('span');
+   const path=document.createElement('small'),type=document.createElement('small');
+   box.type='checkbox';box.value=item.key;box.checked=chosen.has(item.key);
+   caption.textContent=item.title;path.textContent=item.path;caption.append(path);
+   type.textContent=item.note||item.label;
+   row.append(box,caption,type);fragment.append(row);
+  }
+  list.replaceChildren(fragment);
+  list.hidden=!matches.length;
+  el('matches').textContent=matches.length?Math.min(limit,matches.length)+' of '+matches.length+' matching':'No matching pages';
+  el('more').hidden=matches.length<=limit;
+  el('add').disabled=!matches.some(item=>!item.missing&&!chosen.has(item.key));
+  el('clear').disabled=!matches.some(item=>chosen.has(item.key));
+  summary();
+ }
+ function filter(){limit=60;list.scrollTop=0;render()}
+ query.oninput=group.onchange=selected.onchange=filter;
+ query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+ list.onchange=e=>{
+  const box=e.target;
+  if(box.checked)chosen.add(box.value);else chosen.delete(box.value);
+  const pos=Array.from(list.querySelectorAll('input')).indexOf(box);
+  const top=list.scrollTop;
+  render();list.scrollTop=top;
+  const boxes=list.querySelectorAll('input');
+  (boxes[Math.min(pos,boxes.length-1)]||selected).focus({preventScroll:true});
+ };
+ el('add').onclick=()=>{for(const item of matches)if(!item.missing)chosen.add(item.key);render()};
+ el('clear').onclick=()=>{for(const item of matches)chosen.delete(item.key);render()};
+ el('more').onclick=()=>{const next=limit;limit+=60;render();list.children[next]?.querySelector('input').focus()};
+ async function change(){
+  picker.hidden=mode()==='all';
+  if(picker.hidden||busy)return;
+  if(items){summary();return}
+  busy=true;el('retry').hidden=true;el('message').textContent='Loading website pages…';
+  try{
+   const data=await api('ccat_display_targets');
+   if(!Array.isArray(data))throw Error();
+   const found=new Set(data.map(item=>item.key));
+   for(const key of chosen)if(!found.has(key))data.push({key,title:'Unavailable · '+key,path:'Uncheck to forget this selection',group:'@missing',label:'Unavailable',missing:true});
+   for(const item of data)item.search=[item.title,item.path,item.note].join(' ').toLowerCase();
+   const groups=new Map(data.map(item=>[item.group,item.label]));
+   for(const [key,title] of groups)group.add(new Option(title,key));
+   items=data.sort((a,b)=>Number(b.group==='page')-Number(a.group==='page')||a.label.localeCompare(b.label)||a.title.localeCompare(b.title));
+   el('message').textContent='';el('tools').hidden=false;render();
+  }catch{
+   el('message').textContent='Could not load the page list. Your selections are preserved. Retry or refresh Settings.';
+   el('retry').hidden=false;
+  }finally{busy=false}
+ }
+ for(const option of many('[name="display_mode"]',panel))option.onchange=change;
+ el('retry').onclick=change;
+ change();
+}
 if(form){
+ setupDisplay();
  const input=name=>form.elements.namedItem(name);
  const formStatus=one('#cat-form-count'), picker=input('form_choice'), provider=input('provider');
  let catalog=JSON.parse(formStatus.dataset.catalog);

@@ -31,7 +31,9 @@ $portrait = $avatar ? '<img alt="" src="'.esc_url($avatar).'">' : '<span aria-hi
         <iframe title="<?php echo $l('form_title'); ?>" data-view="human" hidden data-src="<?php echo esc_url(add_query_arg('ccat_contact','1',home_url('/'))); ?>"></iframe>
         <?php endif; ?>
         <?php if ($link): ?><a class="ccat-contact-link" hidden href="<?php echo esc_url($link); ?>"><?php echo $l('contact'); ?></a><?php endif; ?>
+        <?php if($config['show_credit']??true): ?>
         <div class="ccat-credit"><a href="https://chattycat.co/" target="_blank" rel="noopener noreferrer" aria-label="Chatbot by ChattyCat (<?php echo esc_attr($words['new_tab']); ?>)">Chatbot by ChattyCat</a></div>
+        <?php endif; ?>
     </section>
     <button type="button" data-action="toggle" <?php if($hide)echo 'hidden'; ?> aria-label="<?php echo $l(!empty($config['text_launcher'])?'launch':'open'); ?>" aria-controls="ccat-panel" aria-expanded="false">
         <?php if (!empty($config['text_launcher'])): ?><span class="ccat-launch-label"><?php echo $l('launch'); ?></span><?php else: ?>

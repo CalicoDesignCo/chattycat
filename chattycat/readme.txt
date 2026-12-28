@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.6.2
+Stable tag: 2.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,14 @@ ChattyCat runs independently on each site. Choose pages and posts, schedule refr
 3. In ChattyCat > Settings, set a daily request limit, save a site-specific OpenAI project key and choose a supported text model. Use administrator preview first.
 4. Select public sources in Knowledge Base, add FAQ answers with qualifications on the same line, save and sync. Test the answers and contact route. Configure retention, privacy and reports before enabling public chat.
 5. Later stable releases appear under Dashboard > Updates. Click Check again to refresh. Administrators choose whether to use automatic updates.
+
+== Page visibility and credit ==
+
+Go to Settings → General → Page visibility. All pages keeps the existing behavior. Only selected pages shows the widget on the pages you check. All except selected pages hides it on those pages. Search by title or path, filter by type, or review Selected only. Select results and Clear results affect every matching item. An empty selection in Only selected pages hides chat everywhere. Switching to All pages keeps the list for later.
+
+Choices follow WordPress IDs through renames. Select child pages separately. The picker includes published pages, posts, public custom content, the posts index and post type archives. Other views such as search results appear in All pages and All except selected pages. The rules apply to public chat and administrator preview. They control the bubble, greeting and ChattyCat Elementor button. An existing conversation can resume on the next allowed page in the same tab. The Knowledge Base stays independent. Visibility is a display preference and does not restrict direct access to the chat service.
+
+Uncheck Show “Chatbot by ChattyCat” in the chat window to remove the footer link. The credit is on by default. Save ChattyCat settings and clear cached pages if needed. Visibility and credit choices stay local to each site.
 
 == Checking your connection ==
 
@@ -93,6 +101,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.6.3 =
+* Choose All pages, Only selected pages or All except selected pages in Settings → General. New and existing sites start on All pages. The widget stays unloaded on hidden pages.
+* Optionally remove the Chatbot by ChattyCat footer. It remains visible by default.
 
 = 2.6.2 =
 * Move groups into Quarantine per site and restore their previous choices. Suggestions for design and utility types are optional.

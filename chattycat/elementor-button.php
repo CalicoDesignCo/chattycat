@@ -63,7 +63,7 @@ final class CCat_Elementor_Button extends \Elementor\Widget_Base {
 
     protected function render() {
         if(isset($_GET['ccat_contact']))return;
-        if(!ccat_live() && !\Elementor\Plugin::$instance->editor->is_edit_mode())return;
+        if(!ccat_widget_visible() && !\Elementor\Plugin::$instance->editor->is_edit_mode())return;
         $settings=$this->get_settings_for_display();
         $label=trim((string)($settings['label']??''));
         $after=($settings['icon_side']??'before')==='after';

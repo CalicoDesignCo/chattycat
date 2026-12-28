@@ -3,6 +3,7 @@ defined('ABSPATH') || exit;
 function ccat_defaults() {
     return [
         'conversation_mode'=>'ai', 'zone'=>'site','avatar_id'=>0,'bot_name'=>'','welcome'=>'','text_launcher'=>0,'hide_bubble'=>0,'words'=>[],'design'=>[],
+        'display_mode'=>'all','display_pages'=>[],'show_credit'=>1,
         'sync'=>'daily','sync_time'=>'03:00','sync_weekday'=>1,'sync_day'=>1,
         'expires'=>0,'key_months'=>0,'key_start'=>0,'keep_months'=>12,'keep_count'=>5000,
         'starters'=>'','form_widget'=>'',

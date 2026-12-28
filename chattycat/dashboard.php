@@ -107,6 +107,73 @@ add_action('wp_ajax_ccat_test_connection',static function(){
     if (is_wp_error($result)) wp_send_json_error($result->get_error_message());
     wp_send_json_success($result);
 });
+// Fetch the picker on demand. Never read a page's body or change its approval.
+add_action('wp_ajax_ccat_display_targets',static function(){
+    ccat_verify_admin();
+    $latest=get_option('show_on_front')==='posts';
+    $front=$latest?0:(int)get_option('page_on_front');
+    $posts=$latest?0:(int)get_option('page_for_posts');
+    $targets=[];
+    $add=static function($key,$title,$url,$group,$label,$note='')use(&$targets){
+        $targets[]=['key'=>$key,'title'=>wp_specialchars_decode(wp_strip_all_tags($title),ENT_QUOTES),
+            'path'=>wp_make_link_relative($url),'group'=>$group,'label'=>$label,'note'=>$note];
+    };
+    if($latest)$add('home','Homepage',home_url('/'),'page','Pages','Latest posts');
+    foreach(get_post_types(['public'=>true],'objects') as $type){
+        if(!is_post_type_viewable($type) || ccat_excluded_type($type))continue;
+        $group=$type->name;
+        $label=$group==='post'?'Blog posts':$type->labels->name;
+        if($type->has_archive && ($url=get_post_type_archive_link($group)))
+            $add('archive:'.$group,$label,$url,$group,$label,'Archive');
+        $items=get_posts(['post_type'=>$group,'post_status'=>'publish','numberposts'=>-1,'orderby'=>'title ID',
+            'order'=>'ASC','suppress_filters'=>false,'update_post_term_cache'=>false,'update_post_meta_cache'=>false]);
+        foreach($items as $post){
+            $url=get_permalink($post);
+            if(!$url)continue;
+            $id=$post->ID;
+            $add('post:'.$id,$post->post_title?:'Untitled #'.$id,$url,$group,$label,
+                $id===$front?'Homepage':($id===$posts?'Posts page':''));
+        }
+    }
+    wp_send_json_success($targets);
+});
+function ccat263_display_panel($c){
+    ?>
+    <section class="cat-card" id="ccat-display">
+        <h2>Page visibility</h2>
+        <p>Choose where the chat bubble, timed greeting and Elementor button appear. The same rules apply in private preview. Knowledge Base selections stay separate.</p>
+        <fieldset><legend class="screen-reader-text">Show chat on</legend>
+        <div class="cc263-modes">
+        <?php foreach(ccat263_display_modes() as $key=>$label): ?>
+            <label><input type="radio" name="display_mode" value="<?php echo esc_attr($key); ?>" <?php checked($c['display_mode'],$key); ?>> <?php echo esc_html($label); ?></label>
+        <?php endforeach; ?>
+        </div></fieldset>
+        <input type="hidden" name="display_pages" value="<?php echo esc_attr(wp_json_encode($c['display_pages'])); ?>">
+        <div id="cc263-picker" hidden>
+            <p id="cc263-summary" role="status"></p>
+            <div id="cc263-tools" hidden>
+                <div class="cc263-search">
+                    <label>Find a page<input type="search" id="cc263-search" placeholder="Search title or path"></label>
+                    <label>Content type<select id="cc263-group"><option value="">All types</option></select></label>
+                    <label class="cat-toggle"><input type="checkbox" id="cc263-selected"> Selected only</label>
+                </div>
+                <div class="cat-row">
+                    <span id="cc263-matches" aria-live="polite"></span>
+                    <div><button type="button" class="button" id="cc263-add">Select results</button>
+                    <button type="button" class="button" id="cc263-clear">Clear results</button></div>
+                </div>
+                <div id="cc263-list" role="group" aria-label="Chat visibility pages"></div>
+                <button type="button" class="button" id="cc263-more" hidden>Show more</button>
+                <p class="cat-help">Each choice applies to that page only. Child pages have their own checkboxes. Save changes, then clear any page cache.</p>
+            </div>
+            <div id="cc263-message" role="status"></div>
+            <button type="button" class="button" id="cc263-retry" hidden>Reload page list</button>
+        </div>
+        <input type="hidden" name="credit_present" value="1">
+        <?php ccat_toggle('show_credit','Show “Chatbot by ChattyCat” in the chat window',$c); ?>
+    </section>
+    <?php
+}
 function ccat_settings_page() {
     ccat_head('Settings','chattycat');
     $c=ccat_site_config(); $id=ccat_bot_id();
@@ -139,7 +206,7 @@ function ccat_settings_page() {
     ccat_toggle('enabled','Enable the public chat widget',$c);
     ccat_toggle('hide_bubble','Hide default chat bubble and timed greeting',$c);
     ?></div><p>To open chat from a custom button, place the ChattyCat Button widget in Elementor. When Elementor is active, hiding the bubble leaves only your custom buttons available. Place a button on every page where visitors should be able to start a chat.</p><p><a target="_blank" rel="noopener" href="<?php echo esc_url(home_url('/')); ?>">Open website ↗</a> · Preview replies stay local. The contact form is real.</p></section>
-    <?php $connection=ccat251_connection_state($c,$ready); ?>
+    <?php ccat263_display_panel($c);$connection=ccat251_connection_state($c,$ready); ?>
     <section class="cat-card"><div class="cat-row"><h2>OpenAI connection</h2>
     <span class="cat-tag" id="ccat-connection" role="status" data-state="<?php echo esc_attr($connection['state']); ?>"><?php echo esc_html($connection['label']); ?></span></div>
     <div class="cat-grid"><?php
