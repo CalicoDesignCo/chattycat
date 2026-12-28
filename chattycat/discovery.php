@@ -16,12 +16,56 @@ function ccat16_post_ok($pid,$url) {
         && get_post_meta($pid,'_yoast_wpseo_meta-robots-noindex',true)!=='1';
 }
 function ccat16_policy() {
-    return (array)get_option('ccat16_policy',[])+['bot'=>[],'excluded_types'=>[],'branches'=>[],'md'=>[],'auto'=>false,'extras'=>[]];
+    return (array)get_option('ccat16_policy',[])+['bot'=>[],'excluded_types'=>[],'branches'=>[],'md'=>[],'auto'=>false,
+        'extras'=>[],'urls_off'=>false,'archives_on'=>false,'quarantine'=>[]];
 }
+// Only unlinked URLs reach this check. A real post wins over a matching
+// taxonomy URL. Never guess from a path prefix.
+function ccat262_archives($urls) {
+    if(!$urls)return [];
+    $feeds=array_fill_keys(array_map('untrailingslashit',get_option('ccat_discovery',[])['archives']??[]),true);
+    $archives=$lookup=$slugs=[];
+    foreach($urls as $url){
+        $key=untrailingslashit($url);
+        if(isset($feeds[$key])){$archives[$url]=true;continue;}
+        // Flat sitemaps and pre-upgrade snapshots have no feed information.
+        $slug=sanitize_title(rawurldecode(basename((string)wp_parse_url($key,PHP_URL_PATH))));
+        if($slug!==''){$slugs[$slug]=true;$lookup[$key][]=$url;}
+    }
+    $taxonomies=array_values(get_taxonomies(['public'=>true]));
+    if(!$taxonomies)return $archives;
+    foreach(array_chunk(array_keys($slugs),200) as $batch){
+        $terms=get_terms(['taxonomy'=>$taxonomies,'hide_empty'=>false,'slug'=>$batch,'update_term_meta_cache'=>false]);
+        if(is_wp_error($terms))continue;
+        foreach($terms as $term){
+            $link=get_term_link($term);
+            if(!is_wp_error($link))foreach($lookup[untrailingslashit($link)]??[] as $url)$archives[$url]=true;
+        }
+    }
+    return $archives;
+}
+function ccat262_urls_off($policy){
+    return $policy['urls_off'] || isset($policy['quarantine']['@urls']);
+}
+// Prune only previously selected chat URLs on upgrade. Do not run a full
+// discovery, issue HTTP requests or expand a manual installation's selection.
+function ccat262_upgrade(){
+    $id=ccat_bot_id();
+    if(!$id || get_post_meta($id,'_ccat262_checked',true) || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return;
+    $pages=(array)get_post_meta($id,'_ccat_pages',true);
+    $linked=(array)get_post_meta($id,'_ccat_page_ids',true);
+    $extra=array_filter(array_diff(array_filter($pages),array_keys($linked)),static fn($url)=>!url_to_postid($url));
+    $drop=ccat16_policy()['archives_on']?[]:ccat262_archives($extra);
+    if($drop && !update_post_meta($id,'_ccat_pages',wp_slash(array_values(array_diff($pages,array_keys($drop))))))return;
+    update_post_meta($id,'_ccat262_checked',1);
+}
+add_action('wp_loaded','ccat262_upgrade',30);
 // A type is a reversible chat-only override. Never fold it into the individual
 // post rules or the public eligibility checks shared with Markdown.
 function ccat16_type_excluded($pid,$policy) {
-    return $pid && !empty($policy['excluded_types']) && isset($policy['excluded_types'][get_post_type($pid)]);
+    if(!$pid || (!$policy['excluded_types'] && !$policy['quarantine']))return false;
+    $type=get_post_type($pid);
+    return isset($policy['excluded_types'][$type]) || isset($policy['quarantine'][$type]);
 }
 // Follow WordPress relationships, even when a parent is missing from the public
 // catalog. A permalink prefix alone is never evidence of a parent relationship.
@@ -122,10 +166,12 @@ function ccat16_scan($full=true,$schedule=true){
         if($pid && !ccat16_post_ok($pid,$url)){$blocked[$url]='Unavailable WordPress page';continue;}
         $known[$url]=(int)$pid;$seen[untrailingslashit($url)]=true;
     }
+    $archives=$policy['archives_on']?[]:ccat262_archives(array_keys(array_filter($known,static fn($pid)=>!$pid)));
     $chat=[];$all=[];$fresh=[];$changed=[];$steady=[];$excluded=0;$paused=[];
     foreach($known as $url=>$pid){
         $selected=!isset($policy['bot'][ccat16_key($url,$pid)]);
-        if($selected && !ccat261_paused($pid,$policy))$chat[$url]=$pid;
+        $disabled=$pid?ccat261_paused($pid,$policy):(ccat262_urls_off($policy) || isset($archives[$url]));
+        if($selected && !$disabled)$chat[$url]=$pid;
         else{
             $excluded++;
             if($selected)$paused[$url]=true;

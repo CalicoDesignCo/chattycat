@@ -51,6 +51,12 @@
 .cat-dash summary{font-weight:600;cursor:pointer;padding:12px 0}
 .cat-type{border-top:1px solid var(--rule)}
 .cat-type summary{font-size:15px}
+#cat-catalog [data-quarantine]{display:none}
+#cat-catalog [data-quarantine-list],#cat-catalog [data-archives]{margin:8px 0;padding:4px 12px;border:1px solid var(--rule);border-radius:8px;background:#f7fafb}
+#cat-catalog [data-quarantine-list]>summary,#cat-catalog [data-archives]>summary{padding:10px 0;font-size:14px;font-weight:600}
+#cat-catalog .cc262-hint{font-weight:500;color:#745319;font-size:12px;margin-inline-start:6px}
+#cat-catalog [data-quarantine-list] .cc262-hint{display:none}
+#cat-catalog [data-move-group]{color:#754617}
 .cat-dash .cat-type-rule{display:inline-flex;gap:6px;align-items:center;margin:5px 8px 5px 0;padding:9px 12px;border-radius:6px;background:#f2f5f7;font-weight:600}
 .cat-dash .cat-type-rule input[type=checkbox]{appearance:none;width:34px;height:20px;min-width:34px;position:relative;border:1px solid transparent;border-radius:12px;background:#617482;box-shadow:none}
 .cat-dash .cat-type-rule input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;margin:0}

@@ -62,23 +62,30 @@ function ccat12_inventory($bot) {
     $list=[];$selected=array_flip(ccat_pages($bot));$linked=get_post_meta($bot,'_ccat_page_ids',true);
     foreach($catalog as $type=>$g) foreach($g['items'] as $pid=>$row)
         $list[$row['url']]=['title'=>$row['title'],'type'=>$type,'pid'=>$pid];
-    foreach(array_merge($scan['urls']??[],ccat16_all($bot)) as $url) {
-        if(!ccat_valid_source($url,ccat_origin())) continue;
-        $list[$url]??=['title'=>wp_parse_url($url,PHP_URL_PATH),'type'=>isset($selected[$url])?'Additional URL':'Sitemap','pid'=>0];
+    $extra=array_diff(array_unique(array_merge($scan['urls']??[],ccat16_all($bot),$policy['extras'])),array_keys($list));
+    $archives=ccat262_archives($extra);
+    $manual=array_fill_keys(array_map('untrailingslashit',$policy['extras']),true);
+    foreach($extra as $url) {
+        if(!ccat_valid_source($url,ccat_origin()))continue;
+        $source=isset($manual[untrailingslashit($url)])?'Added address':'Sitemap';
+        $list[$url]=['title'=>wp_parse_url($url,PHP_URL_PATH),'type'=>$source,'pid'=>0,'archive'=>isset($archives[$url])];
     }
     $counts=array_fill_keys(['Discovered','Selected','Synced','Searchable','Review recommended','Stale','Failed','Empty','Content skipped','Excluded','Pending'],0);
     $age=['daily'=>2,'weekly'=>8,'monthly'=>33,'manual'=>0][ccat_site_config()['sync']]??0;
     foreach($list as $url=>&$row) {
         $expired=ccat18_reason($row['pid']);
         $root=ccat261_branch($row['pid'],$policy);
-        $paused=$root || ccat16_type_excluded($row['pid'],$policy);
+        $paused=$row['pid']?($root || ccat16_type_excluded($row['pid'],$policy)):(ccat262_urls_off($policy) || (!$policy['archives_on'] && $row['archive']));
         $tags=['Discovered'];$reason=[];$ok=isset($selected[$url]) && !$expired && !$paused;
         $s=(array)get_post_meta($bot,ccat_source_key($url),true);
         $row['public']=get_option('ccat16_blocked',[])[$url]??(ccat16_public_reason($url,$row['pid'],$s,$policy)?:'Verified');
         $row+=['last'=>empty($s['success'])?'Never':ccat_at($s['success']),'sections'=>0,'skip'=>0,'public'=>$s['public_reason']??(!empty($s['allow_public'])?'Eligible for review':'Refresh to check')];
         if(!$ok) {
             $tags[]='Excluded';
-            if($root)$reason[]=$root===$row['pid']?'This page and all descendants are excluded from chat':'Excluded by parent page #'.$root;
+            if(isset($policy['quarantine'][$row['pid']?$row['type']:'@urls']))$reason[]='Group in quarantine';
+            elseif(!empty($row['archive']) && !$policy['archives_on'])$reason[]='Category, tag or other taxonomy archive skipped automatically';
+            elseif(!$row['pid'] && $policy['urls_off'])$reason[]='Additional URLs and sitemap excluded from chat';
+            elseif($root)$reason[]=$root===$row['pid']?'This page and all descendants are excluded from chat':'Excluded by parent page #'.$root;
             else $reason[]=$paused?'Post type excluded from chat':($expired?:'Not selected');
         }
         else {

@@ -184,7 +184,8 @@ function ccat_visibility_scan($options,$index_only=false) {
     foreach (['OAI-SearchBot','GPTBot','Googlebot','Bingbot'] as $agent)
         $reports[$agent]=$code===200?ccat_robot_summary($robots,$agent):'HTTP '.($code?:'unavailable');
     preg_match_all('/^sitemap:\s*(https:\/\/\S+)/im',$robots,$links);
-    $pages=[];$found='';$partial=false;$reason='';$started=microtime(true);
+    $pages=[];$archives=[];$found='';$partial=false;$reason='';$started=microtime(true);
+    $taxonomies=get_taxonomies(['public'=>true]);
     foreach (array_unique(array_merge(array_slice($links[1],0,2),[home_url('/sitemap_index.xml'),home_url('/wp-sitemap.xml'),home_url('/sitemap.xml')])) as $map) {
         if (!ccat_valid_source($map,ccat_origin()) || !preg_match('~sitemap[^/?]*\.xml$~i',$map) || microtime(true)-$started>10) continue;
         [$rc,$xml]=ccat_fetch_public_file($map);
@@ -197,7 +198,15 @@ function ccat_visibility_scan($options,$index_only=false) {
             if (!preg_match('~\.xml$~i',$child)) continue;
             [$rc,$xml]=ccat_fetch_public_file($child);
             $part=$rc===200?ccat_sitemap_urls($xml):[];
-            if (($part[0]??'')==='urlset') $pages=array_merge($pages,$part[1]);
+            if (($part[0]??'')==='urlset') {
+                $pages=array_merge($pages,$part[1]);
+                // Remember taxonomy feeds without changing the crawler report.
+                $file=basename((string)wp_parse_url($child,PHP_URL_PATH));
+                if((preg_match('/^wp-sitemap-taxonomies-(.+)-[0-9]+\.xml$/D',$file,$match)
+                    || preg_match('/^(.+)-sitemap[0-9]*\.xml$/D',$file,$match))
+                    && isset($taxonomies[$match[1]]) && !post_type_exists($match[1]))
+                    $archives=array_merge($archives,$part[1]);
+            }
             else {$partial=true;$reason='A sitemap could not be read or was too large.';}
             if (count($pages)>=3000) {$partial=true;break;}
         }
@@ -205,7 +214,8 @@ function ccat_visibility_scan($options,$index_only=false) {
     }
     if(count($pages)>=3000){$partial=true;$reason='URL limit reached.';}
     update_option('ccat_discovery',$check+['checked'=>time(),'robots'=>$reports,
-        'sitemap'=>$found,'urls'=>array_slice(array_unique($pages),0,3000),'partial'=>$partial,'reason'=>$reason],false);
+        'sitemap'=>$found,'urls'=>array_slice(array_unique($pages),0,3000),'archives'=>array_slice(array_unique($archives),0,3000),
+        'partial'=>$partial,'reason'=>$reason],false);
     return $check;
 }
 function ccat_visibility_admin() {

@@ -96,6 +96,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.6.2** adds per-site group quarantine, a persistent switch for additional addresses, and a separate control for taxonomy archives. Archive chat access starts off. Moving a group to quarantine requires an administrator's choice.
 - **2.6.1** adds optional onboarding recommendations and persistent exclusions for parent pages and their current and future descendants.
 
 - **2.6.0** adds persistent post type exclusions for chat. Every type starts with its switch off on upgrade.

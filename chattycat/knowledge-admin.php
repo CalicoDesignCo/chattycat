@@ -5,6 +5,13 @@ function ccat_excluded_type($t) {
     $name=strtolower(preg_replace('/[^a-z0-9]/i','',$t->labels->name));
     return in_array($name,['listingitemscomponents','listingitems','listingitemcomponents'],true);
 }
+// A hint only. Neither the name nor the slug can put a group in quarantine.
+function ccat262_utility($type){
+    return in_array($type,[
+        'elementor_font','elementor_icons','elementor_snippet','e-floating-buttons',
+        'jupiterx-popups','jupiterx-snippets','jet-popup','jet-engine-booking','wp_font_family','wp_font_face'
+    ],true);
+}
 function ccat_public_catalog() {
     $catalog=[];
     $origin=ccat_origin();
@@ -59,7 +66,7 @@ function ccat_catalog_rows($items,$children,$parent,$depth,&$seen,$selected,$sta
         $hash=md5($url);
         ?>
         <div class="c13-row cc250-row" data-url="<?php echo esc_attr($url); ?>" data-id="<?php echo esc_attr($key); ?>" data-chain="<?php echo esc_attr(implode(' ',$chain)); ?>" data-ready="<?php echo (int)$on; ?>" data-why="<?php echo esc_attr($msg); ?>" data-flags="<?php echo esc_attr(implode('|',$tags)); ?>" style="--level:<?php echo min(8,$depth); ?>">
-        <?php echo ccat13_lamp(); ?><label class="cat-page"><input type="checkbox" data-page <?php if(!$pid)echo 'data-extra'; ?> value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?><?php if($badge): ?> <em class="cc18-badge" data-status="<?php echo esc_attr($badge); ?>"><?php echo esc_html($badge); ?></em><?php endif; ?><small><?php echo esc_html(wp_parse_url($url,PHP_URL_PATH)); ?></small></span></label>
+        <?php echo ccat13_lamp(); ?><label class="cat-page"><input type="checkbox" data-page <?php if(!$pid)echo 'data-extra'; ?> <?php if(!empty($st['archive']))echo 'data-archive disabled'; ?> value="<?php echo esc_attr($url); ?>" <?php checked(isset($selected[$url])); ?>><span><?php echo $depth?'↳ ':'';echo esc_html($row['title']); ?><?php if($badge): ?> <em class="cc18-badge" data-status="<?php echo esc_attr($badge); ?>"><?php echo esc_html($badge); ?></em><?php endif; ?><small><?php echo esc_html($pid?wp_parse_url($url,PHP_URL_PATH):$st['type'].(!empty($st['archive'])?' · Taxonomy archive':'')); ?></small></span></label>
         <span class="cc250-pill" data-status="<?php echo esc_attr($status); ?>"><?php echo esc_html($status); ?></span>
         <label class="cc16-md"><input type="checkbox" data-md value="<?php echo esc_attr($url); ?>" <?php checked(ccat16_marked($url,$pid)); ?>> Markdown</label>
         <?php if($menu): ?><label class="cc16-md"><input type="checkbox" data-menu value="<?php echo esc_attr($url); ?>" <?php checked($enabled); ?>> Menu images</label><?php endif; ?>
@@ -110,6 +117,7 @@ function ccat_library_page() {
     $choices=[0=>'Normal',1=>'High',-1=>'Low'];
     $counts['Menu images']=0;
     $groups=$catalog;$known=[];
+    $groups['@urls']=['label'=>'Additional URLs and sitemap','items'=>[]];
     foreach($states as $url=>$row){
         $pid=$row['pid'];$known[$url]=$pid;
         if($pid){
@@ -138,7 +146,7 @@ function ccat_library_page() {
                 $counts['Selected']++;
             }
         }else{
-            $groups['@urls']['label']='Additional URLs and sitemap';
+            if(!isset($policy['bot'][ccat16_key($url)]) && ccat16_url_ok($url))$selected[$url]=true;
             $groups['@urls']['items']['u'.md5($url)]=['url'=>$url,'title'=>$row['title']?:$url,'parent'=>0];
         }
     }
@@ -193,24 +201,45 @@ function ccat_library_page() {
     <?php ccat181_filters($catalog); ?>
     <p id="cc250-empty" hidden>No pages match. Try another status or search term.</p>
         <?php foreach ($groups as $key=>$group):
-        $items=$group['items']; $children=$seen=[];
+        $items=$group['items']; $children=$seen=[];$archives=[];
         foreach ($items as $pid=>$item) {
+            if(!empty($states[$item['url']]['archive'])){$archives[]=$pid;$known[$item['url']]=$pid;continue;}
             $children[isset($items[$item['parent']])?$item['parent']:0][]=$pid;
             $known[$item['url']]=$pid;
         }
         ?>
+        <?php $held=isset($policy['quarantine'][$key]); ?>
         <details class="cat-type" data-type="<?php echo esc_attr($key); ?>" <?php echo $key==='page'?'open':''; ?>>
-            <summary><?php echo esc_html($group['label']); ?> <small><?php echo count($items); ?></small> <span class="c13-group"><?php echo ccat13_lamp(); ?><span data-tally></span> <button type="button" data-bulk="1">Select all</button><button type="button" data-bulk="0">Clear all</button></span></summary>
+            <summary><?php echo esc_html($group['label']); ?> <small><?php echo count($items); ?></small> <span class="c13-group"><?php echo ccat13_lamp(); ?><span data-tally></span> <button type="button" data-bulk="1">Select all</button><button type="button" data-bulk="0">Clear all</button>
+                <button type="button" data-move-group data-label="<?php echo esc_attr($group['label']); ?>"><?php echo $held?'Restore':'Move to quarantine'; ?></button></span>
+                <?php if(ccat262_utility($key)): ?><span class="cc262-hint">Suggested for quarantine</span><?php endif; ?>
+            </summary>
+            <input type="checkbox" data-quarantine hidden value="<?php echo esc_attr('@hold:'.$key); ?>" <?php checked($held); ?>>
             <div class="c13-row c13-parent">
-                <?php if(isset($catalog[$key])): ?>
+                <?php if($key==='@urls'): ?>
+                <label class="cat-type-rule"><input type="checkbox" role="switch" data-exclude-urls value="@urls" <?php checked($policy['urls_off']); ?>> Exclude additional URLs and sitemap from chat</label>
+                <?php else: ?>
                 <label class="cat-type-rule"><input type="checkbox" role="switch" data-exclude-type value="<?php echo esc_attr($key); ?>" aria-label="<?php echo esc_attr('Exclude this post type from chat · '.$group['label']); ?>" <?php checked(isset($policy['excluded_types'][$key])); ?>> Exclude this post type from chat</label>
                 <?php endif; ?>
                 <?php echo ccat13_lamp(); ?><label class="cat-select"><input type="checkbox" data-group> Select all <?php echo esc_html(strtolower($group['label'])); ?></label>
-                <?php if(!$items): ?><span class="cat-help">No published posts yet.</span><?php endif; ?>
+                <?php if($key!=='@urls'): ?><small class="cat-help">WordPress type <code><?php echo esc_html($key); ?></code></small><?php endif; ?>
+                <?php if(!$items): ?><span class="cat-help"><?php echo $key==='@urls'?'No additional URLs yet.':'No published posts yet.'; ?></span><?php endif; ?>
             </div>
+            <?php if($key==='@urls'): ?><p class="cat-help">This switch covers current and future extra addresses, including ones you add. WordPress pages, posts, events and Markdown have separate controls.</p><?php endif; ?>
             <?php ccat_catalog_rows($items,$children,0,0,$seen,$selected,$states); ?>
+            <?php if($key==='@urls'): ?>
+            <details data-archives><summary>Category and tag archives (<?php echo count($archives); ?>) <span data-archive-status></span></summary>
+            <label class="cat-type-rule"><input type="checkbox" role="switch" data-exclude-urls value="@archives" <?php checked(!$policy['archives_on']); ?>> Exclude category and tag archives from chat</label>
+            <p class="cat-help">This includes custom taxonomy archives. Individual events and posts stay in their own groups.</p>
+            <?php ccat_catalog_rows($items,[0=>$archives],0,0,$seen,$selected,$states); ?>
+            </details>
+            <?php endif; ?>
         </details>
     <?php endforeach; ?>
+    <details data-quarantine-list>
+        <summary>Quarantine <span class="cat-count" data-quarantine-count></span></summary>
+        <p class="cat-help">Only groups you move here are quarantined. Current and future items stay out of chat. Restore brings back the previous rules and selections. Save changes to apply. Markdown and WordPress content stay separate.</p>
+    </details>
     </div>
     <details><summary>Add a website address</summary><p>Use one public HTTPS address per line for new pages outside the WordPress list.</p>
     <textarea rows="3" id="c13-extra" name="extra" aria-label="Additional URLs"></textarea>
@@ -310,7 +339,11 @@ add_action('admin_post_ccat_library',function(){
     $typeChanges=is_string($d['type_changes']??'')?json_decode($d['type_changes']??'{}',true):null;
     if(!is_array($typeChanges))wp_die('Reload the library before saving post types.');
     foreach($typeChanges as $type=>$exclude){
-        if(!isset($groups[$type]) || !is_bool($exclude))wp_die('Post types changed. Reload the library before saving.');
+        if(is_string($type) && str_starts_with($type,'@hold:') && is_bool($exclude)){
+            $slug=substr($type,6);
+            if($slug==='@urls' || isset($groups[$slug]))continue;
+        }
+        if(!is_bool($exclude) || (!in_array($type,['@urls','@archives'],true) && !isset($groups[$type])))wp_die('Post types changed. Reload the library before saving.');
     }
     $branchChanges=ccat261_validate_changes($d['branch_changes']??'{}',$groups,ccat16_policy());
     foreach ($groups as $group) foreach ($group['items'] as $pid=>$row) $known[$row['url']]=$pid;
@@ -318,7 +351,11 @@ add_action('admin_post_ccat_library',function(){
     $extraChoices=json_decode($d['extra_choices']??'[]',true);
     if(!is_array($extraChoices))wp_die('Reload the page before saving URL choices.');
     foreach($extraChoices as $url)if(is_string($url))$urls[]=$url;
-    foreach (preg_split('/\R/',$d['extra']??'') as $line) if ($url=trim($line)) $urls[]=$url;
+    $entered=[];
+    foreach (preg_split('/\R/',$d['extra']??'') as $line) if ($url=trim($line)) {
+        $urls[]=$url;
+        if(!isset($known[$url]) && !url_to_postid($url))$entered[]=$url;
+    }
     $urls=array_values(array_unique($urls));
     foreach ($urls as $url) {
         if (!ccat_valid_source($url,ccat_origin())) wp_die('Use public HTTPS pages on this website.');
@@ -340,6 +377,14 @@ add_action('admin_post_ccat_library',function(){
     update_post_meta($id,'_ccat_removed_extras',wp_slash(array_values(array_unique($removedExtras))));
     $policy=ccat16_policy();
     foreach($typeChanges as $type=>$exclude){
+        if($type==='@urls'){$policy['urls_off']=$exclude;continue;}
+        if($type==='@archives'){$policy['archives_on']=!$exclude;continue;}
+        if(str_starts_with((string)$type,'@hold:')){
+            $slug=substr($type,6);
+            if($exclude)$policy['quarantine'][$slug]=true;
+            else unset($policy['quarantine'][$slug]);
+            continue;
+        }
         if($exclude)$policy['excluded_types'][$type]=true;
         else unset($policy['excluded_types'][$type]);
     }
@@ -348,15 +393,19 @@ add_action('admin_post_ccat_library',function(){
         else unset($policy['branches'][$pid]);
     }
     $scanned=get_option('ccat_discovery',[])['urls']??[];
-    // A manually entered URL can remain public Markdown after chat access is cleared.
-    $publicOnly=array_intersect($policy['extras'],array_keys(array_filter((array)$md)));
-    $policy['extras']=array_values(array_unique(array_merge($publicOnly,array_diff($urls,array_keys($known),array_diff($scanned,$policy['extras'])))));
+    // A sitemap checkbox never turns a discovered URL into a manual exception.
+    // Keep manual addresses even with the whole group and Markdown both off.
+    $priorExtras=$policy['extras'];
+    $kept=ccat262_urls_off($policy)?$priorExtras:array_intersect($priorExtras,array_merge($urls,array_keys(array_filter((array)$md))));
+    $policy['extras']=array_values(array_unique(array_merge($kept,$entered)));
     $extra=array_unique(array_merge(array_keys(get_option('ccat16_sources',[])),$old,$policy['extras'],array_intersect($scanned,array_keys((array)$md))));
+    $archives=$policy['archives_on']?[]:ccat262_archives(array_diff($extra,array_keys($known)));
     foreach($known+array_fill_keys($extra,0) as $url=>$pid){
         $key=ccat16_key($url,$pid);
         // Ignore bulk edits to paused groups, and posts published between
         // loading and saving the form. The Markdown map covers all shown rows.
-        if(!ccat261_paused($pid,$policy) && (!$pid || !is_array($md) || isset($md[$url]))){
+        $paused=$pid?ccat261_paused($pid,$policy):(ccat262_urls_off($policy) || isset($archives[$url]));
+        if(!$paused && (!is_array($md) || isset($md[$url]) || in_array($url,$entered,true))){
             if(in_array($url,$urls,true))unset($policy['bot'][$key]);else $policy['bot'][$key]=true;
         }
         if(is_array($md) && isset($md[$url]) && (bool)$md[$url]!==ccat16_marked($url,$pid,$policy))$policy['md'][$key]=(bool)$md[$url];

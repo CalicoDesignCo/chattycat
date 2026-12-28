@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.6.1
+Stable tag: 2.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,10 @@ For an image-based restaurant menu, choose an approved public page under Knowled
 
 Eligible new pages, posts and public custom post types are selected automatically. Listing Items/Components are excluded. Save exclusions independently for the bot and Markdown. Scheduled sites queue discovery after publication or edits. Manual-only sites pick up changes on Sync Now. A successful fetch is required before a new page is searchable.
 
+Choose Move to quarantine beside a group and Save changes to put its current and future items outside chat. The Quarantine section at the bottom holds those groups. Choose Restore and save to return to their existing selections and rules. Suggestions use known WordPress type identifiers. Only an administrator moves a group.
+
+Open Additional URLs and sitemap to exclude that group from chat. This covers current and future manually added and discovered URLs outside the WordPress groups. Category and tag archives, including custom event taxonomies, have a separate exclusion that starts on. Turn off that exclusion to allow the archives you select. Save changes to apply. The switches preserve individual choices, Markdown rules and the site's own sitemap.
+
 Use Add Google Doc for up to 20 single-tab documents available by anonymous text export or published to the web. Only use information suitable for visitors. Keep related conditions with each answer. Use Q: and A: to identify FAQ pairs in longer documents. Sync supports up to 2 MiB downloaded and 256 KiB of extracted text per document. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed sync excludes that document until a successful refresh. Disable or remove a document and save to clear its copy.
 
 Every eligible synced document is included in full. Private preview shows coverage per turn. Choose which source to prefer when website pages and Docs disagree. Approved corrections and FAQs have priority.
@@ -89,6 +93,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.6.2 =
+* Move groups into Quarantine per site and restore their previous choices. Suggestions for design and utility types are optional.
+* Skip taxonomy archives by default. Add persistent chat controls for archives and the entire Additional URLs and sitemap group. Show where each address came from.
 
 = 2.6.1 =
 * Review suggested chat exclusions during onboarding. Select pages individually and choose whether Legal should cover its entire branch.

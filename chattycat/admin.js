@@ -266,7 +266,7 @@ if(eventBox){
 const lib=one('#ccat-library');
 if(!lib)return;
 const pages=()=>many('[data-page]'), shown=el=>many('[data-page]',el).filter(p=>!p.closest('label').hidden);
-const typeRules=()=>many('[data-exclude-type]',lib);
+const typeRules=()=>many('[data-exclude-type],[data-exclude-urls],[data-quarantine]',lib);
 const typeChanges=()=>Object.fromEntries(typeRules().filter(b=>b.checked!==b.defaultChecked).map(b=>[b.value,b.checked]));
 const branchRules=()=>many('[data-exclude-branch]',lib);
 const branchChanges=()=>Object.fromEntries(branchRules().filter(b=>b.checked!==b.defaultChecked).map(b=>[b.value,b.checked]));
@@ -292,9 +292,28 @@ function paint(){
  const all=pages();
  const roots=new Map(branchRules().filter(b=>b.checked).map(b=>[b.value,b.closest('[data-url]')?.dataset.url||'#'+b.value]));
  const overall=one('.cc250-tools .c13-dot');if(overall)lamp(overall,all,'Saved availability');
+ const quarantine=one('[data-quarantine-list]',lib);
+ let heldCount=0;
  for(const type of many('.cat-type')){
   const list=many('[data-page]',type);
-  const excluded=!!one('[data-exclude-type]',type)?.checked;
+  const rule=one('[data-exclude-type],[data-exclude-urls][value="@urls"]',type);
+  const held=!!one('[data-quarantine]',type)?.checked;
+  const move=one('[data-move-group]',type);
+  if(move&&quarantine){
+   if(held){
+    heldCount++;
+    if(type.parentNode!==quarantine)quarantine.append(type);
+   }else if(type.parentNode===quarantine)quarantine.before(type);
+   move.textContent=held?'Restore':'Move to quarantine';
+   move.setAttribute('aria-label',move.textContent+' · '+move.dataset.label);
+  }
+  if(rule)rule.disabled=held;
+  const excluded=held||!!rule?.checked;
+  const archives=one('[data-exclude-urls][value="@archives"]',type);
+  if(archives){
+   archives.disabled=excluded;
+   one('[data-archive-status]',type).textContent=excluded||archives.checked?'· Excluded from chat':'';
+  }
   type.classList.toggle('is-excluded',excluded);
   for(const b of many('[data-bulk]',type))b.disabled=excluded||!list.length;
   for(const light of many('summary .c13-dot,.c13-parent .c13-dot',type))lamp(light,list,'Saved availability');
@@ -302,7 +321,7 @@ function paint(){
    const el=item(p),children=el.querySelector('.c13-kids')?kids(el,list):[];
    const ancestor=el.dataset.chain.split(' ').find(id=>roots.has(id));
    const own=roots.has(el.dataset.id),note=one('[data-branch-note]',el);
-   p.disabled=excluded||own||!!ancestor;
+   p.disabled=excluded||own||!!ancestor||!!(archives?.checked&&p.hasAttribute('data-archive'));
    el.classList.toggle('cc261-blocked',own||!!ancestor);
    if(note){
     note.hidden=!ancestor&&!own;
@@ -315,15 +334,18 @@ function paint(){
    el.classList.toggle('pending',p.checked!==initial.selected.has(p.value));
   }
   const n=list.filter(p=>p.checked&&!p.disabled).length;
-  one('[data-tally]',type).textContent=excluded?'Excluded from chat':n+'/'+list.length+' selected';
+  one('[data-tally]',type).textContent=held?'Quarantined':excluded?'Excluded from chat':n+'/'+list.length+' selected';
  }
+ if(quarantine)one('[data-quarantine-count]',quarantine).textContent=heldCount;
  const now=snapshot(), included=new Set([...now.selected,...extras()]);
  for(const btn of many('[data-restore]'))btn.disabled=included.has(btn.dataset.restore);
  const n=all.filter(p=>initial.selected.has(p.value)!==p.checked||initial.menu.has(p.value)!==now.menu.has(p.value)||initial.md.has(p.value)!==now.md.has(p.value)).length;
- const types=Object.keys(typeChanges()).length;
+ const rules=Object.keys(typeChanges()),urls=rules.includes('@urls')||rules.includes('@archives');
+ const moves=rules.filter(k=>k.startsWith('@hold:')).length;
+ const types=rules.filter(k=>!k.startsWith('@')).length;
  const branches=Object.keys(branchChanges()).length;
  const priorities=[...now.priority].filter(([k,v])=>initial.priority.get(k)!==v).length;
- one('#c13-dirty').textContent=(n||priorities||types||branches||extra.value?'Unsaved changes · '+(types?types+' post type'+(types===1?'':'s')+' · ':'')+(branches?branches+' parent rule'+(branches===1?'':'s')+' · ':'')+n+' page selections · '+priorities+' priorities'+(extra.value?' and additional URLs':'')+'. Save changes to apply.':'');
+ one('#c13-dirty').textContent=(n||priorities||rules.length||branches||extra.value?'Unsaved changes · '+(moves?'Quarantine changes · '+moves+' · ':'')+(urls?'Additional URLs and sitemap · ':'')+(types?types+' post type'+(types===1?'':'s')+' · ':'')+(branches?branches+' parent rule'+(branches===1?'':'s')+' · ':'')+n+' page selections · '+priorities+' priorities'+(extra.value?' and additional URLs':'')+'. Save changes to apply.':'');
  undo.disabled=!stack.length;
 }
 function refresh(){
@@ -350,15 +372,31 @@ lib.onchange=e=>{
   }
   refresh();return;
  }
- if(e.target.matches('[data-exclude-type]')){
+ if(e.target.matches('[data-exclude-type],[data-exclude-urls]')){
   stack.push(prior);
   // The type rule preserves the saved choices, including any menu preference.
-  if(e.target.checked)for(const b of many('[data-page],[data-menu]',e.target.closest('.cat-type')))b.checked=b.defaultChecked;
+  if(e.target.checked)for(const b of many('[data-page],[data-menu]',e.target.closest('[data-archives],.cat-type')))b.checked=b.defaultChecked;
   refresh();return;
  }
  if(e.target.matches('[data-page],#c13-extra,[data-md],[data-menu],[data-priority]')){stack.push(prior);refresh()}
 };
 root.addEventListener('click',e=>{
+ const move=e.target.closest('[data-move-group]');
+ if(move){
+  e.preventDefault();
+  const type=move.closest('.cat-type'),hold=one('[data-quarantine]',type);
+  stack.push(prior);
+  hold.checked=!hold.checked;
+  if(hold.checked){
+   for(const b of many('[data-page],[data-menu],[data-exclude-type],[data-exclude-urls]',type))b.checked=b.defaultChecked;
+   type.open=false;
+   one('[data-quarantine-list]',lib).hidden=false;
+  }
+  refresh();
+  if(hold.checked&&!one('[data-quarantine-list]',lib).open)one('[data-quarantine-list] summary',lib).focus({preventScroll:true});
+  else move.focus({preventScroll:true});
+  return;
+ }
  const btn=e.target.closest('[data-bulk],[data-restore]');if(!btn)return;
  e.preventDefault();
  if(btn.hasAttribute('data-bulk')){
@@ -478,6 +516,10 @@ query.oninput=function(){
   if(match&&key==='Review recommended'&&review){expand(row,true);review.open=true}
  }
  const filtering=!!(q||eventFilter||key!=='Discovered');
+ for(const group of many('[data-archives],[data-quarantine-list]',lib)){
+  group.hidden=filtering&&!shown(group).length;
+  if(filtering&&!group.hidden)group.open=true;
+ }
  one('#cc250-empty').hidden=!!count||(!filtering&&typeRules().length>0);
  if(chips)one('.cc181-count',chips).textContent=(eventFilter||q)?count+' matches':'';
  for(const t of many('.cat-type')){t.hidden=filtering&&!shown(t).length;if(filtering&&!t.hidden)t.open=true}
@@ -640,8 +682,10 @@ async function refreshLights(){
   review.replaceWith(nextReview);reviewDefaults();
  }
  const opened=new Map(many('.cat-type').map(t=>[t.dataset.type,t.open]));
+ const expanded=['[data-archives]','[data-quarantine-list]'].filter(selector=>one(selector,lib)?.open);
  const scroll=one('#cat-catalog').scrollTop;
  one('#cat-catalog').replaceWith(one('#cat-catalog',doc));
+ for(const selector of expanded)if(one(selector,lib))one(selector,lib).open=true;
  initial=snapshot();stack.length=0;
  for(const b of branchRules())if(typeof pendingBranches[b.value]==='boolean')b.checked=pendingBranches[b.value];
  for(const b of typeRules())if(typeof pendingTypes[b.value]==='boolean')b.checked=pendingTypes[b.value];

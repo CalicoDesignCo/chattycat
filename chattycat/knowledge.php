@@ -17,7 +17,7 @@ function ccat_pages($id) {
     // post was published. Markdown uses the separate shared source list.
     $policy=ccat16_policy();
     $links=[];
-    $filtered=!empty($policy['excluded_types']) || !empty($policy['branches']);
+    $filtered=$policy['urls_off'] || $policy['quarantine'] || !empty($policy['excluded_types']) || !empty($policy['branches']);
     if($filtered){
         // Discovery already resolved sitemap URLs, including non-posts (0).
         // Only legacy addresses need a new WordPress lookup during chat.
@@ -27,7 +27,9 @@ function ccat_pages($id) {
     }
     return array_values(array_filter($pages, function ($url) use ($origin,$policy,$links,$filtered) {
         if(!ccat_valid_source($url,$origin))return false;
-        return !$filtered || !ccat261_paused($links[$url]??url_to_postid($url),$policy);
+        if(!$filtered)return true;
+        $pid=$links[$url]??url_to_postid($url);
+        return $pid?!ccat261_paused($pid,$policy):!ccat262_urls_off($policy);
     }));
 }
 function ccat_source_key($url) {
