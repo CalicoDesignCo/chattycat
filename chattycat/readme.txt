@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.7.0
+Stable tag: 2.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,7 +73,7 @@ Choose Move to quarantine beside a group and Save changes to put its current and
 
 Open Additional URLs and sitemap to exclude that group from chat. This covers current and future manually added and discovered URLs outside the WordPress groups. Category and tag archives, including custom event taxonomies, have a separate exclusion that starts on. Turn off that exclusion to allow the archives you select. Save changes to apply. The switches preserve individual choices, Markdown rules and the site's own sitemap.
 
-In Knowledge Base → Google Docs & Sheets, use Add Doc or Sheet for up to 20 single-tab Google Docs and spreadsheet tabs combined. The Google file must allow anonymous viewing and export or be published to the web. Only use information suitable for visitors. Keep related conditions with each answer. Use Q: and A: to identify FAQ pairs in longer documents. Sync supports up to 2 MiB downloaded and 256 KiB of extracted text per document. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed sync excludes that document until a successful refresh. Disable or remove a document and save to clear its copy.
+In Knowledge Base → Google Docs & Sheets, use Add Doc or Sheet for up to 50 tabs across all spreadsheets and up to 20 single-tab Google Docs per site. Disabled sources count until removed. The Google file must allow anonymous viewing and export or be published to the web. Only use information suitable for visitors. Keep related conditions with each answer. Use Q: and A: to identify FAQ pairs in longer documents. Sync supports up to 2 MiB downloaded and 256 KiB of extracted text per document. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed sync excludes that document until a successful refresh. Disable or remove a document and save to clear its copy.
 
 For Google Sheets, paste a sharing or published web link and click Choose tabs. Check each tab you want, or paste a link containing the tab ID (gid) to use that tab directly. After saving, each selected tab has its own sync, status and Preview controls. ChattyCat checks the tab ID at every refresh, so tab renames work and new tabs require selection. If a tab is missing, recheck sharing and choose an available tab. A changed Google viewer format can interrupt tab discovery.
 
@@ -106,6 +106,9 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.7.1 =
+* Allow up to 50 Google Sheets tabs per site, with 20 separate Google Doc slots. Show both counts as the selection changes.
 
 = 2.7.0 =
 * Add read-only Google Sheets support, tab selection, labeled rows and per-tab refresh with the existing sync schedule.

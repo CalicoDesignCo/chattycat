@@ -705,9 +705,11 @@ if(apply)apply.onclick=async()=>{
 const addDoc=one('#cat-add-doc'),docList=one('#cat-doc-list');
 if(addDoc&&docList){
  let index=docList.children.length;
+ const tabLimit=Number(docList.dataset.tabLimit),docLimit=Number(docList.dataset.docLimit);
+ const counter=one('#ccat-google-count');
  function update(){
   const seen=new Set();
-  let count=0;
+  let tabCount=0,docCount=0;
   for(const row of many('.cat-doc-row',docList)){
    const url=one('[data-field=doc_url]',row),sheet=url.value.trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/((?:e\/)?[A-Za-z0-9_-]+)/);
    let error='';
@@ -721,12 +723,19 @@ if(addDoc&&docList){
      if(seen.has(key))error='This tab is already listed. Keep one copy.';
      seen.add(key);
     }
-    count+=Math.max(1,ids.length);
-   }else count++;
-   if(count>20)error='Use up to 20 Google Docs and sheet tabs combined.';
+    tabCount+=ids.length;
+    if(tabCount>tabLimit&&!error)error='Choose up to '+tabLimit+' tabs across all spreadsheets.';
+   }else if(url.value.trim()){
+    docCount++;
+    if(docCount>docLimit)error='Use up to '+docLimit+' Google Docs. Remove a Doc before adding another.';
+   }
    url.setCustomValidity(error);
   }
-  addDoc.disabled=count>=20;
+  const excess=tabCount>tabLimit?' Reduce your selection to '+tabLimit+' tabs before saving.':
+   docCount>docLimit?' Reduce your selection to '+docLimit+' Docs before saving.':'';
+  counter.textContent=tabCount+' of '+tabLimit+' sheet tabs · '+docCount+' of '+docLimit+' Google Docs.'+excess;
+  counter.classList.toggle('cc161-warning',!!excess);
+  addDoc.disabled=(tabCount>=tabLimit && docCount>=docLimit)||docList.children.length>=tabLimit+docLimit;
  }
  function setupSheet(row){
   const url=one('[data-field=doc_url]',row),selection=one('[data-field=doc_tabs]',row);
@@ -766,7 +775,7 @@ if(addDoc&&docList){
  }
  for(const row of many('.cat-doc-row',docList))setupSheet(row);
  addDoc.onclick=()=>{
-  if(docList.children.length>=20)return;
+  if(addDoc.disabled)return;
   const row=one('#cat-doc-template').content.firstElementChild.cloneNode(true);
   for(const field of many('[data-field]',row))field.name=field.dataset.field+'['+index+']';
   index++;docList.append(row);setupSheet(row);update();one('[data-field=doc_url]',row).focus();

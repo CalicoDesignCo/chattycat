@@ -268,9 +268,10 @@ function ccat_library_page() {
         <p>Paste a published link or a file shared with anyone with the link as a viewer. For Sheets, use <strong>Choose tabs</strong> or paste a link to a specific tab. Each checked tab becomes a separate source after saving. Use column headings in the first nonempty row.</p>
         <p><strong>Visitor-safe information only.</strong> Every chat request can send the full eligible text to OpenAI. Hidden rows and columns may be exported. Use a separate visitor-safe tab or file. ChattyCat has read-only access and keeps Docs and Sheets out of public Markdown.</p>
         <p id="ccat-doc-coverage" role="status"><strong>Saved coverage</strong> · <?php echo esc_html(ccat220_summary(ccat220_library($id,true))); ?></p>
-        <div id="cat-doc-list"><?php $i=0; foreach ($docs as $url=>$entry) ccat_doc_row($i++,$url,$entry); ?></div>
+        <p id="ccat-google-count" role="status" aria-live="polite"></p>
+        <div id="cat-doc-list" data-tab-limit="<?php echo CCAT_MAX_SHEET_TABS; ?>" data-doc-limit="<?php echo CCAT_MAX_GOOGLE_DOCS; ?>"><?php $i=0; foreach ($docs as $url=>$entry) ccat_doc_row($i++,$url,$entry); ?></div>
         <template id="cat-doc-template"><?php ccat_doc_row('new','',['enabled'=>true]); ?></template>
-        <p id="cat-doc-help">Up to 20 Docs and sheet tabs combined. Each allows 2 MiB downloaded and 256 KiB of text including column labels. Oversized sources are flagged and excluded. Larger inputs can increase costs or exceed model capacity. Start FAQ pairs with Q: and A: in Docs.</p>
+        <p id="cat-doc-help">Save up to <?php echo CCAT_MAX_SHEET_TABS; ?> tabs across all spreadsheets and <?php echo CCAT_MAX_GOOGLE_DOCS; ?> Google Docs separately. Disabled sources still count until removed. Each allows 2 MiB downloaded and 256 KiB of text including column labels. Oversized sources are flagged and excluded. Larger inputs can increase costs or exceed model capacity. Start FAQ pairs with Q: and A: in Docs.</p>
         <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs & Sheets before website pages','website'=>'Website pages before Google Docs & Sheets']); ?>
         <p>Approved FAQs come first. Save your changes, then use Sync now or the automatic refresh schedule below. Preview shows the saved text available to chat.</p>
     <ul id="ccat-source-status">

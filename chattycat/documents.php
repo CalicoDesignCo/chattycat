@@ -2,6 +2,9 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/sheets.php';
 
+const CCAT_MAX_SHEET_TABS = 50;
+const CCAT_MAX_GOOGLE_DOCS = 20;
+
 // Store only canonical document URLs. Never pass a supplied URL or its sharing
 // parameters through to the HTTP client, the model or the public widget.
 function ccat_doc_link($input) {
@@ -31,8 +34,8 @@ function ccat_docs($id,$active=true) {
 }
 function ccat_doc_settings($data) {
     $links=$data['doc_url']??[];
-    $limit=new WP_Error('docs','Use up to 20 Google Docs and sheet tabs combined.');
-    if (!is_array($links) || count($links)>20) return $limit;
+    if(!is_array($links))return new WP_Error('docs','Check the Google source list and try again.');
+    $sheetCount=$docCount=0;
     $docs=[];
     foreach ($links as $index=>$value) {
         if (is_string($value) && trim($value)==='') continue;
@@ -42,7 +45,9 @@ function ccat_doc_settings($data) {
             $selection=$data['doc_tabs'][$index]??'';
             $tabs=$selection===''?[$book['gid']]:(is_string($selection)?json_decode($selection):null);
             if(!is_array($tabs) || !$tabs)return new WP_Error('sheet_tabs','Use Choose tabs and select at least one tab.');
-            if(count($tabs)>20)return $limit;
+            $sheetCount+=count($tabs);
+            if($sheetCount>CCAT_MAX_SHEET_TABS)
+                return new WP_Error('sheet_limit','Choose up to '.CCAT_MAX_SHEET_TABS.' sheet tabs across all spreadsheets. Remove a tab or uncheck it in Choose tabs.');
             foreach($tabs as $gid){
                 if(!ccat_sheet_gid($gid))return new WP_Error('sheet_gid','Choose tabs or paste a link to a specific Google Sheets tab.');
                 $urls[]=$book['link'].'?gid='.$gid;
@@ -50,13 +55,14 @@ function ccat_doc_settings($data) {
         }else{
             $url=ccat_doc_link($value);
             if(!$url)return new WP_Error('doc_link','Paste a Google Docs or Google Sheets sharing or published link.');
+            if(++$docCount>CCAT_MAX_GOOGLE_DOCS)
+                return new WP_Error('doc_limit','Use up to '.CCAT_MAX_GOOGLE_DOCS.' Google Docs. Remove a Doc before adding another.');
             $urls[]=$url;
         }
         $label=$data['doc_title'][$index]??'';
         foreach($urls as $url){
             if(isset($docs[$url]))return new WP_Error('doc_duplicate','The same Google Doc or sheet tab appears twice. Keep one copy.');
             $docs[$url]=['enabled'=>!empty($data['doc_enabled'][$index]),'label'=>is_string($label)?sanitize_text_field($label):''];
-            if(count($docs)>20)return $limit;
         }
     }
     return $docs;

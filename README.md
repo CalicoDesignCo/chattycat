@@ -78,7 +78,7 @@ Review the preselected public content on first setup. Saving an empty or partial
 
 Paste a Google Sheets sharing or published link and use **Choose tabs**, or paste the URL of one specific tab. Save the Knowledge Base, then choose **Sync now** and **Preview**. Each tab is saved separately by ID. New tabs stay out until selected. A missing tab, export failure or size error suspends that tab until a successful refresh. Check access or split a large tab before retrying.
 
-The first nonempty row supplies column headings. Only exported values are read. Blank cells and restricted rows are omitted. Use visitor-safe sheets, since hidden content can be exported. Up to 20 Docs and tabs combined, with a 2 MiB download and 256 KiB of prepared text per source. Eligible text can go to OpenAI in full with each question. Sheets stay out of public Markdown. ChattyCat requests no Google account credentials or write access.
+The first nonempty row supplies column headings. Only exported values are read. Blank cells and restricted rows are omitted. Use visitor-safe sheets, since hidden content can be exported. Up to 50 tabs across spreadsheets and 20 separate Google Docs per site, with a 2 MiB download and 256 KiB of prepared text per source. Eligible text can go to OpenAI in full with each question. Sheets stay out of public Markdown. ChattyCat requests no Google account credentials or write access.
 
 **Stats → Client PDF reports** supports downloads for the selected dates and separate email delivery to individually addressed recipients. The default schedule covers the previous month on the 2nd at 8 AM local time. Enable it explicitly. Client reports summarize retained public traffic without transcripts. The WordPress host generates PDFs locally and needs writable temporary storage.
 
@@ -106,6 +106,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.7.1** raises the site limit to 50 sheet tabs with a separate allowance of 20 Google Docs. The picker shows both counts, including disabled sources.
 - **2.7.0** adds Google Sheets, tab selection, manual and scheduled refresh, and eligible text previews for Docs and Sheets.
 - **2.6.3** adds page-specific widget visibility and an optional credit link. All pages and the visible credit remain the defaults.
 - **2.6.2** adds per-site group quarantine, a persistent switch for additional addresses, and a separate control for taxonomy archives. Archive chat access starts off. Moving a group to quarantine requires an administrator's choice.
