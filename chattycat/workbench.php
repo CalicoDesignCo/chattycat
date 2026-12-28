@@ -121,7 +121,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
             $context=$GLOBALS['ccat_lab_context']??[];
             $sources=$context['sources']??ccat_source_map($faq,$website,$docs);
         }
-        if(isset($GLOBALS['ccat_trace110']['documents']))$res['Google Docs']=$GLOBALS['ccat_trace110']['documents'];
+        if(isset($GLOBALS['ccat_trace110']['documents']))$res['Google Docs & Sheets']=$GLOBALS['ccat_trace110']['documents'];
         if($why && $direct){
             $res['Page check']=!isset($rank['pages'][$why])?'Unavailable or excluded. Review Knowledge Base.':
                 (in_array($why,array_column($sources,'page'),true)?'Full page included':($op==='run'?'In directory · no full page sent':'In directory · model selection runs only on a live test'));

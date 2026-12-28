@@ -520,7 +520,7 @@ function selection(){
 }
 function lock(on){
  busy=on;
- for(const el of many('[data-decision],[data-batch],[data-review-hash],[data-again],#cc16-apply,#ccat-sync,#ccat-rebuild,[data-sync-doc],#cat-scan,#ccat-library [type=submit]'))el.disabled=on;
+ for(const el of many('[data-decision],[data-batch],[data-review-hash],[data-again],#cc16-apply,#ccat-sync,#ccat-rebuild,[data-sync-doc],[data-doc-preview],#cat-scan,#ccat-library [type=submit]'))el.disabled=on;
  selection();
 }
 function expand(row,open){
@@ -705,18 +705,91 @@ if(apply)apply.onclick=async()=>{
 const addDoc=one('#cat-add-doc'),docList=one('#cat-doc-list');
 if(addDoc&&docList){
  let index=docList.children.length;
- const update=()=>{addDoc.disabled=docList.children.length>=20};
+ function update(){
+  const seen=new Set();
+  let count=0;
+  for(const row of many('.cat-doc-row',docList)){
+   const url=one('[data-field=doc_url]',row),sheet=url.value.trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/((?:e\/)?[A-Za-z0-9_-]+)/);
+   let error='';
+   if(sheet){
+    const saved=one('[data-field=doc_tabs]',row).value;
+    const gid=url.value.match(/[?&#]gid=(\d+)(?:[&#]|$)/)?.[1];
+    const ids=saved?JSON.parse(saved):gid?[gid]:[];
+    if(!ids.length)error='Choose tabs and select at least one tab, or remove this source.';
+    for(const id of ids){
+     const key=sheet[1]+'#'+id;
+     if(seen.has(key))error='This tab is already listed. Keep one copy.';
+     seen.add(key);
+    }
+    count+=Math.max(1,ids.length);
+   }else count++;
+   if(count>20)error='Use up to 20 Google Docs and sheet tabs combined.';
+   url.setCustomValidity(error);
+  }
+  addDoc.disabled=count>=20;
+ }
+ function setupSheet(row){
+  const url=one('[data-field=doc_url]',row),selection=one('[data-field=doc_tabs]',row);
+  const panel=one('.cc270-picker',row),tabs=one('.cc270-tabs',row);
+  const trigger=one('[data-sheet-tabs]',row),notice=one('[data-sheet-notice]',row);
+  let revision=0;
+  function selected(){
+   const chosen=many('input:checked',tabs).map(item=>item.value);
+   selection.value=JSON.stringify(chosen);
+   notice.textContent=chosen.length?chosen.length+' selected. Each tab will be saved separately.':'Select at least one tab or remove this source.';
+   update();
+  }
+  url.addEventListener('input',()=>{
+   revision++;trigger.disabled=false;tabs.replaceChildren();tabs.hidden=true;selection.value='';
+   trigger.textContent='Choose tabs';update();panel.hidden=!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url.value.trim());
+   notice.textContent='Choose the tabs to include. A direct tab link works on its own.';
+  });
+  tabs.addEventListener('change',selected);
+  trigger.onclick=async()=>{
+   const request=++revision,link=url.value.trim();
+   trigger.disabled=true;notice.textContent='Checking available tabs…';
+   try{
+    const info=await api('ccat_sheet_tabs',{url:link});
+    if(request!==revision || link!==url.value.trim())return;
+    const checked=new Set(selection.value?JSON.parse(selection.value):[info.gid]);
+    const fragment=document.createDocumentFragment();
+    for(const tab of info.tabs){
+     const label=document.createElement('label'),box=document.createElement('input');
+     box.type='checkbox';box.value=tab.gid;box.checked=checked.has(tab.gid);
+     label.append(box,document.createTextNode(tab.name));fragment.append(label);
+    }
+    tabs.replaceChildren(fragment);tabs.hidden=false;selected();
+    trigger.textContent='Refresh tabs';
+   }catch(e){if(request===revision)notice.textContent=e.message||'Could not load the tabs. Try again.'}
+   finally{if(request===revision)trigger.disabled=false}
+  };
+ }
+ for(const row of many('.cat-doc-row',docList))setupSheet(row);
  addDoc.onclick=()=>{
   if(docList.children.length>=20)return;
   const row=one('#cat-doc-template').content.firstElementChild.cloneNode(true);
   for(const field of many('[data-field]',row))field.name=field.dataset.field+'['+index+']';
-  index++;docList.append(row);update();one('[data-field=doc_url]',row).focus();
+  index++;docList.append(row);setupSheet(row);update();one('[data-field=doc_url]',row).focus();
  };
  docList.addEventListener('click',e=>{
   const remove=e.target.closest('[data-remove-doc]');if(!remove)return;
   remove.closest('.cat-doc-row').remove();update();addDoc.focus();
  });
  update();
+ one('#cat-docs').addEventListener('click',async event=>{
+  const button=event.target.closest('[data-doc-preview]');if(!button)return;
+  const row=button.closest('li'),preview=one('.cc270-preview',row);
+  const open=preview.hidden;
+  preview.hidden=!open;preview.textContent='';
+  button.setAttribute('aria-expanded',String(open));button.textContent=open?'Hide preview':'Preview';
+  if(!open)return;
+  button.disabled=true;preview.textContent='Loading saved text…';
+  try{
+   const result=await api('ccat_document_preview',{url:row.dataset.url});
+   preview.textContent=(result.filtered?result.filtered+' excluded by source filters\n\n':'')+result.text;
+  }catch(e){preview.textContent=e.message||'Could not preview this source.'}
+  finally{button.disabled=false}
+ });
 }
 async function refreshLights(){
  const response=await fetch(location.href,{cache:'no-store'});
@@ -789,7 +862,7 @@ async function sync(rebuild,single=null){
  lock(true);
  panel.hidden=false;panel.classList.remove('cc161-warning');failed.replaceChildren();errors.hidden=true;errors.open=false;
  meter.hidden=false;meter.removeAttribute('value');percent.textContent='';
- status.textContent=single?'Preparing document…':'Scanning for new public pages…';
+ status.textContent=single?'Preparing source…':'Scanning for new public pages…';
  try{
   let rows=single?[single]:many('#ccat-source-status li');
   if(!single){
@@ -809,7 +882,11 @@ async function sync(rebuild,single=null){
   else progress();
   for(const row of rows){
    const label=row.dataset.doc?one('span',row):null;
-   if(label){label.textContent='Syncing…';row.classList.remove('cc161-failed')}
+   if(label){
+    label.textContent='Syncing…';row.classList.remove('cc161-failed');
+    const preview=one('.cc270-preview',row),button=one('[data-doc-preview]',row);
+    if(preview && button){preview.hidden=true;preview.textContent='';button.textContent='Preview';button.setAttribute('aria-expanded','false')}
+   }
    try{
     const result=await api('ccat_sync_page',{detail:'1',url:row.dataset.url,doc:row.dataset.doc||'0',rebuild:rebuild?'1':'0'});
     if(!result.ok)throw Error(result.message);

@@ -2,7 +2,7 @@
 
 [Download the WordPress plugin](https://github.com/CalicoDesignCo/chattycat/releases/latest/download/chattycat.zip) · [Release history](https://github.com/CalicoDesignCo/chattycat/releases) · [Setup and data flows](chattycat/readme.txt)
 
-ChattyCat gives website visitors a choice between asking a question and contacting a person. The assistant uses approved pages, Google Docs and FAQs. Site administrators manage source refreshes, conversation history, reporting, appearance and privacy in WordPress. Each installation has its own data and API key.
+ChattyCat gives website visitors a choice between asking a question and contacting a person. The assistant uses approved pages, Google Docs, Google Sheets and FAQs. Site administrators manage source refreshes, conversation history, reporting, appearance and privacy in WordPress. Each installation has its own data and API key.
 
 ## Install
 
@@ -54,11 +54,11 @@ The first checkbox controls chatbot access. **Markdown** controls public eligibi
 
 Find both downloads in **Knowledge Base → Downloads**. Keep the private knowledge export internal. **Settings → Advanced Settings** contains publication controls, crawler checks, request counts and previews. Publishing starts disabled. Existing exclusions and index providers are respected.
 
-For an optional business summary in `llms.txt`, write a draft or select verified website pages and click **Generate draft**. Each generation uses one paid request and accepts up to 64 KiB of complete public pages. Private Google Docs, instructions, FAQs and chats are excluded. Review the suggestion, edit the wording, and preview the index. **Save draft** keeps the text private. **Approve summary** updates the public index if ChattyCat already publishes it. Approval never switches on publishing. Routine syncs refresh the page directory and preserve approved wording. Review the summary when the business changes.
+For an optional business summary in `llms.txt`, write a draft or select verified website pages and click **Generate draft**. Each generation uses one paid request and accepts up to 64 KiB of complete public pages. Google Docs, Sheets, instructions, FAQs and chats are excluded. Review the suggestion, edit the wording, and preview the index. **Save draft** keeps the text private. **Approve summary** updates the public index if ChattyCat already publishes it. Approval never switches on publishing. Routine syncs refresh the page directory and preserve approved wording. Review the summary when the business changes.
 
 ## How answers work
 
-**All sites now use AI-led answers**, including sites that previously selected Standard checks. Core security runs first. The assistant receives the complete eligible website directory, all eligible synced Google Docs, recent conversation context and site guidance. It can reply directly or request a group of pages. WordPress checks those selections and sends the complete approved text of the chosen pages. Review synced sources for sensitive information before enabling chat. There is no separate factual review step.
+**All sites now use AI-led answers**, including sites that previously selected Standard checks. Core security runs first. The assistant receives the complete eligible website directory, all eligible synced Google Docs and selected spreadsheet tabs, recent conversation context and site guidance. It can reply directly or request a group of pages. WordPress checks those selections and sends the complete approved text of the chosen pages. Review synced sources for sensitive information before enabling chat. There is no separate factual review step.
 
 A direct answer uses one model request. Reading website pages uses two, and both include the directory and eligible documents. Large libraries can increase latency and cost or exceed the model's input limit. Review **Performance & Limits** and private answer diagnostics. Test dates, prices, policies and booking links before launch. Optional menu image reading uses additional requests.
 
@@ -72,7 +72,13 @@ In **Settings → Booking & Actions**, optionally add a booking URL, phone or ex
 
 ## Sources and reports
 
-Review the preselected public content on first setup. Saving an empty or partial selection preserves it. The picker skips Listing Items/Components. Use **Add Google Doc** for single-tab documents with anonymous export or published access. Only add visitor-safe material. Sync updates manually or on the existing refresh schedule. Failed document refreshes suspend that source. See [requirements and data flows](chattycat/readme.txt).
+Review the preselected public content on first setup. Saving an empty or partial selection preserves it. The picker skips Listing Items/Components. Use **Knowledge Base → Google Docs & Sheets → Add Doc or Sheet** for single-tab documents and spreadsheets with anonymous export or published access. Only add visitor-safe material. Sync updates manually or on the existing refresh schedule. Failed document refreshes suspend that source. See [requirements and data flows](chattycat/readme.txt).
+
+### Google Sheets
+
+Paste a Google Sheets sharing or published link and use **Choose tabs**, or paste the URL of one specific tab. Save the Knowledge Base, then choose **Sync now** and **Preview**. Each tab is saved separately by ID. New tabs stay out until selected. A missing tab, export failure or size error suspends that tab until a successful refresh. Check access or split a large tab before retrying.
+
+The first nonempty row supplies column headings. Only exported values are read. Blank cells and restricted rows are omitted. Use visitor-safe sheets, since hidden content can be exported. Up to 20 Docs and tabs combined, with a 2 MiB download and 256 KiB of prepared text per source. Eligible text can go to OpenAI in full with each question. Sheets stay out of public Markdown. ChattyCat requests no Google account credentials or write access.
 
 **Stats → Client PDF reports** supports downloads for the selected dates and separate email delivery to individually addressed recipients. The default schedule covers the previous month on the 2nd at 8 AM local time. Enable it explicitly. Client reports summarize retained public traffic without transcripts. The WordPress host generates PDFs locally and needs writable temporary storage.
 
@@ -100,6 +106,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.7.0** adds Google Sheets, tab selection, manual and scheduled refresh, and eligible text previews for Docs and Sheets.
 - **2.6.3** adds page-specific widget visibility and an optional credit link. All pages and the visible credit remain the defaults.
 - **2.6.2** adds per-site group quarantine, a persistent switch for additional addresses, and a separate control for taxonomy archives. Archive chat access starts off. Moving a group to quarantine requires an administrator's choice.
 - **2.6.1** adds optional onboarding recommendations and persistent exclusions for parent pages and their current and future descendants.

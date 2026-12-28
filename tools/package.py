@@ -17,7 +17,7 @@ names = """LICENSE ai-led.php clock.php concierge.php context.php menu-images.ph
 discovery.php passages.php management.php trials.php actions.php intent.php limit-alerts.php admin.css admin.js answers.php chat.php chattycat.php client-report.php client-pdf.php conversation.js core.php
 dashboard.php digest.php documents.php evidence.php forms.php grounding.php verification.php direct.php elementor-button.php events.php event-dates.php event-answers.php event-listings.php event-admin.php inbox.php insights.php trace.php dialogue.php library.php visibility.php knowledge-admin.php knowledge.php
 quality.php pilot.php corrections.php replay.php studio.js search.php coverage.php guidance.php workbench.php workbench.js launcher.css launcher.js launcher.php manual.php planning.php preferences.php readme.txt receipts.php
-reports.php review.php security.php settings.php site.php skin.php summary.php summary.js templates.js updater.php widget.php""".split()
+reports.php review.php security.php settings.php sheets.php site.php skin.php summary.php summary.js templates.js updater.php widget.php""".split()
 require({p.name for p in root.iterdir()} == set(names), "Review changed runtime file list before publishing")
 files = {}
 for name in sorted(names):

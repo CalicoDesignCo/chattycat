@@ -288,7 +288,7 @@ function ccat_visibility_page() {
     <?php endforeach; ?></section>
     <section class="cat-card"><h2>Public Markdown · <?php echo count($pages); ?> ready</h2>
     <?php if(!ccat16_policy()['auto']): ?><label class="cat-toggle"><input type="checkbox" name="adopt" value="1"> Automatically include verified public pages, including future additions. This expands the saved selection and any live publication. Explicit exclusions in Knowledge Base stay excluded.</label><?php endif; ?>
-    <p>Use the Markdown checkboxes in Knowledge Base to exclude pages. Google Docs, private instructions, conversations and FAQs stay internal.</p>
+    <p>Use the Markdown checkboxes in Knowledge Base to exclude pages. Google Docs, Sheets, private instructions, conversations and FAQs stay internal.</p>
     <details><summary>Browse verified Markdown copies</summary>
     <?php foreach ($pages as $pid=>$row): ?>
     <div class="ccat-publish"><b><?php echo esc_html($row['label']); ?></b>

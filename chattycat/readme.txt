@@ -3,11 +3,11 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.6.3
+Stable tag: 2.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Answer visitor questions from approved website pages, Google Docs and FAQs, offer a human contact option and review conversations in WordPress.
+Answer visitor questions from approved website pages, Google Docs, Sheets and FAQs, offer a human contact option and review conversations in WordPress.
 
 == Description ==
 
@@ -47,7 +47,7 @@ Knowledge Base lists reasons for exclusions, failed refreshes, protected passage
 
 == Conversation mode ==
 
-AI-led checks core security first. The model receives every eligible synced Google Doc in full, all eligible website titles and paths, active event dates, recent safe exchanges, current page, corrections, available actions and business guidance. It can answer directly or choose a batch of page IDs. WordPress validates the choice and sends the complete approved text of each chosen page with the original references for a natural reply. Only WordPress can display approved links and configured buttons. There is no independent factual review in this mode. Check prices, policies and dates during private testing.
+AI-led checks core security first. The model receives all eligible synced Google Docs and selected sheet tabs in full, all eligible website titles and paths, active event dates, recent safe exchanges, current page, corrections, available actions and business guidance. It can answer directly or choose a batch of page IDs. WordPress validates the choice and sends the complete approved text of each chosen page with the original references for a natural reply. Only WordPress can display approved links and configured buttons. There is no independent factual review in this mode. Check prices, policies and dates during private testing.
 
 Direct replies use one model request. Reading a batch of pages uses two requests in total. Both count toward the daily allowance and both include the full eligible documents and directory. More input can increase cost and latency. The active model must accept the entire request. A failed page read or provider size error never triggers a shortened retry. See Answer diagnostics for the document coverage, directory size, requested pages, timing and usage.
 
@@ -73,9 +73,13 @@ Choose Move to quarantine beside a group and Save changes to put its current and
 
 Open Additional URLs and sitemap to exclude that group from chat. This covers current and future manually added and discovered URLs outside the WordPress groups. Category and tag archives, including custom event taxonomies, have a separate exclusion that starts on. Turn off that exclusion to allow the archives you select. Save changes to apply. The switches preserve individual choices, Markdown rules and the site's own sitemap.
 
-Use Add Google Doc for up to 20 single-tab documents available by anonymous text export or published to the web. Only use information suitable for visitors. Keep related conditions with each answer. Use Q: and A: to identify FAQ pairs in longer documents. Sync supports up to 2 MiB downloaded and 256 KiB of extracted text per document. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed sync excludes that document until a successful refresh. Disable or remove a document and save to clear its copy.
+In Knowledge Base → Google Docs & Sheets, use Add Doc or Sheet for up to 20 single-tab Google Docs and spreadsheet tabs combined. The Google file must allow anonymous viewing and export or be published to the web. Only use information suitable for visitors. Keep related conditions with each answer. Use Q: and A: to identify FAQ pairs in longer documents. Sync supports up to 2 MiB downloaded and 256 KiB of extracted text per document. Save, then use Sync Now or the daily, weekly or monthly refresh. A failed sync excludes that document until a successful refresh. Disable or remove a document and save to clear its copy.
 
-Every eligible synced document is included in full. Private preview shows coverage per turn. Choose which source to prefer when website pages and Docs disagree. Approved corrections and FAQs have priority.
+For Google Sheets, paste a sharing or published web link and click Choose tabs. Check each tab you want, or paste a link containing the tab ID (gid) to use that tab directly. After saving, each selected tab has its own sync, status and Preview controls. ChattyCat checks the tab ID at every refresh, so tab renames work and new tabs require selection. If a tab is missing, recheck sharing and choose an available tab. A changed Google viewer format can interrupt tab discovery.
+
+Use headings in the first nonempty row. Give each subsequent row all its conditions. ChattyCat reads the displayed values in the CSV export and pairs them with column headings. It omits blank cells and restricted rows. Do not rely on hidden rows, columns or filters to protect private information. Use a visitor-safe file or publish only a visitor-safe tab. An export exceeding 2 MiB or 256 KiB after column labels are included is rejected in full. Split large tabs into smaller ones. The plugin reports failures and keeps failed tabs out of chat until the next successful sync.
+
+Every eligible synced document and sheet tab is included in full. Private preview shows coverage per turn. Choose which source to prefer when website pages and Google sources disagree. Approved corrections and FAQs have priority.
 
 In Stats, download a client PDF for the chosen dates. Reports cover recorded public chats, replies, clicks, keyword-based topics and suggested updates. Private previews, raw messages, addresses and QA logs are excluded. Set recipients independently and enable delivery to send a separate PDF to each address. The default is the second of the month at 8 AM in the configured time zone for the previous calendar month. Daily reports cover yesterday and weekly reports cover the previous Monday through Sunday. Delivery requires public chat, WordPress cron and temporary disk space. It starts disabled.
 
@@ -87,6 +91,7 @@ Back up files and database before upgrades. If necessary, reinstall the previous
 
 == External services ==
 
+* Choosing tabs contacts docs.google.com for the spreadsheet's visible tab names and IDs. Enabling a sheet tab lets the server read its CSV from docs.google.com and Google Sheets export servers on googleusercontent.com at sync. No Google sign-in or write access is requested. WordPress stores the approved data locally. Eligible tab names and rows may be sent to OpenAI on every question. The admin preview and private download are for internal use. Google Docs and Sheets are excluded from public Markdown and llms.txt.
 * Adding an enabled Google Doc authorizes the server to retrieve the public document from docs.google.com and Google text export servers. ChattyCat stores its copy locally and may send the entire eligible text to OpenAI with each question. Google receives the request for the selected document at sync. See https://policies.google.com/terms and https://policies.google.com/privacy.
 * When a question needs AI, WordPress sends the question, business name, relevant approved text, selected page context and up to ten recent exchanges (12,000 bytes) to OpenAI. AI-led includes the full eligible directory, complete approved documents and any requested approved page bodies. ChattyCat also supplies local time, guidance and private business restrictions. The administrator correction editor can send drafts and cited passages for approval checks. Refreshing models also calls OpenAI. The project key authenticates requests. See https://openai.com/policies/terms-of-use/ and https://openai.com/policies/privacy-policy/.
 * WordPress contacts api.github.com to check releases and github.com to download the selected update. These requests do not include chat transcripts or the OpenAI key. See https://docs.github.com/en/site-policy/github-terms/github-terms-of-service and https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement.
@@ -101,6 +106,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.7.0 =
+* Add read-only Google Sheets support, tab selection, labeled rows and per-tab refresh with the existing sync schedule.
+* Preview the eligible saved content of each Doc or tab. Exclude unavailable or oversized tabs with a visible reason.
 
 = 2.6.3 =
 * Choose All pages, Only selected pages or All except selected pages in Settings → General. New and existing sites start on All pages. The widget stays unloaded on hidden pages.

@@ -129,7 +129,7 @@ function ccat_inbox_page() {
                         echo '<details><summary>Server timing</summary>';
                         echo '<small>'.esc_html(($trace['model']??'').' · '.(ccat211_efforts()[$trace['effort']??'']??'No answer generation')).'</small>';
                         foreach(ccat211_fields($trace['performance']) as $key=>$v)echo '<div>'.esc_html($key.' · '.$v).'</div>';
-                        if(!empty($trace['documents']))echo '<div>Google Docs · '.esc_html($trace['documents']).'</div>';
+                        if(!empty($trace['documents']))echo '<div>Google Docs &amp; Sheets · '.esc_html($trace['documents']).'</div>';
                         echo '</details>';
                     }
                     if($test)ccat16_test_details($turn);ccat13_controls($turn); ?></div>

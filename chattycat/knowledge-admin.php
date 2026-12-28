@@ -101,9 +101,19 @@ function ccat_doc_row($key,$url,$row) {
     ?>
     <div class="cat-doc-row">
         <label>Name <small>(optional)</small><input type="text" data-field="doc_title" name="doc_title[<?php echo esc_attr($key); ?>]" maxlength="100" placeholder="e.g. Events" value="<?php echo esc_attr($row['label']??''); ?>"></label>
-        <label>Google Docs link<input type="url" data-field="doc_url" name="doc_url[<?php echo esc_attr($key); ?>]" placeholder="https://docs.google.com/document/d/…" maxlength="2048" required value="<?php echo esc_attr($url); ?>"></label>
+        <label>Google Docs or Sheets link<input type="url" data-field="doc_url" name="doc_url[<?php echo esc_attr($key); ?>]" placeholder="Paste a sharing or published link" maxlength="2048" required value="<?php echo esc_attr($url); ?>"></label>
         <label class="cat-toggle"><input type="checkbox" data-field="doc_enabled" name="doc_enabled[<?php echo esc_attr($key); ?>]" value="1" <?php checked(!empty($row['enabled'])); ?>> Enabled</label>
         <button type="button" class="button" data-remove-doc>Remove</button>
+        <?php $book=ccat_sheet_link($url); ?>
+        <div class="cc270-picker" <?php if(!$book)echo 'hidden'; ?>>
+            <input type="hidden" data-field="doc_tabs" name="doc_tabs[<?php echo esc_attr($key); ?>]" value="">
+            <button type="button" class="button" data-sheet-tabs>Choose tabs</button>
+            <span role="status" data-sheet-notice><?php if($book){
+                $saved=get_post_meta(ccat_bot_id(),ccat_doc_key($url),true);
+                echo esc_html(($saved['tab']??'Sheet').' · Tab ID '.$book['gid']);
+            } ?></span>
+            <div class="cc270-tabs" role="group" aria-label="Sheet tabs to sync" hidden></div>
+        </div>
     </div>
     <?php
 }
@@ -162,7 +172,7 @@ function ccat_library_page() {
     <?php endif; ?></div>
     <details><summary>How status and syncing work</summary>
     <p>Counts can overlap. New preselected pages appear as pending until the first sync. Searchable means at least one usable passage, including the last good copy. Needs attention includes pending, stale, empty, failed, unavailable and reviewable pages. Preview shows what the bot can read. Protected values stay hidden.</p>
-    <p>Sync Now checks new content and refreshes saved pages and documents. Save selection changes first. Failed website refreshes keep the last copy. A failed Google Doc is excluded until it syncs again. Rebuild clears each copy before fetching it.</p>
+    <p>Sync Now checks new content and refreshes saved sources. Save selection changes first. Failed website refreshes keep the last copy. A failed Google Doc or sheet tab is excluded until it syncs again. Rebuild clears each copy before fetching it.</p>
     <p><?php echo esc_html(empty($scan['sitemap'])?'Sitemap not verified.':('Sitemap · '.count($scan['urls']).' URLs'.(!empty($scan['partial'])?' · Partial scan. '.($scan['reason']??'A scan limit was reached.'):' · Checked '.ccat_at($scan['checked'])))); ?> <a href="<?php echo esc_url(admin_url('admin.php?page=chattycat&section=advanced')); ?>">Crawler diagnostics</a></p></details>
         <div id="cc161-progress" class="cc161-notice" hidden>
         <div class="cat-row"><strong id="ccat-progress" role="status"></strong><span id="cc161-percent"></span></div>
@@ -254,19 +264,23 @@ function ccat_library_page() {
     </section>
     <section class="cat-card" id="cat-docs">
         <input type="hidden" name="docs_present" value="1">
-        <div class="cat-row"><h2>Google Docs</h2><button class="button" id="cat-add-doc" type="button">+ Add Google Doc</button></div>
-        <p>Use a published Google Doc or a document shared with anyone with the link as a viewer. Only include information visitors can see. The entire eligible text may be sent to OpenAI on every question. Google Docs stay out of public Markdown.</p>
-        <p><strong>Full documents in AI-led chat</strong> · Every request includes all eligible text from every enabled, synced Google Doc and the entire approved page directory. The model can request complete pages together. Larger inputs can increase costs. A request that exceeds the model’s capacity fails instead of dropping text.</p>
+        <div class="cat-row"><h2>Google Docs &amp; Sheets</h2><button class="button" id="cat-add-doc" type="button">+ Add Doc or Sheet</button></div>
+        <p>Paste a published link or a file shared with anyone with the link as a viewer. For Sheets, use <strong>Choose tabs</strong> or paste a link to a specific tab. Each checked tab becomes a separate source after saving. Use column headings in the first nonempty row.</p>
+        <p><strong>Visitor-safe information only.</strong> Every chat request can send the full eligible text to OpenAI. Hidden rows and columns may be exported. Use a separate visitor-safe tab or file. ChattyCat has read-only access and keeps Docs and Sheets out of public Markdown.</p>
         <p id="ccat-doc-coverage" role="status"><strong>Saved coverage</strong> · <?php echo esc_html(ccat220_summary(ccat220_library($id,true))); ?></p>
         <div id="cat-doc-list"><?php $i=0; foreach ($docs as $url=>$entry) ccat_doc_row($i++,$url,$entry); ?></div>
         <template id="cat-doc-template"><?php ccat_doc_row('new','',['enabled'=>true]); ?></template>
-        <p id="cat-doc-help">Add up to 20 single-tab documents, each up to 256 KiB of text. Start FAQ lines with Q: and A: and keep conditions with the answer. Save changes, then use Sync now to refresh the copy. Check private Answer diagnostics for actual coverage per question.</p>
-        <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs before website pages','website'=>'Website pages before Google Docs']); ?>
-        <p>Approved FAQs always come first. Enabled documents follow the automatic refresh schedule below.</p>
+        <p id="cat-doc-help">Up to 20 Docs and sheet tabs combined. Each allows 2 MiB downloaded and 256 KiB of text including column labels. Oversized sources are flagged and excluded. Larger inputs can increase costs or exceed model capacity. Start FAQ pairs with Q: and A: in Docs.</p>
+        <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs & Sheets before website pages','website'=>'Website pages before Google Docs & Sheets']); ?>
+        <p>Approved FAQs come first. Save your changes, then use Sync now or the automatic refresh schedule below. Preview shows the saved text available to chat.</p>
     <ul id="ccat-source-status">
     <?php foreach ($active as $url=>$row): $state=get_post_meta($id,ccat_doc_key($url),true); ?>
-    <li data-doc="1" data-url="<?php echo esc_attr($url); ?>"><div><small>Google Doc</small><br><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($row['label']?:$url); ?></a></div>
-    <span><?php echo esc_html(ccat_source_status(is_array($state)?$state:[])); ?></span><button type="button" class="button" data-sync-doc>Sync now</button></li>
+    <?php $book=ccat_sheet_link($url); ?>
+    <li data-doc="1" data-url="<?php echo esc_attr($url); ?>"><div><small><?php echo esc_html($book?'Google Sheets · Tab ID '.$book['gid']:'Google Doc'); ?></small><br><a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($book?($row['label']?$row['label'].' · ':'').($state['tab']??'Open tab'):($row['label']?:$url)); ?></a></div>
+    <span><?php echo esc_html(ccat_source_status(is_array($state)?$state:[])); ?></span>
+    <button type="button" class="button" data-doc-preview aria-expanded="false">Preview</button>
+    <button type="button" class="button" data-sync-doc>Sync now</button>
+    <pre class="cc270-preview" tabindex="0" hidden></pre></li>
     <?php endforeach; ?></ul>
     </section>
     <section class="cat-card"><h2>Answers and instructions</h2>

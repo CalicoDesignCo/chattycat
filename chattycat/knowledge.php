@@ -182,7 +182,10 @@ function ccat_sync_page($id, $url,$timeout=10,&$synced=null,$attempt=0) {
 }
 function ccat_source_status($state) {
     $success = empty($state['success']) ? 'No successful sync yet' : 'Last successful sync '.ccat_at($state['success'],'M j, Y · g:i a T');
-    if (!empty($state['omitted'])) $success.=' · '.$state['omitted'].' long or restricted paragraphs skipped';
+    if (isset($state['rows'])) {
+        $success.=' · '.$state['rows'].($state['rows']===1?' row synced':' rows synced');
+        if (!empty($state['omitted'])) $success.=' · '.$state['omitted'].($state['omitted']===1?' restricted row skipped':' restricted rows skipped');
+    } elseif (!empty($state['omitted'])) $success.=' · '.$state['omitted'].' long or restricted paragraphs skipped';
     $retry='';
     if(isset($state['retry']))$retry=$state['retry']>=2?' · Both retries failed. Check this source.':' · Automatic retry '.($state['retry']+1).' of 2 pending';
     return empty($state['error']) ? $success : $success.'. Latest attempt failed: '.$state['error'].$retry;

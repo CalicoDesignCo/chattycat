@@ -24,7 +24,7 @@ function ccat_preview_trace($start,$config,$event,$reply) {
         'Request'=>$t['resolved']??'Local response',
         'Context'=>$t['context']??'No previous turns used',
         'Search'=>$t['search']??'Local routing',
-        'Google Docs'=>$t['documents']??'No documents used',
+        'Google Docs & Sheets'=>$t['documents']??'No documents used',
         'Page refresh'=>$t['freshness']??'No background request this turn',
         'Related evidence'=>$t['topics']??'—',
         'Correction'=>$t['correction']??'None',
@@ -50,7 +50,7 @@ function ccat_guard_panel($c) {
     <div data-panel="guardrails" hidden>
     <section class="cat-card" id="ccat-mode">
     <h2>Conversation mode <small>AI-led</small></h2>
-    <p><strong>AI-led</strong> sends complete eligible Google Docs and the full approved directory after core security checks. The model can reply directly or choose pages to read in full for a second request. Both requests count toward the daily limit. There is no independent answer review.</p>
+    <p><strong>AI-led</strong> sends complete eligible Google Docs, selected sheet tabs and the full approved directory after core security checks. The model can reply directly or choose pages to read in full for a second request. Both requests count toward the daily limit. There is no independent answer review.</p>
     <p class="cc12-warning">AI can make mistakes about prices, hours, policies and availability. Test important answers in the private preview before launch.</p>
     <p>New visitor messages and normal administrator previews appear in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-inbox')); ?>">Conversations</a>. Use Replay to test an actual question privately. Sessions launched from Testing are stored separately under Conversations → Test.</p>
     </section>
