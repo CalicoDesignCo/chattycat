@@ -145,6 +145,7 @@ if(form){
  one('#cat-edit-launch').onclick=()=>{
   one('[data-tab=copy]').click();
   const launch=input('words[launch]');
+  const group=launch.closest('details');if(group)group.open=true;
   launch.focus();launch.scrollIntoView({block:'center'});
  };
  open(location.hash.slice(1));
@@ -246,7 +247,7 @@ if(form){
   }
   paint('header',d('header'),d('heading'),input('bot_name').value||word('title'),'header');
   paint('.cat-mock-chat',d('surface'),d('text'));paint('span',d('user_bg'),d('user_text'));
-  paint('p',d('bot_bg'),d('bot_text'),input('welcome').value||word('hello'));
+  paint('p',d('bot_bg'),d('bot_text'),input('welcome').value||word('choose'));
   paint('.cat-mock-quote',d('cta_bg'),d('cta_text'),word('quote'));
   paint('.cat-mock-handoff',d('handoff_bg'),d('handoff_text'),word('human'),'handoff');
   const handoff=one('.cat-mock-handoff');
@@ -281,35 +282,6 @@ if(form){
  }
  form.addEventListener('input',preview);form.addEventListener('change',preview);preview();
 }
-root.addEventListener('click',async e=>{
- const box=e.target.closest('#cat-review');
- if(!box || box.getAttribute('aria-busy')==='true')return;
- const tab=e.target.closest('[data-gap-view]');
- if(tab){
-  for(const t of many('[data-gap-view]',box))t.setAttribute('aria-pressed',String(tab===t));
-  for(const list of many('[data-gap-group]',box))list.hidden=tab.dataset.gapView!==list.dataset.gapGroup;
-  one('#cat-review-status').textContent='';return;
- }
- const control=e.target.closest('[data-review]');
- if(!control)return;
- const row=control.closest('[data-gap]');
- if(control.dataset.review==='delete'&&!confirm('Delete these matching gap occurrences in the current filters? The original conversations and corrections will stay.'))return;
- const controls=many('button,input',box);controls.forEach(el=>el.disabled=true);
- box.setAttribute('aria-busy','true');
- try{
-  const result=await api('ccat_review_gap',{...box.dataset,op:control.dataset.review,confirm:control.dataset.review==='delete'?'1':'',hash:row.dataset.gap,last:row.dataset.last});
-  if(control.dataset.review==='delete'){location.reload();return;}
-  const fresh=new DOMParser().parseFromString(result.html,'text/html').getElementById('cat-review');
-  if(!fresh)throw Error('Reload to check your changes.');
-  box.replaceWith(fresh);
-  one('#cat-review-status').textContent=result.message;
-  one('#cat-review-status').focus({preventScroll:true});
- }catch(err){
-  if(control.type==='checkbox')control.checked=!control.checked;
-  box.removeAttribute('aria-busy');controls.forEach(el=>el.disabled=false);
-  one('#cat-review-status').textContent=err.message;
- }
-});
 const eventBox=one('#cc18-events');
 if(eventBox){
  const type=one('[name="cc18-type"]',eventBox);

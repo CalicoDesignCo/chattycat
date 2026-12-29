@@ -1,76 +1,29 @@
 <?php
 defined('ABSPATH') || exit;
 
-// The two flags belong to the actual unanswered turns. New occurrences always start open.
-function ccat_review_group($state) {
-    return $state & 2 ? 'hidden' : ($state & 1 ? 'complete' : 'open');
-}
-function ccat_gap_panel($gaps,$dates,$scope,$view='open') {
-    $groups=['open'=>[],'complete'=>[],'hidden'=>[]];
-    foreach ($gaps as $hash=>$gap) $groups[ccat_review_group($gap['review'])][$hash]=$gap;
-    ?>
-    <section id="cat-review" class="cat-card" data-from="<?php echo esc_attr($dates['from']->format('Y-m-d')); ?>" data-to="<?php echo esc_attr($dates['to']->format('Y-m-d')); ?>" data-scope="<?php echo esc_attr($scope); ?>">
-        <div class="cat-row"><h2>Information gaps</h2><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ccat-knowledge')); ?>">Edit knowledge base</a></div>
-        <p>Review questions in the current filters. Completed and hidden items leave the list of suggested fixes. A new unanswered occurrence reopens the question. Historical totals stay the same.</p>
-        <div class="cat-tabs" role="group" aria-label="Gap status">
-        <?php foreach (['open'=>'Open','complete'=>'Completed','hidden'=>'Hidden'] as $name=>$label): ?>
-            <button type="button" data-gap-view="<?php echo $name; ?>" aria-pressed="<?php echo $name===$view?'true':'false'; ?>"><?php echo $label.' · '.count($groups[$name]); ?></button>
-        <?php endforeach; ?></div>
-        <div role="status" id="cat-review-status" tabindex="-1"></div>
-        <?php foreach ($groups as $name=>$items): ?>
-            <div class="cat-gap-list" data-gap-group="<?php echo $name; ?>" <?php echo $view===$name?'':'hidden'; ?>>
-            <?php if (!$items) echo '<p>No '.($name==='complete'?'completed':$name).' questions in this view.</p>'; ?>
-            <?php foreach ($items as $hash=>$g): ?>
-                <div class="cat-gap" data-gap="<?php echo esc_attr($hash); ?>" data-last="<?php echo (int)$g['last']; ?>">
-                    <strong><?php echo esc_html($g['question']); ?></strong> · <?php echo (int)$g['n']; ?>
-                    <?php if(($g['impact']??0)===3) echo '<b class="cc12-note">High impact</b>'; ?>
-                    <?php foreach(($g['reasons']??[''=>1]) as $code=>$count) {
-                        $item=ccat12_remedy($code,$g['fix']);
-                        echo '<p>'.(int)$count.' × '.esc_html($item[0]).' · <a href="'.esc_url(admin_url('admin.php?page='.$item[1])).'">'.esc_html($item[2]).'</a></p>';
-                    } ?>
-                    <div class="cat-row"><div class="cat-gap-actions">
-                    <label><input type="checkbox" data-review="complete" <?php checked($g['review']&1,1); ?>> Complete</label>
-                    <button class="button" type="button" data-review="hide"><?php echo ($g['review']&2)?'Restore':'Hide'; ?></button> <button type="button" class="button-link-delete" data-review="delete">Delete</button></div>
-                    <a href="<?php echo esc_url(add_query_arg(['page'=>'ccat-inbox','q'=>rawurlencode($g['question'])],admin_url('admin.php'))); ?>">Find conversations</a></div>
-                </div>
-            <?php endforeach; ?></div>
-        <?php endforeach; ?>
-    </section>
-    <?php
-}
-function ccat_set_gap($data) {
-    global $wpdb;
-    $scope=$data['scope']??'';
-    $op=$data['op']??'';
-    if (!in_array($scope,['public','preview','all'],true) || !in_array($op,['complete','hide','delete'],true)) return new WP_Error('review','Invalid operation.');
-    foreach (['from','to'] as $k) {
-        $value=sanitize_text_field($data[$k]??'');
-        $d[$k]=DateTimeImmutable::createFromFormat('!Y-m-d',$value,ccat_zone());
-        if (!$d[$k] || $d[$k]->format('Y-m-d')!==$value) return new WP_Error('date','Choose valid dates.');
+// History belongs in Stats. Decisions are made per reply in Conversations.
+function ccat285_gap_stats($stats,$dates,$scope){
+    $counts=[];
+    foreach($stats['gaps'] as $group){
+        $key=strtolower(trim($group['question']," ?!.\t\n"));
+        $counts[$key]??=['label'=>$group['question'],'count'=>0];
+        $counts[$key]['count']+=$group['n'];
     }
-    if ($d['from']>$d['to'] || $d['from']->diff($d['to'])->days>365) return new WP_Error('range','Check the date range.');
-    $start=$d['from']->getTimestamp(); $end=$d['to']->modify('+1 day')->getTimestamp();
-    $stats=ccat_summary($start,$end,$scope,'',false,true);
-    $group=$stats['gaps'][sanitize_key($data['hash']??'')]??null;
-    if (!$group || $group['last']!==(int)($data['last']??0)) return new WP_Error('stale','This group changed. Reload Information Gaps before reviewing it.');
-    $old=$group['review']; $new=$old ^ ($op==='complete'?1:2);
-    $ids=implode(',',array_map('intval',$group['ids']));
-    if($op==='delete'){
-        if(($data['confirm']??'')!=='1')return new WP_Error('confirm','Confirm deletion first.');
-        $updated=$wpdb->query($wpdb->prepare('UPDATE '.ccat_activity()." SET gap='',review=0 WHERE review=%d AND turn_id IN ($ids)",$old));
-    }else $updated=$wpdb->query($wpdb->prepare('UPDATE '.ccat_activity()." SET review=%d WHERE review=%d AND turn_id IN ($ids)",$new,$old));
-    if ($updated!==count($group['ids'])) return new WP_Error('conflict','Reload Information Gaps to see the latest changes.');
-    $fresh=ccat_summary($start,$end,$scope);
-    ob_start();
-    ccat_gap_panel($fresh['gaps'],$d,$scope,ccat_review_group($old));
-    return ['html'=>ob_get_clean(),'message'=>$op==='delete'?'Gap deleted.':($op==='hide'?($new&2?'Question hidden.':'Question restored.'):($new&1?'Marked complete.':'Question reopened.'))];
+    $total=array_sum(array_column($counts,'count'));
+    $rate=$stats['messages']?number_format_i18n(100*$total/$stats['messages'],1).'%':'—';
+    $url=add_query_arg(['page'=>'ccat-inbox','attention'=>'gaps','scope'=>$scope,'from'=>$dates['from']->format('Y-m-d'),'to'=>$dates['to']->format('Y-m-d')],admin_url('admin.php')).'#ccat-log';
+    echo '<section class="cat-card"><div class="cat-row"><h2>Information gaps</h2><a class="button" href="'.esc_url($url).'">View in Conversations</a></div>';
+    if(!$stats['messages'])echo '<p>No replies in this period.</p>';
+    else echo '<p><strong>'.esc_html($rate).'</strong> of replies had an information gap ('.number_format_i18n($total).' of '.number_format_i18n($stats['messages']).'). Totals include reviewed and ignored replies.</p>';
+    $repeats=array_filter($counts,static fn($g)=>$g['count']>1);
+    if($repeats){
+        usort($repeats,static fn($a,$b)=>$b['count']<=>$a['count']);
+        echo '<h3>Most repeated questions</h3><ul class="cat-list">';
+        foreach(array_slice($repeats,0,10) as $g)echo '<li><span>'.esc_html($g['label']).'</span><b>'.number_format_i18n($g['count']).'×</b></li>';
+        echo '</ul>';
+    }elseif($total)echo '<p>No repeated questions in this period.</p>';
+    echo '</section>';
 }
-add_action('wp_ajax_ccat_review_gap',function(){
-    ccat_verify_admin();
-    $result=ccat_set_gap(wp_unslash($_POST));
-    if (is_wp_error($result)) wp_send_json_error($result->get_error_message());
-    wp_send_json_success($result);
-});
 
 function ccat_keywords_panel($s) {
     echo '<section class="cat-card"><h2>Top keywords</h2>';

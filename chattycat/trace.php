@@ -37,7 +37,7 @@ function ccat_preview_trace($start,$config,$event,$reply) {
         'Passages offered'=>$t['offered']??'None',
         'Sources selected'=>$t['selected']??'None',
         'Page links'=>$t['page_link']??(str_contains($reply['answer']??'',"\nhttps://")?'Approved page supplied':'None'),
-        'Checks'=>$event?:($t['checks']??'Local rules'),
+        'Checks'=>$event==='output'?'Reply withheld · '.ccat283_reason($t['output_reason']??''):($event?:($t['checks']??'Local rules')),
         'Outcome'=>$t['outcome']??($reply['gap']?:($reply['action']?:'Answered')),
         'Answer checks'=>$t['review_path']??($t['calls']?'No independent review':'Local response'),
         'Model timing'=>implode(' · ',$t['timings']??[])?:'No timed calls',
@@ -52,7 +52,7 @@ function ccat_guard_panel($c) {
     <h2>Conversation mode <small>AI-led</small></h2>
     <p><strong>AI-led</strong> sends complete eligible Google Docs, selected sheet tabs and the full approved directory after core security checks. The model can reply directly or choose pages to read in full for a second request. Both requests count toward the daily limit. There is no independent answer review.</p>
     <p class="cc12-warning">AI can make mistakes about prices, hours, policies and availability. Test important answers in the private preview before launch.</p>
-    <p>New visitor messages and normal administrator previews appear in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-inbox')); ?>">Conversations</a>. Use Replay to test an actual question privately. Sessions launched from Testing are stored separately under Conversations → Test.</p>
+    <p>New visitor messages and normal administrator previews appear in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-inbox')); ?>">Conversations</a>. Flag a reply there to review a suggested instruction. Sessions launched from Testing are stored separately under Conversations → Test.</p>
     </section>
     <section class="cat-card"><h2>Core security <small>Always on</small></h2>
     <ul class="cat-list">
@@ -63,10 +63,6 @@ function ccat_guard_panel($c) {
         <li>Keep administrator permissions, key expiry and request limits. Model provider protections still apply.</li>
     </ul>
     <p>Automated screening can miss sensitive details. Use a secure form for private information.</p></section>
-    <section class="cat-card"><h2>Business restrictions</h2>
-    <p>Use Markdown headings and short rules for this business. Add tone and service instructions in Knowledge Base. Keep credentials and customer details out of both.</p>
-    <label>Private restrictions (Markdown)<textarea name="restrictions" rows="7" maxlength="6000" placeholder="## Reservations&#10;- Refer groups of ten or more to our event coordinator."><?php echo esc_textarea($c['restrictions']??''); ?></textarea></label>
-    <p>AI-led includes these rules in its private guidance. Use Booking &amp; Actions for approved destinations, phone numbers and addresses.</p></section>
     <section class="cat-card"><h2>Preview costs</h2><p>Optional USD per million tokens for the current model. Estimates exclude discounts. Changing models resets rates.</p>
     <div class="cat-grid"><?php
     foreach (['rate_in'=>'Input rate','rate_out'=>'Output rate'] as $k=>$label)

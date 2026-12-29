@@ -29,6 +29,9 @@ function ccat16_install_trials(){
     if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table)update_option('ccat16_test_schema','1',false);
 }
 add_action('init','ccat16_install_trials');
+function ccat284_test_group($session,$origin){
+    return substr(hash('sha256',get_current_user_id().'|'.$session.'|'.$origin),0,36);
+}
 function ccat16_log_test($origin,$session,$q,$page,$out,$mode=''){
     if(!current_user_can('manage_options') || !is_string($session) || !wp_is_uuid($session) || !ccat_bot_id())return;
     global $wpdb;
@@ -38,7 +41,7 @@ function ccat16_log_test($origin,$session,$q,$page,$out,$mode=''){
     if(!isset($t['calls']) && preg_match('/· (\d+) requests? ·/u',$diag['Usage']??'',$matched))$t['calls']=(int)$matched[1];
     $answer=$error?'Test stopped · '.sanitize_key($out->get_error_code()):($out['answer']??$out['Standard response']??'No answer');
     $blocked=ccat15_screen($q);
-    $unsafe=$blocked || ccat_sensitive($q) || ccat_protected_request($q);
+    $unsafe=($blocked || ccat_sensitive($q) || ccat_protected_request($q)) && !ccat281_intent($q);
     $base=ccat_guard_rules()['marker'];
     $mode=$mode?:($diag['Conversation mode']??ccat15_mode_name(ccat_site_config()));
     $trace=['version'=>CCAT_PLUGIN_VERSION,'model'=>ccat_site_config()['model'],'snapshot'=>ccat13_snapshot(),
@@ -49,14 +52,20 @@ function ccat16_log_test($origin,$session,$q,$page,$out,$mode=''){
         if(is_array($v))$v=implode(' · ',$v);
         if($v && !$unsafe)$trace[$key]=wp_html_excerpt(ccat13_redact($v,false),650,'…');
     }
+    if(!$unsafe && str_starts_with($diag['Checks']??'','Reply withheld · ')){
+        $trace['output_reason']=ccat283_reason(substr($diag['Checks'],strlen('Reply withheld · ')));
+        $trace['checks']='Reply withheld · '.$trace['output_reason'];
+    }
     if(!$unsafe && !empty($diag['Comparison']))$trace['comparison']=ccat13_redact($diag['Comparison'],false);
     if($error || !empty($t['failure']))$trace['failure']=$error?sanitize_key($out->get_error_code()):sanitize_key($t['failure']);
     if($unsafe)$trace['failure']=$blocked['event']??'Protected request';
-    $group=substr(hash('sha256',get_current_user_id().'|'.$session.'|'.$origin),0,36);
-    $wpdb->insert(ccat16_trials(),['bot'=>ccat_bot_id(),'session'=>$group,'created'=>gmdate('Y-m-d H:i:s'),
+    $group=ccat284_test_group($session,$origin);
+    if(!$unsafe && !$error && $origin==='Website preview' && ($controls=ccat284_options($out,ccat_site_config())))$trace['offered_controls']=$controls;
+    $saved=$wpdb->insert(ccat16_trials(),['bot'=>ccat_bot_id(),'session'=>$group,'created'=>gmdate('Y-m-d H:i:s'),
         'question'=>$unsafe?$base:ccat13_redact($q),'answer'=>$unsafe?$base:ccat13_redact($answer,false),
-        'trace_data'=>wp_json_encode($trace),'guard_event'=>$unsafe?'protected':'','reason'=>$error?'provider':sanitize_key($t['failure']??''),
+        'trace_data'=>wp_json_encode($trace),'guard_event'=>$unsafe?'protected':(isset($trace['output_reason'])?'output':''),'reason'=>$error?'provider':sanitize_key($t['failure']??''),
         'attention'=>($error || !empty($t['failure']))?1:0,'dialogue'=>$error?'':($out['dialogue']??''),'gap'=>$error?'':($out['gap']??'')]);
+    if($saved && !empty($trace['offered_controls']))return (int)$wpdb->insert_id;
 }
 function ccat16_test_details($row){
     $d=json_decode($row->trace_data,true)?:[];

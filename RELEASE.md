@@ -1,19 +1,25 @@
-## ChattyCat by Calico Design 2.8.0
+## ChattyCat by Calico Design 2.8.5
 
-### Approved Links
+### One place to review replies
 
-* Review destinations, referring pages and display labels in **Knowledge Base → Approved Links**.
-* Public website sync automatically approves clickable HTTPS destinations on official subdomains. A link loses automatic approval when its last eligible reference disappears.
-* Add a trusted external address manually, edit its label, pause automatic approval, revoke or restore. A revocation persists across syncs.
+* Conversations now handles gap review. Filter the full log by Information gaps or use the existing Needs review queue. Ignore, reopen or add an instruction on the original exchange.
+* Stats keeps historical counts, the percentage of replies with gaps and the most repeated questions. Open the corresponding log with the date range and session type intact. Old Information Gaps bookmarks redirect there.
+* Previous review decisions and corrections are retained. No data migration is required.
 
-### Installation and compatibility
+### Activity in QA emails
 
-Sync existing pages after upgrading to discover their links. ChattyCat does not fetch or index these destinations. Sheets, Docs, FAQs and model replies cannot grant approval. Booking and Contact settings stay independent.
+* After-chat emails and QA reports with transcripts show buttons, links, suggestions and recorded clicks under the matching reply. Unconfirmed displays and older action-only records are labeled separately.
+* A click confirms interaction only. Check Conversations for any activity that arrives after an email goes out.
+* Delivery schedules, recipients and visitor controls are unchanged.
 
-Requires WordPress 6.2 or later, PHP 8.0 or later with DOM and HTTPS. Use the chattycat.zip installer and back up before upgrading.
+### Also included since 2.8.0
 
-### Verification
+* Choose a Customer Portal under Knowledge Base → Approved Links. A visitor asking where to sign in gets the approved button directly. Sign-in trouble uses your support route. ChattyCat cannot access accounts, reset credentials or retrieve balances.
+* Review flagged replies at the top of Conversations. Choose Ignore or edit a suggested instruction before saving it to Custom Corrections. That page also holds personality, business instructions and approved FAQs.
+* See which buttons appeared in each conversation and which received a click. The widget text settings now focus on labels used by the current chat experience.
 
-Clean installation and upgrades from 2.7.1 and 2.7.2 passed on WordPress 7.2 with PHP 8.3.33. A private frontend test with real AI replies confirmed the direct link, its removal after revocation and resync, and its return after restoration. Local tests also covered lookalike hosts, multiple referring pages, manual approvals, document-only links and Booking and Contact controls.
+### Updating
 
-[Setup and changelog](https://github.com/CalicoDesignCo/chattycat/blob/v2.8.0/chattycat/readme.txt)
+Use WordPress Dashboard → Updates → Check again, or upload the attached `chattycat.zip` under Plugins → Add Plugin. Existing settings and conversations stay in place. The customer portal is optional. To use it, approve the public sign-in URL and select it as the portal.
+
+Requires WordPress 6.2 or newer, PHP 8.0 or newer with DOM, and HTTPS. Tested on disposable WordPress 7.2 sites with PHP 8.3 for clean installation and upgrades from 2.8.0 and 2.8.4. The automated suite used simulated AI replies and intercepted test mail.

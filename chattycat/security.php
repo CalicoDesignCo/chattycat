@@ -16,10 +16,11 @@ function ccat_security_recent($public=false,$after=0) {
     global $wpdb;
     if (!in_array(get_option('ccat_metric_schema'),['3','4'],true)) return [];
     $events=ccat_activity(); $turns=ccat_table();
+    $reason=(!$public && get_option('ccat13_schema')==='1')?",CASE WHEN a.guard_event='output' THEN a.trace_data ELSE NULL END AS reply_trace":'';
     $scope=$public?' AND a.preview=0':'';
     $since=gmdate('Y-m-d H:i:s',time()-30*DAY_IN_SECONDS);
     return $wpdb->get_results($wpdb->prepare(
-        "SELECT a.turn_id,a.guard_event,a.preview,t.created FROM $events a INNER JOIN $turns t ON t.id=a.turn_id
+        "SELECT a.turn_id,a.guard_event,a.preview,t.created $reason FROM $events a INNER JOIN $turns t ON t.id=a.turn_id
          WHERE a.guard_event<>'' AND t.created>=%s AND a.turn_id>%d $scope ORDER BY a.turn_id DESC LIMIT 100",
         $since,$after)) ?: [];
 }
@@ -64,7 +65,12 @@ function ccat_security_page() {
         echo '<table class="widefat striped"><thead><tr><th>Time</th><th>Mode</th><th>Protection</th></tr></thead><tbody>';
         foreach ($events as $i=>$e) {
             $mode=$e->preview?'Private preview':(isset($new[$i])?'Public · New':'Public · Reviewed');
-            echo '<tr><td>'.esc_html(ccat_at(strtotime($e->created.' UTC'),'M j, Y · g:i a T')).'</td><td>'.esc_html($mode).'</td><td>'.esc_html($labels[$e->guard_event]??'Protected message').'</td></tr>';
+            $label=$labels[$e->guard_event]??'Protected message';
+            if(!empty($e->reply_trace)){
+                $reason=json_decode($e->reply_trace,true)['output_reason']??'';
+                if($reason)$label.=' · '.ccat283_reason($reason);
+            }
+            echo '<tr><td>'.esc_html(ccat_at(strtotime($e->created.' UTC'),'M j, Y · g:i a T')).'</td><td>'.esc_html($mode).'</td><td>'.esc_html($label).'</td></tr>';
         }
         echo '</tbody></table>';
     }

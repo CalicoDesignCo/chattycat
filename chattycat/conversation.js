@@ -35,9 +35,9 @@
     const trial=document.getElementById('c13-test');
     const pilot=trial?JSON.parse(sessionStorage.getItem('ccat13:pilot')||'null'):null;
     let terminated=false;
-    async function testRequest(data){
+    async function testRequest(data,action='ccat13_front'){
         const response=await fetch(trial.dataset.url,{method:'POST',credentials:'same-origin',body:new URLSearchParams({
-            action:'ccat13_front',nonce:trial.dataset.nonce,payload:JSON.stringify({...data,id:pilot.id})
+            action,nonce:trial.dataset.nonce,payload:JSON.stringify({...data,id:pilot.id})
         })});
         const json=await response.json();
         if(!json.success) throw Error(typeof json.data==='string'?json.data:'Test unavailable. Reopen Testing.');
@@ -76,11 +76,26 @@
     function notify(type) {
         if (parent !== window) parent.postMessage({type, conversation}, origin);
     }
+    // Persist action names only. Resolve every button against current site settings.
+    function actionRoutes(turn) {
+        const available={};
+        const destinations=new Set();
+        for (let kind of String(turn.action||'').split('+').slice(0,2)) {
+            if (!['book','human','call','portal'].includes(kind)) continue;
+            if (kind==='portal' && !routes.portal?.customer_portal) kind='human';
+            for (const [id,route] of Object.entries(routes[kind]||{})) {
+                if (route.href && destinations.has(route.href)) continue;
+                destinations.add(route.href);
+                available[id]=route;
+            }
+        }
+        return available;
+    }
     // Build DOM nodes from verified answers. Visitor input always remains plain text.
     function answerText(line, text,turn) {
         const pattern = /https:\/\/[^\s<>"']+|(?<![\w$€£#.+-])(?:\+\d(?:[ ().-]*\d){6,14}|(?:1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}|\d{3}[ .-]\d{4})(?!\w)/gi;
         const calls=new Map();
-        const configured=Object.values(routes[turn.action]||{}).map(r=>r.href);
+        const configured=Object.values(actionRoutes(turn)).map(r=>r.href);
         let offset = 0;
         for (const match of text.matchAll(pattern)) {
             const exact = Object.prototype.hasOwnProperty.call(approved,match[0]);
@@ -98,6 +113,7 @@
                 if (!configured.includes(href) && !calls.has(href)) {
                     a.href=href;
                     a.className='quote ccat-phone';
+                    a.dataset.control='dial'+calls.size;
                     a.textContent=(words.phone_button||'Call')+' · '+value;
                     a.addEventListener('click',()=>track(turn,href));
                     calls.set(href,a);
@@ -139,7 +155,11 @@
                 a.rel = 'noopener noreferrer';
                 const fallback = url.pathname.split('/').filter(Boolean).pop()?.replace(/[-_]+/g,' ') || url.hostname;
                 a.textContent = external ? approved[value] : source ? (turn.titles?.[value] || fallback) : (url.pathname === '/' ? url.hostname : url.hostname + url.pathname);
-                if (source) a.className = 'source';
+                if (source) {
+                    a.className = 'source';
+                    const index=Object.keys(turn.titles||{}).indexOf(value);
+                    if(index>=0)a.dataset.control='link'+index;
+                }
             }
             a.addEventListener('click',()=>track(turn,value));
             line.append(text.slice(offset,match.index),a);
@@ -154,21 +174,31 @@
             const button=document.createElement('button');
             button.type='button';
             button.className='handoff';
+            button.dataset.control='contact_team';
             button.textContent=words.human;
             button.addEventListener('click',()=>{ track(turn,'contact_team'); notify('ccat:human'); });
             line.append(button);
             return;
         }
-        if (!['book','human','call'].includes(turn.action)) return;
-        for (const [id,route] of Object.entries(routes[turn.action]||{})) {
+        for (const [id,route] of Object.entries(actionRoutes(turn))) {
+            if(trial && route.previewOnly){
+                const placeholder=document.createElement('button');
+                placeholder.type='button';
+                placeholder.className='quote';
+                placeholder.disabled=true;
+                placeholder.textContent=words[route.label]+' · '+words.contact_preview;
+                line.append(placeholder);
+                continue;
+            }
             const link = Boolean(route.href);
             if (link ? !/^(https:\/\/|tel:\+?\d+$)/.test(route.href) : !contactReady) continue;
             const el = document.createElement(link?'a':'button');
             el.className = 'quote';
-            el.textContent = words[route.label] + (route.number?' · '+route.number:'');
+            el.dataset.control=id;
+            el.textContent = (id==='customer_portal' ? route.label : words[route.label]) + (route.number?' · '+route.number:'');
             if (link) {
                 el.href=route.href;
-                if (route.href.startsWith('https:') && new URL(route.href).origin === origin) {
+                if (!(trial && id==='contact_team') && route.href.startsWith('https:') && new URL(route.href).origin === origin) {
                     el.target='_top';el.rel='noreferrer';
                 } else if (route.href.startsWith('https:')) {
                     el.target='_blank';
@@ -272,8 +302,10 @@
             line.className = turn.role;
             if (turn.role === 'assistant') {
                 // The transcript includes the phone. Render it once, on its action button.
-                const number=Object.values(routes[turn.action]||{}).find(route=>route.number)?.number;
-                const text=number && turn.text.endsWith('\n'+number) ? turn.text.slice(0,-number.length-1) : turn.text;
+                let text=turn.text;
+                for (const {number} of Object.values(actionRoutes(turn)).reverse()) {
+                    if (number && text.endsWith('\n'+number)) text=text.slice(0,-number.length-1);
+                }
                 answerLine=line;
                 answerText(line, text,turn);
                 renderActions(line,turn);
@@ -281,6 +313,7 @@
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'quote';
+                    button.dataset.control='quote';
                     button.textContent = words.quote;
                     button.addEventListener('click',()=>{track(turn,'quote');notify('ccat:quote')});
                     line.append(button);
@@ -307,7 +340,7 @@
             group.setAttribute('aria-label',words.follow_choices||'Suggested replies');
             for (const label of latest.choices.slice(0,5)) {
                 const b=document.createElement('button');
-                b.type='button';b.textContent=label;
+                b.type='button';b.textContent=label;b.dataset.control='choice'+group.childElementCount;
                 b.addEventListener('click',()=>{
                     if(conversation.pending || latest!==conversation.turns.at(-1))return;
                     field.value=label;form.requestSubmit();
@@ -334,13 +367,31 @@
         status.classList.toggle('waiting',send.disabled);
         status.textContent = send.disabled ? words.waiting : '';
     }
+    // Acknowledge only controls actually rendered in this fresh reply. Do not
+    // track restored history, send labels or URLs, or count a display as a click.
+    function confirmControls(line,extra,tag) {
+        const keys=[...line.querySelectorAll('[data-control]'),...(line.nextElementSibling?.matches('.choices') ? line.nextElementSibling.querySelectorAll('[data-control]') : [])]
+            .filter(el=>!el.hidden && !el.disabled && !el.closest('[hidden]'))
+            .map(el=>el.dataset.control).slice(0,24);
+        if (trial && pilot && !terminated) {
+            testRequest({turn:extra.track_render,keys},'ccat284_shown').catch(()=>{});
+        } else if (!trial && tag) {
+            request({tag,keys},'shown').catch(()=>{});
+        }
+    }
     function finish(id, text, action='',tag='',extra={},timing=null) {
         if (conversation.pending?.id !== id) return;
+        // Only a fresh server reply can refresh the route in an already-open tab.
+        // Never save the destination in a conversation or take it from history.
+        if (extra.portal) routes.portal=extra.portal;
         diagnostic=extra.diagnostics||null;
         conversation.turns.push({role:'assistant',text:mask(text,false),action,tag,dialogue:extra.dialogue,gap:extra.gap,titles:extra.titles||{},choices:extra.choices||[]});
         conversation.turns = conversation.turns.slice(-100);
         delete conversation.pending;
-        render(true,timing);
+        render(true,(line,done)=>{
+            timing?.(line,done);
+            if(done && extra.track_render)confirmControls(line,extra,tag);
+        });
         notify('ccat:state');
     }
     async function request(payload,method='reply') {

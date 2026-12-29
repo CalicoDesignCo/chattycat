@@ -43,10 +43,20 @@ add_action('admin_menu',static function(){
     global $pagenow;
     if($pagenow!=='admin.php' || !current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD']??'GET')!=='GET')return;
     $dest=ccat250_legacy_page($_GET['page']??'');
-    if($dest){wp_safe_redirect(admin_url('admin.php?page='.$dest));exit;}
+    if($dest){
+        $link=admin_url('admin.php?page='.$dest);
+        if(($_GET['page']??'')==='ccat-gaps'){
+            $dates=ccat_dates(0);
+            foreach($dates as $key=>$date)if($date)$link=add_query_arg($key,$date->format('Y-m-d'),$link);
+            if(in_array($_GET['scope']??'',['public','preview'],true))$link=add_query_arg('scope',$_GET['scope'],$link);
+            $link.='#ccat-log';
+        }
+        wp_safe_redirect($link);exit;
+    }
 },1);
 function ccat250_legacy_page($slug){
     return match($slug){
+        'ccat-gaps'=>'ccat-inbox&attention=gaps',
         'ccat-coverage'=>'ccat-knowledge',
         'ccat-visibility'=>'chattycat&section=advanced',
         default=>''
@@ -133,6 +143,12 @@ function ccat_save_settings($data) {
     $effort=$data['reasoning_effort']??($config['model']===$prior['model']?$prior['reasoning_effort']:'default');
     if(!is_string($effort) || !isset(ccat211_efforts()[$effort]))return new WP_Error('effort','Choose a listed reasoning effort.');
     $config['reasoning_effort']=ccat211_effort(['model'=>$config['model'],'reasoning_effort'=>$effort]);
+    if(!empty($data['dashboard']) && !empty($data['imported'])){
+        $values=ccat284_validate_profile(['personality'=>$data['personality']??($prior['personality']??''),'special'=>$data['ccat_instructions']??'','faq'=>$data['faq']??'']);
+        if(is_wp_error($values))return $values;
+        [$data['ccat_instructions'],$data['restrictions']]=ccat284_split($values['special']);
+        $config['personality']=$values['personality'];
+    }
     $guard=ccat_guard_save($config,$data,$prior);
     if (is_wp_error($guard)) return $guard;
     $config['enabled'] = !empty($data['enabled']);

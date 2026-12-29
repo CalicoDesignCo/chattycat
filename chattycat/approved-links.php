@@ -23,12 +23,19 @@ function ccat280_url($url,$automatic=true) {
     $url='https://'.$host.$tail;
     if(strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL) || preg_match('~[\x00-\x20\x7f<>"\x27\x60\\\\]|%(?![a-f0-9]{2})~i',$tail))return '';
     $decoded=rawurldecode($tail);
+    // A public login path can be approved, but never relax the check on query
+    // values, admin paths, reset links or credentials. Only exempt whole segments.
+    $path=substr($decoded,0,strcspn($decoded,'?#'));
+    $screen=preg_replace('~(?<=/)(?:log[ -]?in|sign[ -]?in)(?=/|$)~i','portal',$path).substr($decoded,strlen($path));
     if(preg_match('~[\x00-\x1f\x7f\\\\]|(?:^|/)\.{1,2}(?:/|[?#]|$)|(?:^|/)(?:wp-admin|wp-login\.php|wp-json|wp-includes|logout|reset-password)(?:/|[?#]|$)|[?&#](?:_?wpnonce|nonce|token|access_token|auth|password|signature|session|api_key|key|secret|redirect(?:_uri|_to)?|return_url)=~i',$decoded)
-        || ccat_sensitive($decoded) || ccat_protected_request($decoded))return '';
+        || ccat_sensitive($decoded) || ccat_protected_request($screen)
+        || preg_match('~(?:^|/)(?:admin|staff|administrator|wp-admin|wp-login|backend|cpanel)(?:/|[?#]|$)~i',$decoded)
+        || ($screen!==$decoded && preg_match('~(?:^|/)(?:wordpress|employee|internal|management|dashboard)(?:/|[?#]|$)|[?&#](?:code|state|otp|ticket|redirect_url|next|return_to)=~i',$decoded)))return '';
     return $url;
 }
 function ccat280_label($value){
     $label=trim(preg_replace('/\s+/u',' ',wp_strip_all_tags((string)$value)));
+    if(preg_match('~^(?:(?:customer|client|member|patient) )?(?:log[ -]?in|sign[ -]?in)(?: (?:here|now))?$~iD',$label))return $label;
     if($label==='' || strlen($label)>350 || preg_match('~(?:https?://|www\.|[\x00-\x1f\x7f])~i',$label)
         || ccat_sensitive($label) || ccat_protected_request($label) || (ccat16_classify($label)[2]??false))return '';
     return $label;
@@ -102,12 +109,65 @@ function ccat280_titles($id,$answer){
     }
     return $titles;
 }
+// A destination is a reference to the current approval, never a second grant.
+// The model sees only the portal action name. Keep the URL out of outbound IDs.
+function ccat281_portal($id,$active=null){
+    $portal=ccat280_policy($id)['portal']??[];
+    $url=$portal['url']??'';
+    if(!$url || !isset(($active??ccat280_active($id))[$url]))return [];
+    return ['customer_portal'=>['href'=>$url,'label'=>$portal['label']]];
+}
+function ccat281_widget_routes($id,$config,$active=null,$preview=false){
+    $routes=ccat_action_routes($config)+['portal'=>ccat281_portal($id,$active)];
+    // The isolated preview removes the parent contact UI to prevent submissions.
+    // Offer only the saved public web link directly. Never start a call or email here.
+    if($preview && isset($routes['human']['contact_team'])){
+        $link=ccat_booking_url(ccat_contact_link($config));
+        if(!ccat_form_ready($config) && $link)$routes['human']['contact_team']['href']=$link;
+        else $routes['human']['contact_team']['previewOnly']=true;
+    }
+    return $routes;
+}
+function ccat281_panel($rows,$portal){
+    $selected=$portal['url']??'';
+    $available=$selected!=='' && !empty($rows[$selected]['active']);
+    ?>
+    <section class="cat-card cc280">
+        <div class="cat-row"><h2>Customer Portal</h2>
+            <strong class="cc280-status <?php echo $available?'is-active':''; ?>"><?php echo $available?'Active':'Contact fallback'; ?></strong>
+        </div>
+        <p>Choose an approved public sign-in page. Visitors asking where to sign in get this button immediately. Sign-in trouble goes to your contact option. ChattyCat never accesses an account.</p>
+        <?php if($selected && !$available): ?>
+            <p><strong>Unavailable</strong> · <?php echo esc_html($selected); ?>. Restore its approval, choose a different link or clear the selection.</p>
+        <?php endif; ?>
+        <?php ccat280_form(); ?>
+        <div class="cc280-add">
+            <label>Approved link<select name="destination">
+                <option value="">None · use the contact option</option>
+                <?php foreach($rows as $url=>$row): if(!$row['active'])continue; ?>
+                    <option value="<?php echo esc_attr($url); ?>" <?php selected($selected,$url); ?>><?php echo esc_html($row['label'].' · '.$url); ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <label>Button label<input name="label" type="text" maxlength="120" value="<?php echo esc_attr($portal['label']??'Customer Portal'); ?>"></label>
+            <button class="button button-primary" name="operation" value="portal">Save portal</button>
+        </div></form>
+        <p>If your portal isn’t listed, add its exact public HTTPS link above first. Use a permanent address without credentials or session data.</p>
+    </section>
+    <?php
+}
 function ccat280_change($id,$op,$url='',$label=''){
     if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return false;
     $old=get_post_meta($id,'_ccat280_links',true);
     $rules=ccat280_policy($id);
     if(in_array($op,['enable','disable'],true))$rules['auto']=$op==='enable';
-    else{
+    elseif($op==='portal'){
+        if($url==='')unset($rules['portal']);
+        else{
+            $clean=ccat280_label($label);
+            if(!$clean || !isset(ccat280_active($id)[$url]))return false;
+            $rules['portal']=['url'=>$url,'label'=>$clean];
+        }
+    }else{
         $url=ccat280_url(trim($url),false);
         if(!$url)return false;
         $row=ccat280_catalog($id)[$url]??null;
@@ -146,6 +206,7 @@ add_action('admin_post_ccat280_links',static function(){
     if(!current_user_can('manage_options'))wp_die('Administrator access required.');
     check_admin_referer('ccat280_links');
     $fields=wp_unslash($_POST);
+    if(($fields['operation']??'')==='portal' && !isset($fields['destination']))wp_die('Missing portal selection.');
     foreach(['operation','destination','label'] as $key)if(!is_string($fields[$key]??''))wp_die('Invalid link field.');
     $ok=ccat280_change(ccat_bot_id(),$fields['operation']??'',$fields['destination']??'',$fields['label']??'');
     wp_safe_redirect(admin_url('admin.php?page=ccat-knowledge&view=links&'.($ok?'saved=1':'link_error=1')));
@@ -186,6 +247,7 @@ function ccat280_screen($id){
         <button class="button button-primary" name="operation" value="add">Add link</button></div>
         </form>
     </section>
+    <?php ccat281_panel($rows,ccat280_policy($id)['portal']??[]); ?>
     <section class="cat-card cc280">
         <h2>Destinations</h2>
         <p>Revoking a destination keeps it out of new replies across syncs. Saving a label leaves the approval status unchanged.</p>

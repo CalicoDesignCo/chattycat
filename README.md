@@ -12,6 +12,12 @@ In **ChattyCat → Settings**, enable private preview, save your OpenAI project 
 
 OpenAI charges for applicable usage. ChattyCat stores conversations locally and sends relevant context to OpenAI for AI questions. Optional reports can include transcripts. Review [external services and privacy considerations](chattycat/readme.txt) before use. Redaction is pattern-based. Put every restriction for a price, capacity or policy in the same approved answer. Test local phrasing and review information gaps. Schedules depend on WP-Cron and email depends on site mail delivery.
 
+## Customer Portal
+
+In **Knowledge Base → Approved Links**, add your public HTTPS login address if needed. Choose the active destination under **Customer Portal**, enter a button label and save. Leave it unset to use your contact option. Revoking or losing approval stops the button. Restoring approval restores the saved selection.
+
+Simple login directions and sign-in trouble are handled locally. ChattyCat cannot access customer accounts, retrieve balances, reset credentials or provide staff access.
+
 ## Approved Links
 
 Sync an approved, public website page. Under **Knowledge Base → Approved Links**, review the exact destinations, labels and referring pages. Automatic approval starts on for clickable HTTPS links to subdomains of the WordPress home hostname (excluding a leading www). A changed URL needs its own approval. A link disappears when its last eligible referring page is gone. Revocations persist. An edited label alone never creates a manual approval.
@@ -68,13 +74,21 @@ For an optional business summary in `llms.txt`, write a draft or select verified
 
 A direct answer uses one model request. Reading website pages uses two, and both include the directory and eligible documents. Large libraries can increase latency and cost or exceed the model's input limit. Review **Performance & Limits** and private answer diagnostics. Test dates, prices, policies and booking links before launch. Optional menu image reading uses additional requests.
 
-Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics, replay questions and test site-specific **Custom Corrections** before approval. Use **Information Gaps** to track missing answers. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
+Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics, replay questions and test site-specific **Custom Corrections** before approval. Use the **Information gaps** filter in **Conversations** to find missing answers and **Stats** to track recurring questions. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
 
 ## Conversation setup
 
 In **Settings → Booking & Actions**, optionally add a booking URL, phone or existing human form. Add the public contact phone and verified locations as needed. Include each location name, day, service and time in the same Knowledge Base passage. Booking buttons direct visitors to the business for confirmation. They work independently of Request a Quote.
 
 **New chat** starts a separate thread without deleting earlier logs. Common question buttons submit immediately. General settings includes an optional **Admin alert email** for the daily AI request limit. Reminders use WP-Cron and stop once the site can take requests again.
+
+## Reviewing conversations
+
+Open **Conversations** to review flagged replies above the searchable log. Ignore a flag to clear it from the queue, or choose **Suggest instruction** on an eligible reply. Edit the draft and approve it to guide future replies. The original conversation stays in the log. Manage personality, instructions, FAQs and saved corrections under **Custom Corrections**.
+
+The **Information gaps** filter includes reviewed replies. **Stats** shows the gap rate and repeated questions. Its link back to Conversations preserves the date range and session type. A flagged reply can also indicate a withheld answer or a manual review request.
+
+**Settings → QA email** controls delivery after a chat, scheduled summaries and manual reports. When transcripts are included, each reply can show its original button labels, links, suggested replies and clicks recorded by send time. A click confirms interaction only. Later activity remains available in Conversations. Older records can lack display confirmation.
 
 ## Sources and reports
 
@@ -112,6 +126,11 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.8.5** consolidates gap review in Conversations, preserves trends in Stats and adds recorded control activity to QA transcripts.
+- **2.8.4** adds an independent Needs review queue and per-reply button and click history.
+- **2.8.3** separates public account directions from private requests, pairs approved actions and records safe reasons for withheld drafts.
+- **2.8.2** shows approved contact pages in private preview while keeping form submissions disabled.
+- **2.8.1** adds the optional Customer Portal button and local sign-in support.
 - **2.8.0** adds automatic and manual approved links, exact URL controls and persistent revocations.
 - **2.7.2** makes default replies more helpful across businesses and offers an optional contact button when a question remains unanswered and the site has a contact route.
 - **2.7.1** raises the site limit to 50 sheet tabs with a separate allowance of 20 Google Docs. The picker shows both counts, including disabled sources.

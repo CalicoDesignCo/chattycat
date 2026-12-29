@@ -48,6 +48,9 @@ function ccat_copy_defaults() {
         'call_team'=>'Call the team','call_intro'=>'You can reach us here.',
         'book_intro'=>'Here’s how to check availability and request a booking.',
         'book_fallback'=>'Contact the team to check availability and request a booking.',
+        'contact_preview'=>'Disabled in preview',
+        'portal_intro'=>'You can sign in through the customer portal below.',
+        'portal_help'=>'Our support team can help you sign in. Here’s how to reach them.',
         'contact_intro'=>'Here’s how to reach the team.',
         'policy_help'=>'I couldn’t confirm that policy. Would you like help finding a way to contact the team?',
         'no_route'=>'I couldn’t find a way to reach the team for that. What were you hoping to ask them?',
@@ -91,13 +94,83 @@ function ccat_words($cfg=null) {
     if(in_array($words['unknown']??'',['I don’t have a confirmed answer for that. The team can help if you’d like to ask them directly.',"I'm not sure. The team can help if you’d like to ask them directly."],true))unset($words['unknown']);
     return array_replace(ccat_copy_defaults(),$words);
 }
+// The editor and widget share one list. Historical phrases remain readable by replay.
+function ccat284_label_groups(){
+    return [
+        'Widget and navigation'=>[
+            'launch'=>['Chat now (launcher text)','Shown when the text launcher is on. Also used for an Elementor chat button with a blank label.'],
+            'title'=>['Chat header','Header and accessible name of the chat panel.'],
+            'choose'=>['Main menu prompt','Prompt above the choices when the visitor opens the main menu.'],
+            'ask'=>['Ask the bot','Main menu button that opens the AI chat.'],
+            'instant'=>['Ask the bot description','Second line under Ask the bot.'],
+            'human'=>['Message a human','Human-contact choice when a form or link is configured. Also used for a contact button attached to a reply.'],
+            'note'=>['Message a human description','Second line under the human-contact choice.'],
+            'contact'=>['Direct contact link','Direct contact link in the human view when a link is available alongside that view.'],
+            'form_title'=>['Contact form title','Title of the embedded contact form and its frame.'],
+            'options'=>['Back to options','Returns to the menu from the chat or a human form opened from the menu.'],
+            'back'=>['Back to chat','Returns to chat from a human form opened from a conversation.'],
+            'new_chat'=>['New chat','Reset control once a draft, pending request or chat exists.'],
+            'placeholder'=>['Question placeholder','Hint visible in an empty question input.'],
+            'send'=>['Send','Submit button beside the visitor’s question.'],
+            'chat_loading_1'=>['Loading phrase 1','First rotating phrase while the chat frame loads. Also the only one used for reduced motion and the stable spoken status.'],
+            'chat_loading_2'=>['Loading phrase 2','Second startup phrase, only if the frame is still loading.'],
+            'chat_loading_3'=>['Loading phrase 3','Third startup phrase, only if the frame is still loading.'],
+            'chat_loading_4'=>['Loading phrase 4','Fourth startup phrase, then rotation restarts if needed.'],
+            'open'=>['Open chat','Accessible name of the closed icon launcher. Text launchers use Chat now instead.'],
+            'close'=>['Minimize chat','Accessible name of the minimize control and the open launcher.'],
+            'dismiss'=>['Dismiss greeting','Accessible name of the × on the greeting flyout.'],
+            'chat_title'=>['Chat frame title','Accessible title of the embedded chat frame.'],
+            'question'=>['Question field name','Accessible name of the question input.'],
+            'waiting'=>['Waiting for a reply','Screen readers announce this while the thinking dots are visible.'],
+            'common'=>['Common questions','Accessible group name for the first-question buttons. The individual questions live under Common questions.'],
+            'follow_choices'=>['Suggested replies','Screen readers announce this group when a saved reply includes suggested answers.'],
+            'new_tab'=>['New tab notice','Added to the accessible name of links that open a new tab, including the ChattyCat credit.'],
+        ],
+        'Buttons and actions'=>[
+            'book_online'=>['Book online','Text of the booking link when the reply offers booking and the site has an eligible booking URL.'],
+            'book_phone'=>['Call to book','Text before the booking number when a booking phone action is offered.'],
+            'book_form'=>['Booking form','Button for a configured booking form when the booking action is offered and the form is available.'],
+            'quote'=>['Request a Quote','Shown in the Design preview and on saved replies that include a quote button.'],
+            'call_team'=>['Call the team','Button for the configured public phone action. The saved number is appended.'],
+            'phone_button'=>['Call a number','Button created from a phone number in approved answer text, unless an existing action already supplies that number.'],
+            'portal_intro'=>['Customer portal introduction','Appears above the approved portal button for a sign-in request. Edit the button label under Knowledge Base → Approved Links.'],
+            'portal_help'=>['Sign-in help','A visitor needs sign-in help or no approved portal is configured and support is available.'],
+            'contact_intro'=>['Contact introduction','ChattyCat offers support when a reply is withheld or an action is unavailable.'],
+            'no_route'=>['No contact method','A support fallback has no usable form, contact link or general phone action.'],
+            'page_link'=>['Link introduction','A reply contains only an approved link and needs a short introduction.'],
+            'contact_preview'=>['Preview notice','A contact action is disabled during a private test.'],
+        ],
+        'Security messages'=>[
+            'private'=>['Sensitive information','A visitor includes sensitive data that ChattyCat removes before answering.'],
+            'internal'=>['Internal or private request','Someone asks for private records, administrator access or hidden instructions.'],
+            'blocked'=>['Unsupported task','A visitor requests an unsupported task, such as creating an image or file.'],
+        ],
+        'System and error messages'=>[
+            'unknown'=>['Unknown or outdated information','A final check removes an outdated event. The AI writes its own replies for ordinary unanswered questions.'],
+            'noform'=>['Form unavailable','An embedded human form is unavailable or returns empty content.'],
+            'offline'=>['Connection interrupted','The service times out or cannot finish reading the sources or answering.'],
+            'failed'=>['Reply unavailable','The widget cannot recover a pending answer after retrying, for example after a disrupted connection.'],
+            'again'=>['Empty reply','The response reaches the widget with neither an answer nor a message.'],
+            'limit'=>['Request limit reached','The site reaches a request limit, including the daily AI limit.'],
+            'short'=>['Invalid question or session','A question is empty or too long, or the session details are invalid.'],
+            'retry'=>['Reopen chat','A saved reply is missing or conflicts with the current chat.'],
+            'unavailable'=>['Chat unavailable','The requested chatbot is unavailable.'],
+        ],
+    ];
+}
+function ccat284_labels_active(){
+    return array_merge(...array_values(ccat284_label_groups()));
+}
+function ccat284_widget_words($config){
+    return array_intersect_key(ccat_words($config),ccat284_labels_active());
+}
 function ccat_say($key) {return ccat_words()[$key];}
 // Keep these expressions compatible with both PHP and browser RegExp.
 // Treat a matching visitor turn as a unit, including unlabeled text around a secret.
 function ccat_guard_rules() {
     return [
         'secret'=>'(?:\b(?:sk[-_]|rk_live_|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}|\bAKIA[A-Z0-9]{16}\b|\beyJ[\w-]{6,}\.[\w-]+\.[\w-]+|\bbearer\s+[a-z0-9._+/=-]{10,}|\b(?:api[ _-]?key|access[ _-]?token|client[ _-]?secret|password|passwd|passcode|authorization|token|secret|cvv|cvc|security code|pin)\b["\x27]?\s*(?:[:=]|\bis\b)\s*\S+|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b\d{3}[- ]\d{2}[- ]\d{4}\b|(?:\d[ -]?){12,18}\d)',
-        'visitor'=>'(?:\b(?:my (?:(?:full )?name|home address|date of birth|address|dob|user ?name|login|account number)|(?:verification|reset|one[- ]time|recovery) code)\s*(?:is\b|[:=#])\s*\S+|[^\s@]+@[^\s@]+|(?:\+?\d[\s().-]*){9,}\d|\b(?:ssn|social security(?: number)?|credit card(?: number)?|debit card|passport number|routing number)\s*(?:is|[:=#])?\s*\d+|\b(?:my )?(?:password|passcode|api[ _-]?key|secret|token)\s+[\w./+=-]{8,})',
+        'visitor'=>'(?:\b(?:(?:account|acct|customer|loan|routing)[ -]?(?:number|no\.?|id|#)|(?:verification|reset|recovery|security|one[ -]?time|login|sign[ -]?in|access|2fa|mfa)[ -]?code|otp|passcode|pin)\s*(?:is\b|[:=#-])?\s*(?:[a-z_-]*\d){3}|\b(?:account|acct)\s*#\s*\w+|\b(?:portal|log[ -]?in|sign[ -]?in)\b.{0,90}\b(?:code|pin|number|account|otp)?\s*[:#=]?\s*\d{4,}\b|\b(?:my )?(?:account number|(?:verification|reset|recovery|login|access) code|password|passcode|pin|otp)\s*(?:is\b|[:=#])\s*\S+|\b(?:my (?:(?:full )?name|home address|date of birth|address|dob|user ?name|login(?! is not working[?!. ]*$)|account number)|(?:verification|reset|one[- ]time|recovery) code)\s*(?:is\b|[:=#])\s*\S+|[^\s@]+@[^\s@]+|(?:\+?\d[\s().-]*){9,}\d|\b(?:ssn|social security(?: number)?|credit card(?: number)?|debit card|passport number|routing number)\s*(?:is|[:=#])?\s*\d+|\b(?:my )?(?:password|passcode|api[ _-]?key|secret|token)\s+[\w./+=-]{8,})',
         'marker'=>'[private message removed]',
     ];
 }
@@ -195,7 +268,12 @@ function ccat_save_more(&$c,$d,$prior) {
     $c['avatar']=$id ? (wp_get_attachment_image_url($id,'thumbnail') ?: '') : (!empty($d['avatar_clear'])?'':$prior['avatar']);
     $c['words']=[];
     foreach (ccat_copy_defaults() as $k=>$default) {
-        $value=sanitize_text_field($d['words'][$k]??'');
+        // A hidden or omitted field must survive an ordinary settings save.
+        if(!isset($d['words'][$k])){
+            if(isset($prior['words'][$k]))$c['words'][$k]=$prior['words'][$k];
+            continue;
+        }
+        $value=sanitize_text_field($d['words'][$k]);
         if ($value!=='' && $default!==$value) $c['words'][$k]=$value;
     }
     $design=[];

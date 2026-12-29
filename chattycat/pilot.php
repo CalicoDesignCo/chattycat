@@ -39,7 +39,7 @@ function ccat13_history($pairs) {
         if(!is_array($p) || !is_string($p['question']??null) || !is_string($p['answer']??null))break;
         $q=trim(sanitize_textarea_field($p['question']));$a=trim(sanitize_textarea_field($p['answer']));
         $bytes+=strlen($q.$a);
-        if($bytes>12000 || !$q || !$a || ccat_sensitive($q) || ccat_sensitive($a,false) || ccat_protected_request($q) || ccat_blocked_task($q) || ccat_protected_request($a))break;
+        if($bytes>12000 || !$q || !$a || ccat_sensitive($q) || ccat_sensitive($a,false) || ccat_protected_request($q) || ccat_blocked_task($q) || ccat283_private_output($a))break;
         $out[]=(object)['question'=>$q,'answer'=>$a,'dialogue'=>($p['dialogue']??'')==='ask'?'ask':'answered','gap'=>empty($p['gap'])?'':'knowledge'];
     }
     return $out;
@@ -64,7 +64,8 @@ function ccat13_front($data) {
     $page=ccat_current_page(ccat_bot_id(),$data['page']??'');
     $reply=ccat13_try($q,$page,$data['pairs']);
     if((ccat13_grant()['id']??'')!==$g['id'])return new WP_Error('expired','This private test has ended.');
-    ccat16_log_test('Website preview',$g['id'],$q,$page,$reply,ccat15_mode_name(ccat_site_config()));
+    $turn=ccat16_log_test('Website preview',$g['id'],$q,$page,$reply,ccat15_mode_name(ccat_site_config()));
+    if($turn && is_array($reply))$reply['track_render']=$turn;
     return $reply;
 }
 add_action('wp_ajax_ccat13_front',function(){

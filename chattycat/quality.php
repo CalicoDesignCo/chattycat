@@ -53,7 +53,7 @@ function ccat13_match($plan) {
     $prev=ccat12_norm($plan['summary']['previous_interest']??'');
     $matches=[];
     foreach(ccat13_rules() as $key=>$rule) {
-        if(empty($rule['on']) || !in_array($ask,ccat13_keys($rule),true))continue;
+        if(($rule['kind']??'')==='instruction' || empty($rule['on']) || !in_array($ask,ccat13_keys($rule),true))continue;
         if($rule['context']!=='' && ccat12_norm($rule['context'])!==$prev) continue;
         if(!ccat13_valid_rule($rule)) {ccat_trace('correction','Source changed or excluded · review required');continue;}
         $matches[$key]=$rule;

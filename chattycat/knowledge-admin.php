@@ -276,7 +276,7 @@ function ccat_library_page() {
         <template id="cat-doc-template"><?php ccat_doc_row('new','',['enabled'=>true]); ?></template>
         <p id="cat-doc-help">Save up to <?php echo CCAT_MAX_SHEET_TABS; ?> tabs across all spreadsheets and <?php echo CCAT_MAX_GOOGLE_DOCS; ?> Google Docs separately. Disabled sources still count until removed. Each allows 2 MiB downloaded and 256 KiB of text including column labels. Oversized sources are flagged and excluded. Larger inputs can increase costs or exceed model capacity. Start FAQ pairs with Q: and A: in Docs.</p>
         <?php ccat_select('doc_priority','When sources disagree, prefer',get_post_meta($id,'_ccat_doc_priority',true)?:'docs',['docs'=>'Google Docs & Sheets before website pages','website'=>'Website pages before Google Docs & Sheets']); ?>
-        <p>Approved FAQs come first. Save your changes, then use Sync now or the automatic refresh schedule below. Preview shows the saved text available to chat.</p>
+        <p>Edit FAQs and instructions in <a href="<?php echo esc_url(admin_url('admin.php?page=ccat-corrections')); ?>">Custom Corrections</a>. Save source changes, then use Sync now or the automatic refresh schedule below. Preview shows the saved text available to chat.</p>
     <ul id="ccat-source-status">
     <?php foreach ($active as $url=>$row): $state=get_post_meta($id,ccat_doc_key($url),true); ?>
     <?php $book=ccat_sheet_link($url); ?>
@@ -287,11 +287,6 @@ function ccat_library_page() {
     <pre class="cc270-preview" tabindex="0" hidden></pre></li>
     <?php endforeach; ?></ul>
     </section>
-    <section class="cat-card"><h2>Answers and instructions</h2>
-    <p><a href="<?php echo esc_url(admin_url('admin.php?page=ccat-corrections')); ?>">Custom Corrections</a> · Review answers saved for this site.</p>
-    <label>Approved FAQs and corrections<textarea name="faq" rows="7"><?php echo esc_textarea(get_post_field('post_content',$id,'raw')); ?></textarea></label>
-    <p>Write one complete, conversational answer per line. These take priority over website text.</p>
-    <label>Bot instructions<textarea name="ccat_instructions" rows="4"><?php echo esc_textarea(get_post_meta($id,'_ccat_instructions',true)); ?></textarea></label></section>
     <section class="cat-card"><h2>Automatic refresh</h2>
     <?php ccat_clock_fields('sync','sync',['manual'=>'Manual only','daily'=>'Daily','weekly'=>'Weekly','monthly'=>'Monthly'],$c); ?>
     <p><?php $next=wp_next_scheduled('ccat_schedule_sources'); echo esc_html($next?'Next refresh · '.ccat_at($next).' · '.ccat_zone()->getName():'Manual refresh only'); ?></p></section>
@@ -387,11 +382,6 @@ add_action('admin_post_ccat_library',function(){
     $c['sync']=in_array($d['sync']??'',['manual','daily','weekly','monthly'],true)?$d['sync']:'daily';
     $valid=ccat_save_clock($c,$d,'sync');
     if (is_wp_error($valid)) wp_die(esc_html($valid->get_error_message()));
-    $faq=sanitize_textarea_field($d['faq']??'');
-    if (strlen($faq)>32000) wp_die('Shorten the FAQs to 32 KB or less.');
-    $ok=wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$faq]),true);
-    if (is_wp_error($ok)) wp_die(esc_html($ok->get_error_message()));
-    update_post_meta($id,'_ccat_instructions',wp_slash(sanitize_textarea_field($d['ccat_instructions']??'')));
     update_post_meta($id,'_ccat_removed_extras',wp_slash(array_values(array_unique($removedExtras))));
     $policy=ccat16_policy();
     foreach($typeChanges as $type=>$exclude){

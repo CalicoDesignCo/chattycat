@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.8.0
+Stable tag: 2.8.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,7 +53,7 @@ Direct replies use one model request. Reading a batch of pages uses two requests
 
 All installs, upgrades, resets, imports, private previews and conversation replays use AI-led. Old conversation settings are ignored. Core security and configured business guidance stay in place. Check critical policies and action buttons in a private test after updating.
 
-ChattyCat protects credentials, site access, private records and internal instructions, checks for sensitive text, and blocks file, image and code generation. These checks are fallible. Keep confidential data out of the knowledge base. No tools or private account access are provided to the model. Inspect visitor replies and the saved conversation mode in Conversations. Normal administrator previews are labeled separately. Private Testing sessions are logged separately under Conversations > Test, with replay, masking and diagnostics. Visitor reports, mail and statistics exclude those tests. Use fictional questions. Manage gaps in Information Gaps. Bulk deletion and Settings > Reset ChattyCat require administrator confirmation and are permanent.
+ChattyCat protects credentials, site access, private records and internal instructions, checks for sensitive text, and blocks file, image and code generation. These checks are fallible. Keep confidential data out of the knowledge base. No tools or private account access are provided to the model. Inspect visitor replies and the saved conversation mode in Conversations. Normal administrator previews are labeled separately. Private Testing sessions are logged separately under Conversations > Test, with replay, masking and diagnostics. Visitor reports, mail and statistics exclude those tests. Use fictional questions. Filter the full log in Conversations by Information gaps. See totals, rates and recurring questions in Stats. Bulk deletion and Settings > Reset ChattyCat require administrator confirmation and are permanent.
 
 == Conversation and booking ==
 
@@ -106,6 +106,25 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.8.5 =
+* Review gaps in Conversations and use the Information gaps filter in the full log. Stats retains totals, the share of replies with gaps and repeated questions. Earlier gap bookmarks lead to Conversations.
+* QA transcripts show original control labels and recorded clicks under the corresponding reply. Display receipts and clicks remain distinct. A click does not confirm completion. Activity arriving after delivery remains in Conversations.
+
+= 2.8.4 =
+* Conversations opens with a separate Needs review list for flagged turns, information gaps and withheld replies. The full log keeps its own search, dates, status and pagination.
+* New widget replies record approved button and link labels. The log distinguishes rendered controls, recorded clicks and actions without display confirmation. Older visitor chats show saved action types when available.
+
+= 2.8.3 =
+* Public account and billing help can show two site-approved actions together, including Customer Portal and Call.
+* Private requests remain blocked. When an unsafe draft is withheld, visitors get the configured support route and administrators see a reason category without the draft.
+
+= 2.8.2 =
+* Private website preview now shows the configured support page for missing portals and sign-in trouble. Links open in a new tab. Embedded contact forms stay disabled in preview.
+
+= 2.8.1 =
+* Under Knowledge Base → Approved Links, choose a Customer Portal and its button label. Public sign-in questions use the current approved link without an AI request. Sign-in trouble or a missing approval uses the contact option.
+* Private account information, credentials and staff access remain protected in both preview and public chat.
 
 = 2.8.0 =
 * Knowledge Base → Approved Links collects exact HTTPS destinations on official subdomains from approved public pages. Review labels and referring pages, pause automatic approval, or add, revoke and restore individual links.

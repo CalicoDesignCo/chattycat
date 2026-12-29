@@ -62,7 +62,7 @@ function ccat_reply($req) {
     if(ccat_preview())$GLOBALS['ccat_trace110']['perf']=['lookup'=>0,'api'=>0];
     ccat_trace('mode',ccat15_mode_name($config));
     $plan=[];$current = ccat_current_page($bot->ID,$data['page'] ?? '');
-    $local=ccat15_screen($question);
+    $local=ccat15_screen($question,$bot->ID,$config);
     if ($local) {
         ccat_trace('resolved',ccat_request_type($question).' · local');
         ccat_trace('checks',($local['event']??'')?: (ccat_blocked_task($question)?'Unsupported task blocked':'Local response'));
@@ -86,7 +86,7 @@ function ccat_reply($req) {
         }
     }
     $reply=ccat18_check_reply($reply,$question,$config);
-    if (ccat_sensitive($reply['answer'],false)) $reply=ccat_response(ccat_guard_rules()['marker'])+['event'=>'output'];
+    if (ccat_sensitive($reply['answer'],false)) $reply=ccat15_block_output('Sensitive data',$config);
     $mailed=empty($config['inbox']) || $config['delivery']==='off' ? 2 : ($config['delivery']==='instant'?0:3);
     $row=['recipient'=>ccat_recipient_id($config),'mailed'=>$mailed,'bot'=>$bot->ID,'brand_id'=>(int)get_post_meta($bot->ID,'_ccat_brand',true),'session'=>$session,'created'=>current_time('mysql',true),'question'=>$question,'answer'=>$reply['answer']];
     $saveStart=microtime(true);
@@ -103,6 +103,12 @@ function ccat_reply($req) {
     if(get_option('ccat_reason_schema')==='1') $metrics['reason']=ccat12_reason($reply,$GLOBALS['ccat_trace110']);
     $traceStart=microtime(true);
     if(get_option('ccat13_schema')==='1')$metrics['trace_data']=ccat13_trace_record($current,$plan,$GLOBALS['ccat_trace110'],$event);
+    if(isset($metrics['trace_data']) && ($controls=ccat284_options($reply,$config))){
+        $trace=json_decode($metrics['trace_data'],true)?:[];
+        $trace['offered_controls']=$controls;
+        $metrics['trace_data']=wp_json_encode($trace);
+        $reply['track_render']=true;
+    }
     if ($preview) {
         ccat211_add('trace',microtime(true)-$traceStart);
         $perf=ccat211_server($entry,$entryQueries,$started);

@@ -55,11 +55,14 @@ function ccat_record_click($req) {
     $row=$wpdb->get_row($wpdb->prepare("SELECT t.answer,r.action_name FROM $table t JOIN $receipts r ON r.turn_id=t.id WHERE t.id=%d AND t.session=%s AND t.bot=%d",$turn,$session,$bot->ID));
     if (!$row) return ccat_error('No matching reply.',404);
     $valid=$target==='quote' && $row->action_name==='quote';
+    $actions=explode('+',$row->action_name);
+    if (in_array('portal',$actions,true) && $target==='customer_portal') $valid=(bool)ccat281_portal($bot->ID);
     if ($row->action_name==='handoff' && $target==='contact_team') {
         $valid=isset(ccat_action_routes(ccat_site_config())['human']['contact_team']);
     }
-    if (!$valid && in_array($row->action_name,['book','call','human'],true)) {
-        $valid=isset(ccat_action_routes(ccat_site_config())[$row->action_name][$target]);
+    if (!$valid && ($choices=array_intersect($actions,['book','call','human']))) {
+        $routes=ccat_action_routes(ccat_site_config());
+        foreach($choices as $kind)if(isset($routes[$kind][$target])){$valid=true;break;}
     }
     if (preg_match('/^tel:\+1(\d{10})$/D',$target,$m)) $valid=str_contains(preg_replace('/\D/','',$row->answer),$m[1]);
     if(ccat280_url($target,false)===$target && in_array($target,explode("\n",$row->answer),true)
@@ -88,8 +91,9 @@ function ccat_dates($days=30) {
 }
 function ccat_filters($page,$dates,$q=null,$scope='') {
     echo '<form method="get" class="cat-filters"><input name="page" type="hidden" value="'.esc_attr($page).'">';
+    if($page==='ccat-inbox' && !empty($_GET['review_page']))echo '<input type="hidden" name="review_page" value="'.absint($_GET['review_page']).'">';
     if($page==='ccat-inbox' && ($_GET['view']??'')==='test')echo '<input type="hidden" name="view" value="test">';
-    if($page==='ccat-inbox')ccat_select('attention','Review status',sanitize_key($_GET['attention']??'all'),['all'=>'All conversations','open'=>'Needs review','resolved'=>'Resolved']);
+    if($page==='ccat-inbox')ccat_select('attention','Review status',sanitize_key($_GET['attention']??'all'),['all'=>'All conversations','open'=>'Needs review','gaps'=>'Information gaps','resolved'=>'Reviewed','ignored'=>'Ignored','corrected'=>'Correction added']);
     if ($q!==null) ccat_input('q','Search messages and replies',$q,'search','placeholder="Any word or phrase"');
     foreach (['from'=>'From','to'=>'Through'] as $k=>$label) ccat_input($k,$label,$dates[$k]?$dates[$k]->format('Y-m-d'):'','date');
     if ($scope) ccat_select('scope','Include',$scope,['all'=>'All sessions','public'=>'Public only','preview'=>'Preview only']);
@@ -123,12 +127,16 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     $bounds=[gmdate('Y-m-d H:i:s',$from),gmdate('Y-m-d H:i:s',$to)];
     $extra=($logs?',t.answer':'').(get_option('ccat_metric_schema')==='4'?',m.dialogue':",'' AS dialogue");
     if(get_option('ccat_reason_schema')==='1') $extra.=',m.reason';
+    if(get_option('ccat13_schema')==='1')$extra.=',m.attention'.($logs && !$client?',m.trace_data':'');
     $stop=array_flip(explode(' ','the and how what why who are can you your have has had with for does did where from there that about them when could would this please want need any get into which will more some our they not was were per one now let yes like should tell know thank thanks help hello much also may just really very those these their yours his she him her its out but all then than been being through here other'));
     $sessions=[];$cursor=0;
     do {
         $rows=$wpdb->get_results($wpdb->prepare("SELECT t.id,t.bot,t.session,t.created,t.question,m.gap,m.review $extra FROM $table t LEFT JOIN $a m ON t.id=m.turn_id WHERE t.created >= %s AND t.created < %s AND t.id>%d $scopeSql ORDER BY t.id LIMIT 500",$bounds[0],$bounds[1],$cursor));
         if ($client && $wpdb->last_error) throw new RuntimeException('Chat totals could not be loaded.');
+        if($logs && !$client)ccat285_load_controls($rows,false,true);
         foreach ($rows as $row) {
+            // A conversation decision supersedes any old gap status. Keep every occurrence in totals.
+            if($row->gap && !empty($row->attention))$row->review=match((int)$row->attention){1=>0,4=>2,default=>1};
             $cursor=(int)$row->id;
             $day=ccat_at(strtotime($row->created.' UTC'),'Y-m-d');
             $id=$row->bot.'|'.$row->session;
@@ -186,7 +194,7 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     arsort($stats['keywords']);$stats['keywords']=array_slice($stats['keywords'],0,15,true);
     uasort($stats['gaps'],function($a,$b){return $b['n']*$b['impact']<=>$a['n']*$a['impact'];});
     $links=$wpdb->get_results($wpdb->prepare("SELECT k.target,COUNT(*) AS hits FROM $clicks k JOIN $table t ON t.id=k.turn_id LEFT JOIN $a m ON t.id=m.turn_id WHERE k.created >= %s AND k.created < %s $scopeSql GROUP BY k.target ORDER BY hits DESC",$bounds));
-    $names=['quote'=>'Request a Quote','book_online'=>'Book online','book_phone'=>'Booking phone','book_form'=>'Booking form','call_team'=>'Call team','contact_team'=>'Contact team'];
+    $names=['quote'=>'Request a Quote','book_online'=>'Book online','book_phone'=>'Booking phone','book_form'=>'Booking form','call_team'=>'Call team','contact_team'=>'Contact team','customer_portal'=>'Customer Portal'];
     foreach ($links as $l) if (!ccat_sensitive($l->target,false)) $stats['clicks'][$names[$l->target]??$l->target]=(int)$l->hits;
     return $stats;
 }
@@ -209,7 +217,7 @@ function ccat_stats_page() {
     echo '<section class="cat-card"><h2>Clarifications</h2><p>Since 1.1.0 · Consecutive questions count as one clarification. A resolution is an answer or route after clarification in this period. This measures bot behavior, not visitor satisfaction.</p><div class="cat-kpis">';
     foreach (['asked'=>'Clarifications','resolved'=>'Answered after asking','escalated'=>'Escalated','unresolved'=>'Unresolved questions'] as $key=>$label) echo '<div class="cat-kpi">'.$label.'<b>'.number_format_i18n($s[$key]).'</b></div>';
     echo '</div></section>';
-    echo '<p><a class="button" href="'.esc_url(add_query_arg(['page'=>'ccat-gaps','scope'=>$scope,'from'=>$d['from']->format('Y-m-d'),'to'=>$d['to']->format('Y-m-d')],admin_url('admin.php'))).'">Review information gaps</a></p>';
+    ccat285_gap_stats($s,$d,$scope);
     echo '<div class="cat-halves">';
     ccat_keywords_panel($s);
     echo '<section class="cat-card"><h2>Links clicked</h2><ul class="cat-list">';

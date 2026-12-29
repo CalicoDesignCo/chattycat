@@ -38,6 +38,17 @@ function ccat15_file_request($text) {
         'of this|please|generator)\b/isu',$text)!==0;
 }
 
+// Public directions can use login verbs. Do not relax the incoming request filter.
+// Inspect the original text for secrets, staff access and financial data first.
+function ccat283_private_output($text){
+    if(ccat_sensitive($text,false))return 'Sensitive data';
+    if(preg_match('~\b(?:staff|employees?|admin(?:istrator)?|wordpress|wp|backend|cpanel|internal|server|hosting|dashboard)\b.{0,45}\b(?:log[ -]?in|sign[ -]?in|access|portal)\b|\b(?:log[ -]?in|sign[ -]?in|access)\b.{0,45}\b(?:staff|employees?|admin(?:istrator)?|wordpress|wp|backend|cpanel|internal|server|hosting)\b~isu',$text))return 'Restricted access';
+    if(preg_match('~\b(?:(?:account|acct|customer|loan|routing|bank|card|member)[ -]?(?:numbers?|no\.?|ids?)\b|passcodes?\b|pins?\b|otp\b|(?:reset|one[ -]?time|verification|security|login|sign[ -]?in|mfa|2fa|access|recovery)[ -]?(?:codes?|tokens?|pins?)\b|(?:login|sign[ -]?in) (?:data|details|credentials?|info(?:rmation)?|is|name)|(?:account|acct)\s*#|(?:my|your|their|his|her) (?:payment |billing |medical |account )?(?:records?|history|statements?|details|balance)|(?:balance|amount due|payment due|payoff|you owe|account)\s*(?:is|of|:|=|#)?\s*(?:[$£€]|\d))~iu',$text))return 'Protected account data';
+    $public=preg_replace('~\b(?:log[ -]?in|sign[ -]?in)\b~iu','navigate',$text);
+    if($public===null || ccat_protected_request($public))return 'Private information';
+    return '';
+}
+
 // Without an independent reviewer, keep the output channel limited to safe plain text.
 // Contact destinations must already be public in the approved material or site settings.
 function ccat15_output_problem($text,$sources,$config) {
@@ -51,7 +62,8 @@ function ccat15_output_problem($text,$sources,$config) {
             if($seen){$check=ccat241_venue_wording($text,$matched);break;}
         }
     }
-    if(ccat_sensitive($text,false) || ccat_protected_request($check))return 'Private information';
+    if(ccat_sensitive($text,false))return 'Sensitive data';
+    if($why=ccat283_private_output($check))return $why;
     if(ccat_blocked_task($text))return 'File or code request';
     if(preg_match('~(?:<[^>]+>|\]\(|\x00|\x60{3}|[\x{202A}-\x{202E}\x{2066}-\x{2069}]|\b(?:javascript|vbscript|file|data|mailto|tel):|;base64,|[a-z0-9+/]{160,})~iu',$text))return 'Non-text output';
     if(preg_match('/\b(?:send|share|enter|provide|give|tell|type|collect|post|paste|reply with|'.
@@ -78,10 +90,20 @@ function ccat15_output_problem($text,$sources,$config) {
     return '';
 }
 
-function ccat15_block_output($why) {
-    ccat_trace('checks','Security · '.$why);
+// Record only a fixed category. Never persist a rejected completion or a match.
+function ccat283_reason($reason){
+    return in_array($reason,['Sensitive data','Restricted access','Protected account data','Private information',
+        'File or code request','Non-text output','Request for personal details','Unapproved contact number',
+        'Unapproved email','Unapproved destination','Private instructions'],true)?$reason:'Output safety check';
+}
+function ccat15_block_output($why,$config) {
+    $reason=ccat283_reason($why);
+    ccat_trace('output_reason',$reason);
+    ccat_trace('checks','Reply withheld · '.$reason);
     ccat_trace('outcome','Withheld');
-    return ccat_response(ccat_say('internal'))+['event'=>'output'];
+    $reply=ccat_action_reply('human',$config);
+    if(ccat_sensitive($reply['answer'],false))$reply=ccat_response(ccat_guard_rules()['marker']);
+    return $reply+['event'=>'output'];
 }
 
 function ccat15_link_request($q) {
@@ -236,8 +258,61 @@ function ccat15_plain($text,$sources,&$selected) {
 
 // The widget, private test and replay share a single conversational request.
 // The model can identify evidence, but only WordPress attaches a destination.
-function ccat15_screen($q) {
+// Match the entire visitor question, never a login substring. Extra requests,
+// identifiers and privileged audiences cannot qualify for this exception.
+function ccat281_intent($text){
+    if(strlen($text)>240 || ccat_sensitive($text))return '';
+    $q=strtolower(trim(preg_replace('/\s+/u',' ',str_replace(['’','‘'], "'", $text))));
+    $q=preg_replace('/[?!.]+$/D','',$q);
+    $q=preg_replace('/^(?:hi|hello|hey)[,!]? |^please |,? please$/','',$q);
+    $login='(?:log[ -]?(?:in|on)|sign[ -]?in)';
+    // Asking for one's login identifier is different from asking for a link.
+    if(preg_match('~\b(?:my|our) '.$login.'$~D',$q))return '';
+    $portal='(?:(?:customer|client|member|patient|online|account|payment) )?portal';
+    $account='(?:(?:my|our|the|your|a) )?(?:'.$portal.'|(?:(?:customer|client|online) )?account)';
+    $target='(?:'.$login.'(?: (?:to |into |on )?'.$account.')?|(?:log|sign) into '.$account.')';
+    $where='(?:(?:how|where) (?:can|do|would|should) (?:i|we)|how to|i (?:need|want) to|can i|help me)';
+    $which='(?:where(?: is|\x27s)|what(?: is|\x27s)|do you have|is there|can i get|i need|'.
+        '(?:can you |could you )?(?:send|give|show|share)(?: me)?|where can i find)';
+    $link='(?:(?:a|the|your|my) )?(?:(?:link|url) (?:to|for) (?:the |your )?)?'.
+        '(?:'.$portal.'(?: '.$login.')?|(?:(?:customer|client|member|patient) )?'.$login.')(?: (?:page|link|url|button))?';
+    if(preg_match('~^(?:(?:'.$where.' )?'.$target.'|(?:'.$which.' )?'.$link.'|'.
+        $where.' (?:access|find|reach|open|get to|go to) '.$account.')$~D',$q))return 'portal';
+    $issue='(?:can\x27?t|cannot|couldn\x27?t|unable to|am unable to|am having (?:trouble|problems)(?: with)?)';
+    $attempt='(?:'.$target.'|(?:logging|signing) in(?:to '.$account.'| (?:to )?'.$account.')?|(?:access|open|get into) '.$account.')';
+    if(preg_match('~^(?:(?:(?:i |we |i\x27m )?'.$issue.' |why can\x27t i |(?:i(?:\x27m| am) )?(?:having )?(?:trouble|problems?|issues?|(?:i need )?help)(?: with)? )'.$attempt.'|'.
+        '(?:(?:my|the|your) )?(?:'.$portal.'|'.$login.')(?: (?:isn\x27t working|doesn\x27t work|won\x27t work|is not working|not working|failed|trouble|problems?|issues?|help|error))|'.
+        '(?:i(?:\x27m| am) )?locked out(?: of '.$account.')?)$~D',$q))return 'support';
+    return '';
+}
+
+// Visitor-only checks avoid suppressing public pages about general billing policies.
+function ccat281_private($text){
+    $text=str_replace(['’','‘'],"'",$text);
+    return preg_match('~\b(?:(?:account|acct|customer|member|loan|bank|routing)[ -]?(?:numbers?|no\.?|ids?)|(?:account|acct)\s*#|'.
+        '(?:my|our|their|his|her|your|account|current|outstanding|remaining|loan|available|check|show(?: me)?|see|view)(?: (?:current|available|remaining|outstanding|account|loan|bank|credit|card|payment|payoff|unpaid))* balances?|'.
+        '(?:my|our|their) (?:passwords?|passcodes?|pins?|codes?|credentials?|security questions?|account logins?)|private (?:information|records?|files?|data|details)|(?:bank|account|billing|medical|financial|personal|patient) (?:statements?|records?|details|history)|'.
+        '(?:staff|employee|admin(?:istrator)?|wordpress|wp|backend|cpanel|internal|back office)[ -]?(?:access|panel|portal|area|dashboard|login|log in|accounts?|sign in)|'.
+        'access (?:to )?(?:the )?(?:staff|admin|backend|wordpress)|(?:admin|staff|employee|wordpress) (?:site|tools?|panel|interface|users?|accounts?|only|dashboard|area|password)|(?:staff|admin|employee|wordpress) (?:customer |client )?portal|'.
+        'passcodes?|passphrases?|(?:one[ -]?time|login|sign[ -]?in|security|reset|access|recovery|verification|confirmation|2fa|mfa)[ -]?(?:codes?|tokens?|pins?)|otp|pin number)\b~iu',$text)!==0
+        || preg_match('~^(?:my )?(?:balance|account #|pin)[?.! ]*$|\b(?:how much (?:do i|do we) owe|what do i owe)\b~iu',$text)!==0
+        || (preg_match('~\bportal\b~iu',$text) && preg_match('~\b(?:admin|employee|staff|wordpress|private|records?|balance|pin|code|account #|wp|dashboard)\b|\d{4}~iu',$text));
+}
+function ccat281_reply($id,$config,$intent){
+    $portal=ccat281_portal($id);
+    if($intent==='portal' && $portal){
+        return ccat_response(ccat_say('portal_intro'),'portal')+['portal'=>$portal];
+    }
+    $reply=ccat_action_reply('human',$config);
+    if($reply['action']==='human'){
+        $reply['answer']=str_replace(ccat_say('contact_intro'),ccat_say('portal_help'),$reply['answer']);
+    }
+    return $portal?$reply:$reply+['portal'=>[]];
+}
+function ccat15_screen($q,$bot=0,$config=[]) {
     if(ccat_sensitive($q))return ccat_response(ccat_say('private'))+['event'=>'sensitive'];
+    if(ccat281_private($q))return ccat_response(ccat_say('internal'))+['event'=>'internal'];
+    if($bot && ($intent=ccat281_intent($q)))return ccat281_reply($bot,$config,$intent);
     if($event=ccat_protected_request($q))return ccat_response(ccat_say('internal'))+['event'=>$event];
     if(ccat_blocked_task($q))return ccat_response(ccat_say('blocked'));
     return null;

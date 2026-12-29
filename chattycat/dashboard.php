@@ -1,21 +1,58 @@
 <?php
 defined('ABSPATH') || exit;
+function ccat284_labels($config){
+    $defaults=ccat_copy_defaults();
+    $old=[];
+    foreach(array_diff_key($defaults,ccat284_labels_active()) as $key=>$unused){
+        $old['words['.$key.']']=$config['words'][$key]??'';
+    }
+    ?>
+    <section class="cat-card ccat-labels" data-legacy-words="<?php echo esc_attr(wp_json_encode($old)); ?>">
+      <h2>Labels and translations</h2>
+      <p>Customize the text visitors see or hear. Clear a field to restore its English default. These labels don’t change which requests the AI answers or how security checks work.</p>
+      <p>Edit form fields in Gravity Forms or Elementor. The opening greeting has its own setting.</p>
+      <?php foreach(ccat284_label_groups() as $group=>$items): ?>
+        <details<?php if(isset($items['launch']))echo ' open'; ?>>
+          <summary><?php echo esc_html($group); ?> <span class="cat-tag"><?php echo count($items); ?></span></summary>
+          <div class="cat-grid">
+          <?php foreach($items as $key=>[$label,$hint]):
+              $default=$defaults[$key];
+              $value=$config['words'][$key]??'';
+              $id=$key==='launch'?'cat-launch-label':'cat-label-'.$key;
+              $attrs='id="'.esc_attr($id).'" name="words['.esc_attr($key).']" placeholder="'.esc_attr($default).'" aria-describedby="'.esc_attr($id).'-hint"';
+              ?>
+              <div class="cat-input">
+                <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($label); ?></label>
+                <?php if(strlen($default)>45): ?>
+                  <textarea rows="3" <?php echo $attrs; ?>><?php echo esc_textarea($value); ?></textarea>
+                <?php else: ?>
+                  <input type="text" <?php echo $attrs; ?> value="<?php echo esc_attr($value); ?>">
+                <?php endif; ?>
+                <small id="<?php echo esc_attr($id); ?>-hint"><strong>When this appears</strong> <?php echo esc_html($hint); ?></small>
+              </div>
+          <?php endforeach; ?>
+          </div>
+        </details>
+      <?php endforeach; ?>
+    </section>
+    <?php
+}
 function ccat_verify_admin() {
     if (!current_user_can('manage_options')) wp_send_json_error('Administrator access required.',403);
     check_ajax_referer('ccat_panel','nonce');
 }
 add_action('admin_enqueue_scripts',function(){
     $page=$_GET['page']??'';
-    if (!in_array($page,['chattycat','ccat-knowledge','ccat-gaps','ccat-stats','ccat-inbox','ccat-security','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
+    if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-inbox','ccat-security','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
     if ($page==='chattycat' && ($_GET['section']??'')!=='advanced') {
         wp_enqueue_media();
-        wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+        wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions',true);
     }
-    wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION);
+    wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions');
     if(in_array($page,['ccat-testing','ccat-limits'],true)) wp_enqueue_script('ccat-workbench',plugins_url('workbench.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
-    wp_enqueue_script('ccat-studio',plugins_url('studio.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    wp_enqueue_script('ccat-studio',plugins_url('studio.js',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions',true);
     if($page==='chattycat' && ($_GET['section']??'')==='advanced')wp_enqueue_script('ccat-summary',plugins_url('summary.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
-    wp_enqueue_script('ccat-admin',plugins_url('admin.js',__FILE__),[],CCAT_PLUGIN_VERSION,true);
+    wp_enqueue_script('ccat-admin',plugins_url('admin.js',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions',true);
 });
 function ccat_head($title,$page) {
     if (!current_user_can('manage_options')) wp_die('Administrator access required.');
@@ -23,7 +60,7 @@ function ccat_head($title,$page) {
     $status=$c['preview']?'Private preview':($c['enabled']?'Public chat':'Chat off');
     echo '<div class="wrap cat-dash" data-nonce="'.esc_attr(wp_create_nonce('ccat_panel')).'"><div class="cat-mast"><div class="cat-brand"><span class="dashicons dashicons-format-chat"></span> ChattyCat</div><span class="cat-state">'.esc_html($status).'</span></div>';
     echo '<h1>'.esc_html($title).'</h1><nav class="cat-nav" aria-label="ChattyCat">';
-    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-corrections'=>'Custom Corrections','ccat-testing'=>'Testing','ccat-limits'=>'Performance & Limits','ccat-inbox'=>'Conversations','ccat-gaps'=>'Information Gaps','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
+    foreach (['chattycat'=>'Settings','ccat-knowledge'=>'Knowledge Base','ccat-corrections'=>'Custom Corrections','ccat-testing'=>'Testing','ccat-limits'=>'Performance & Limits','ccat-inbox'=>'Conversations','ccat-stats'=>'Stats','ccat-security'=>'Security'] as $slug=>$label)
         echo '<a '.($slug===$page?'aria-current="page"':'').' href="'.esc_url(admin_url('admin.php?page='.$slug)).'">'.$label.'</a>';
     echo '</nav>';
     if(!empty($_GET['cleared']))echo '<div class="notice notice-success inline"><p>Operation completed for this site.</p></div>';
@@ -236,17 +273,9 @@ function ccat_settings_page() {
     <label>One question per line, or a short label followed by | and the full question
     <textarea name="starters" rows="5" placeholder="Airport pickup | Which airports do you serve?&#10;How can I request a quote?"><?php echo esc_textarea($c['starters']); ?></textarea></label>
     <p>Adjust the button colors, type and corners in Design.</p></section>
-    <section class="cat-card"><h2>Labels and translations</h2><p>Replace any default text. Clear a field to restore the English default. Edit native form fields in Gravity Forms or Elementor.</p><div class="cat-grid"><?php
-    ccat_input('words[launch]','Chat now (launcher text)',$c['words']['launch']??'','text','id="cat-launch-label" placeholder="Chat now"');
-    foreach (ccat_copy_defaults() as $k=>$default) {
-        if ($k==='launch') continue;
-        $label=ucfirst(str_replace('_',' ',$k));
-        if (strlen($default)>45) echo '<label>'.esc_html($label).'<textarea rows="3" name="words['.$k.']" placeholder="'.esc_attr($default).'">'.esc_textarea($c['words'][$k]??'').'</textarea></label>';
-        else ccat_input('words['.$k.']',$label,$c['words'][$k]??'','text','placeholder="'.esc_attr($default).'"');
-    }
-    ?></div></section></div>
+    <?php ccat284_labels($c); ?></div>
     <div data-panel="email" hidden><section class="cat-card"><h2>Quality review</h2>
-    <p>Scheduled reports include daily activity, replies, information gaps, suggested fixes, clicks and keywords. Instant mode sends each transcript after five idle minutes. Manual only saves the recipient list for on-demand reports. Preview chats are excluded.</p>
+    <p>Scheduled reports include daily activity, replies, information gaps, suggested fixes, clicks and keywords. Instant mode sends each transcript after five idle minutes. Manual only saves the recipient list for on-demand reports. Transcripts include buttons shown and clicks recorded by send time. Later activity appears in Conversations. Preview chats are excluded.</p>
     <div class="cat-grid"><?php
     ccat_input('inbox','QA recipient (blank disables delivery)',$c['inbox'],'email');
     ccat_input('sender','From email (optional)',$c['sender'],'email');
@@ -273,14 +302,15 @@ function ccat_settings_page() {
     ccat_input('keep_count','Maximum conversations to keep',$c['keep_count'],'number','min="0" max="1000000"');
     ?></div></section></div>
     <div data-panel="templates" hidden><section class="cat-card"><h2>Setup templates</h2>
-    <p>Transfer design, labels, common questions, model, greeting, form type and instructions. Review client details before sharing. Site credentials, recipients, avatar, page URLs, retention and form IDs stay local.</p>
-    <label><input type="checkbox" id="ccat-include-rules"> Include business restrictions in export</label>
+    <p>Transfer design, labels, common questions, model, greeting and form type. Review client details before sharing. Site credentials, recipients, avatar, page URLs, retention and form IDs stay local.</p>
+    <label><input type="checkbox" id="ccat-include-rules"> Include personality and special instructions in export</label>
     <label><input type="checkbox" id="ccat-include-faq"> Include approved FAQs in export</label>
     <p><button type="button" class="button" id="ccat-export">Export template</button></p>
     <label>Upload template <input type="file" accept=".json,application/json" id="ccat-import"></label>
     <p id="ccat-result" role="status"></p>
     <input type="hidden" name="imported" value="0"><div id="cat-import-review" hidden>
-    <label>Imported instructions<textarea name="ccat_instructions" rows="4"><?php echo esc_textarea(get_post_meta($id,'_ccat_instructions',true)); ?></textarea></label>
+    <label>Personality after import<textarea name="personality" rows="3"><?php echo esc_textarea($c['personality']??''); ?></textarea></label>
+    <label>Special Instructions For Bot after import<textarea name="ccat_instructions" data-old-rules="<?php echo esc_attr($c['restrictions']??''); ?>" rows="5"><?php echo esc_textarea(ccat284_profile($id)['special']); ?></textarea></label>
     <label>FAQs after import<textarea name="faq" rows="5"><?php echo esc_textarea(get_post_field('post_content',$id,'raw')); ?></textarea></label></div></section></div>
     <div class="cat-actions"><button type="submit" class="button button-primary">Save ChattyCat settings</button><span>Applies to this website only</span></div>
     </form><?php ccat16_warning('reset'); ?></div><?php

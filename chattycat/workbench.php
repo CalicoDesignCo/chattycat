@@ -66,7 +66,9 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     $direct=$override===null;
     $q=sanitize_textarea_field($input['q']??'');$prior=sanitize_text_field($input['previous']??'');$answer=sanitize_textarea_field($input['answer']??'');
     if(!$q || strlen($q)>2000 || strlen($prior.$answer)>2200) return new WP_Error('size','Use a short test question.');
-    foreach([$q,$prior,$answer] as $text) if(ccat_sensitive($text) || ccat_protected_request($text)) return new WP_Error('privacy','Private or protected information cannot be tested here.');
+    // The current preview turn receives the same local refusal as the public
+    // widget. Never pass protected test context or correction drafts to AI.
+    foreach($direct && $front?[$prior,$answer]:[$q,$prior,$answer] as $text) if(ccat_sensitive($text) || ccat281_private($text) || (ccat_protected_request($text) && !($direct && ccat281_intent($text)))) return new WP_Error('privacy','Private or protected information cannot be tested here.');
     $history=$prior?[(object)['question'=>$prior,'answer'=>$answer,'gap'=>'','dialogue'=>str_ends_with($answer,'?')?'ask':'answered']]:[];
     if($thread!==null)$history=$thread;
     $history=ccat18_history($history,$q);
@@ -78,7 +80,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     unset($GLOBALS['ccat_lab_context'],$GLOBALS['ccat_lab_draft'],$GLOBALS['ccat_lab_rank'],$GLOBALS['ccat_lab_pages']);
     if($direct) {
         ccat_trace('mode',ccat15_mode_name($c));
-        $local=ccat15_screen($q);
+        $local=ccat15_screen($q,$bot,$c);
     }else{
         $local=ccat_local_reply($q,$c);
         $plan=ccat_dialogue_plan($q,ccat_locations($c['locations'])?:[],$history,$current);
@@ -87,7 +89,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     if($local && $override!==null) return new WP_Error('route','Local action or clarification. Test the resolved factual question instead.');
     $res=['Standard response'=>''];
     if($local) {
-        $routes=ccat_action_routes($c);
+        $routes=ccat281_widget_routes($bot,$c,null,$front);
         $res['Route']='Handled locally. No model request.';
         foreach($routes[$local['action']]??[] as $action=>$route) $res['Route'].="\n".$action.' '.($route['href']?:'Contact form');
         $reply=$local;
@@ -133,7 +135,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     if($reply['answer']!=='') $res['Standard response']=ccat_mask($reply['answer'],false);
     $res+=ccat_preview_trace($start,$c,$reply['event']??'',$reply);
     if($front) {
-        $GLOBALS['ccat13_reply']=['answer'=>$reply['answer'],'choices'=>$reply['choices']??[],'action'=>$reply['action']??'','titles'=>ccat280_titles($bot,$reply['answer']),'gap'=>$reply['gap']??'','dialogue'=>$reply['dialogue']??'answered'];
+        $GLOBALS['ccat13_reply']=['answer'=>$reply['answer'],'choices'=>$reply['choices']??[],'action'=>$reply['action']??'','titles'=>ccat280_titles($bot,$reply['answer']),'gap'=>$reply['gap']??'','dialogue'=>$reply['dialogue']??'answered']+array_intersect_key($reply,['portal'=>true]);
     }
     return array_filter($res,'strlen');
 }

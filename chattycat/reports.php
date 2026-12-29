@@ -25,11 +25,30 @@ function ccat_mail_clean($text) {
     // Do not display tracking redirects already present in copied text.
     return preg_replace('~\b(?:https?://)?(?:[a-z0-9-]+\.)*sendgrid\.(?:net|com|me|info)/[^\s<>"\x27]+~i','[tracking link omitted]',(string)$text);
 }
+// Only the original labels go into the transcript. Never include receipt IDs,
+// destinations, trace details or tracking links in the activity rows.
+function ccat285_mail_controls($turn,$html=false){
+    $lines=[];
+    foreach($turn->qa_controls??[] as $title=>$labels){
+        $safe=[];
+        foreach($labels as $label){
+            $label=ccat_mail_clean(sanitize_text_field($label));
+            $label=trim(preg_replace('~(?:https?://|www\.)\S+~iu','[link]',$label));
+            if($label!=='')$safe[$label]=true;
+        }
+        if(!$safe)continue;
+        $text=implode(' · ',array_keys($safe));
+        $ink=$title==='Clicked'?'#00685f':'#435c6e';
+        $lines[]=$html?'<div style="margin-top:7px;font:13px/19px Arial,Helvetica,sans-serif;color:'.$ink.'"><strong>'.esc_html($title).'</strong> · '.esc_html($text).'</div>':$title.' · '.$text;
+    }
+    return implode("\n",$lines);
+}
 function ccat_transcript($bot,$session,$turns) {
     $lines = ['Website: '.ccat_mail_domain($bot),'Full Conversation Transcript:'];
     foreach ($turns as $turn) {
         $lines[] = $turn->created.' UTC User: '.ccat_mail_clean(ccat_mask($turn->question));
         $lines[] = $turn->created.' UTC Chatbot: '.ccat_mail_clean(ccat_mask($turn->answer,false));
+        if($actions=ccat285_mail_controls($turn))$lines[]=$actions;
     }
     $lines[] = 'Session ID: '.$session;
     $lines[] = 'Conversation End Time: '.str_replace(' ','T',end($turns)->created).'Z';
@@ -75,6 +94,7 @@ function ccat_email_thread($bot,$session,$turns) {
             $ink=$visitor?'#523800':'#28424f';
             $who=$visitor?'User':'Chatbot';
             $body=ccat_email_message($visitor?$turn->question:$turn->answer,$visitor,$origin);
+            if(!$visitor)$body.=ccat285_mail_controls($turn,true);
             $out.='<tr><td bgcolor="'.$color.'" style="background-color:'.$color.';border-left:4px solid '.$accent.';border-radius:6px;padding:13px 16px;color:'.$ink.';font:16px/24px Arial,Helvetica,sans-serif;word-wrap:break-word;overflow-wrap:anywhere">'
                 .'<div style="font-size:13px;line-height:20px;padding-bottom:5px"><strong>'.$who.'</strong> &nbsp;·&nbsp; '.esc_html($turn->created).' UTC</div>'
                 .$body.'</td></tr>'."\n"
@@ -109,11 +129,18 @@ function ccat_deliver_transcripts() {
         ));
         foreach ($groups as $group) {
             if (ccat_recipient_id()!==$recipient) break;
+            $fields=$join=$public='';
+            if(get_option('ccat13_schema')==='1'){
+                $fields=',m.trace_data';
+                $join=' LEFT JOIN '.ccat_activity().' m ON m.turn_id=t.id';
+                $public=' AND COALESCE(m.preview,0)=0';
+            }
             $turns = $wpdb->get_results($wpdb->prepare(
-                "SELECT * FROM $table WHERE bot=%d AND session=%s AND recipient=%s AND mailed IN (0,1) AND id<=%d ORDER BY id",
+                "SELECT t.* $fields FROM $table t $join WHERE t.bot=%d AND t.session=%s AND t.recipient=%s AND t.mailed IN (0,1) AND t.id<=%d $public ORDER BY t.id",
                 $group->bot,$group->session,$recipient,$group->until_id
             ));
             if (!$turns) continue;
+            ccat285_load_controls($turns,false,true);
             $subject = 'New Chat - '.wp_parse_url(home_url('/'),PHP_URL_HOST);
             $body=ccat_email_frame(ccat_email_thread($group->bot,$group->session,$turns));
             $accepted = wp_mail($address,$subject,$body,ccat_mail_headers($c,true));

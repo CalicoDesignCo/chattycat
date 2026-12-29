@@ -1,21 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
-add_action('admin_menu',function(){
-    add_submenu_page('chattycat','Information Gaps','Information Gaps','manage_options','ccat-gaps','ccat16_gaps');
-});
-function ccat16_gaps(){
-    ccat_head('Information Gaps','ccat-gaps');
-    $d=ccat_dates();$scope=in_array($_GET['scope']??'',['public','preview'],true)?$_GET['scope']:'all';
-    ccat_filters('ccat-gaps',$d,null,$scope);
-    if($d['from']>$d['to'] || $d['from']->diff($d['to'])->days>365){echo '<p>Choose a range up to 366 days.</p></div>';return;}
-    $s=ccat_summary($d['from']->getTimestamp(),$d['to']->modify('+1 day')->getTimestamp(),$scope);
-    ccat_gap_panel($s['gaps'],$d,$scope);
-    ccat16_warning('gaps');
-    echo '</div>';
-}
 function ccat16_count($action){
     global $wpdb;
-    if($action==='gaps')return (int)$wpdb->get_var('SELECT COUNT(*) FROM '.ccat_activity()." WHERE gap<>''");
     $table=$action==='tests'?ccat16_trials():ccat_table();
     return (int)$wpdb->get_var("SELECT COUNT(*) FROM (SELECT bot,session FROM $table GROUP BY bot,session) AS sessions");
 }
@@ -25,7 +11,6 @@ function ccat16_warning($action){
         'reset'=>['Reset ChattyCat','Erase the saved API key, settings, knowledge, conversations, private tests, gaps, corrections, reporting data and scheduled work for this site. WordPress content and external documents stay intact. Chat and publishing will be off.'],
         'chats'=>['Delete all conversations',"Delete all $count conversations on this site across all pages and filters, including admin previews, related gaps, activity and pending transcript delivery. Private tests, corrections and settings stay intact."],
         'tests'=>['Delete all private tests',"Delete all $count test conversations across all filters. Visitor conversations and corrections stay intact."],
-        'gaps'=>['Delete all gaps',"Clear $count gap occurrences across all dates, including completed and hidden items. Conversations and corrections stay intact."]
     ];
     [$label,$warning]=$labels[$action];
     if(!$count && $action!=='reset')return;
@@ -48,10 +33,6 @@ function ccat16_sql($sql){
 function ccat16_clear($action){
     global $wpdb;
     if(!current_user_can('manage_options'))return false;
-    if($action==='gaps'){
-        ccat16_sql('UPDATE '.ccat_activity()." SET gap='', review=0 WHERE gap<>''");
-        return true;
-    }
     $tables=match($action){
         'chats'=>[ccat_clicks(),ccat_activity(),ccat_receipts(),ccat_table()],
         'tests'=>[ccat16_trials()],
@@ -93,7 +74,7 @@ function ccat16_clear($action){
 add_action('admin_post_ccat16_manage',function(){
     if(!current_user_can('manage_options'))wp_die('Administrator access required.');
     $op=sanitize_key($_POST['operation']??'');$count=absint($_POST['count']??0);
-    $pages=['reset'=>'chattycat','chats'=>'ccat-inbox','tests'=>'ccat-inbox&view=test','gaps'=>'ccat-gaps'];
+    $pages=['reset'=>'chattycat','chats'=>'ccat-inbox','tests'=>'ccat-inbox&view=test'];
     if(!isset($pages[$op]) || ($_POST['confirm']??'')!=='1')wp_die('Confirmation required.');
     check_admin_referer('ccat16_'.$op.'_'.$count);
     if(ccat16_count($op)!==$count)wp_die('The records changed. Reload and confirm the new count.');
@@ -101,10 +82,10 @@ add_action('admin_post_ccat16_manage',function(){
     if(!$ok)wp_die('The operation could not be completed. Check database access.');
     wp_safe_redirect(admin_url('admin.php?page='.$pages[$op].'&cleared=1'));exit;
 });
-function ccat16_pager($url,$p,$total){
-    $pages=max(1,(int)ceil($total/20));
-    echo '<nav class="cc16-pages" aria-label="Conversation pages"><strong>'.(int)$total.' conversations · Page '.$p.' of '.$pages.'</strong>';
-    $link=static function($i,$title)use($url){echo '<a class="button" href="'.esc_url(add_query_arg('paged',$i,$url)).'">'.esc_html($title).'</a>';};
+function ccat16_pager($url,$p,$total,$limit=20,$param='paged'){
+    $pages=max(1,(int)ceil($total/$limit));
+    echo '<nav class="cc16-pages" aria-label="'.($param==='review_page'?'Review pages':'Conversation pages').'"><strong>'.(int)$total.($total===1?' conversation':' conversations').' · Page '.$p.' of '.$pages.'</strong>';
+    $link=static function($i,$title)use($url,$param){echo '<a class="button" href="'.esc_url(add_query_arg($param,$i,$url)).'">'.esc_html($title).'</a>';};
     if($p>1)$link($p-1,'Previous');
     $last=0;
     for($i=1;$i<=$pages;$i++){

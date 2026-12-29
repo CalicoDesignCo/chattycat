@@ -1,5 +1,5 @@
 <?php defined('ABSPATH') || exit;
-$words=ccat_words($config);
+$words=ccat284_widget_words($config);
 $position=ccat_design($config)['position'];
 $hide=!empty($config['hide_bubble']) && did_action('elementor/loaded');
 $l=static function($key)use($words){return esc_html($words[$key]);};
