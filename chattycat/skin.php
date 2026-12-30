@@ -1,5 +1,11 @@
 <?php
 defined('ABSPATH') || exit;
+// One graphic for the floating button and the live Design previews.
+function ccat_launcher_icon(){
+    ?><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M8 16a10 10 0 1 1 19 2l2 6-6-2a10 10 0 0 1-6 1"/>
+        <path d="M4 24a7 7 0 1 1 4 4l-6 1z"/></svg><?php
+}
 function ccat_skin($c) {
     $design=ccat_design($c);
     $css='--ccat-accent:'.(sanitize_hex_color($c['color'])?:'#f95608').';';

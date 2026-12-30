@@ -32,6 +32,36 @@
     const teaser = find('.ccat-teaser');
     const panel = find('#ccat-panel');
     const toggle = action('toggle');
+    const effect = toggle.dataset.effect;
+    const period = Math.max(5, Math.min(300, Number(toggle.dataset.interval) || 5)) * 1000;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let repeatTimer, finishTimer;
+    function stopEffect(){
+        clearTimeout(repeatTimer);
+        clearTimeout(finishTimer);
+        delete toggle.dataset.ccMotion;
+    }
+    function canAnimate(){
+        return !state.open && !root.hidden && !toggle.hidden && !document.hidden && !reduced?.matches;
+    }
+    function playEffect(){
+        if(!canAnimate())return;
+        if(!toggle.matches(':hover, :focus-visible')){
+            toggle.dataset.ccMotion=effect;
+            finishTimer=setTimeout(()=>{delete toggle.dataset.ccMotion},1600);
+        }
+        repeatTimer=setTimeout(playEffect,period);
+    }
+    function scheduleEffect(){
+        stopEffect();
+        if(canAnimate())repeatTimer=setTimeout(playEffect,period);
+    }
+    const animated=effect && effect!=='off' && !toggle.hidden;
+    if(animated){
+        document.addEventListener('visibilitychange',scheduleEffect);
+        reduced?.addEventListener?.('change',scheduleEffect);
+        window.addEventListener('pagehide',stopEffect);
+    }
     const contact = find('.ccat-contact-link');
     const words = JSON.parse(root.dataset.words||'{}');
     const startup = find('.ccat-startup');
@@ -124,6 +154,7 @@
         if (test)state.view='chat';
         if (state.view === 'human' && !find('[data-view=human]')) state.view = 'choices';
         root.hidden = false;
+        if(animated)scheduleEffect();
         showPanel(animate);
         for(const button of document.querySelectorAll(triggers)) button.setAttribute('aria-expanded',String(state.open));
         if (state.dismissed || state.open) teaser.hidden = true;

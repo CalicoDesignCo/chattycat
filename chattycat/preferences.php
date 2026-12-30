@@ -207,8 +207,15 @@ function ccat_positions(){
     return ['bottom-right'=>'Bottom right','bottom-left'=>'Bottom left','bottom-center'=>'Bottom center',
         'top-right'=>'Top right','top-left'=>'Top left','top-center'=>'Top center'];
 }
+function ccat_launcher_effects(){
+    return ['off'=>'Off','bounce'=>'Bounce','wiggle'=>'Wiggle','spin'=>'360° spin','hello'=>'Say “Hi!”','pulse'=>'Pulse ring','shine'=>'Passing shine'];
+}
 function ccat_dimensions() {
     return [
+        'launch_icon_desktop'=>['Desktop icon diameter',58,96,44],
+        'launch_icon_mobile'=>['Mobile icon diameter',58,96,44],
+        'launch_text_desktop'=>['Desktop text button height',50,96,44],
+        'launch_text_mobile'=>['Mobile text button height',50,96,44],
         'edge_x'=>['Side margin',20,500],
         'edge_y'=>['Top or bottom margin',18,500],
         'dot_size'=>['Dot diameter',8,24,3],
@@ -232,6 +239,8 @@ function ccat_design($cfg) {
     $defaults=array_merge(...array_values(ccat_colors()));
     $defaults['form_button']=$defaults['cta_bg']=$cfg['color']??'#141414';
     $defaults['position']='bottom-right';
+    $defaults['launch_effect']='bounce';
+    $defaults['launch_interval']=5;
     foreach (['header','body','form','handoff'] as $area) $defaults+=[$area.'_font'=>'inherit',$area.'_custom'=>'',$area.'_size'=>13,$area.'_weight'=>$area==='header'?600:400];
     $defaults['handoff_weight']=600;
     $defaults['form_button_border']=$cfg['design']['form_button']??$defaults['form_button'];
@@ -283,6 +292,14 @@ function ccat_save_more(&$c,$d,$prior) {
         if ($k==='position') {
             if(!is_string($v) || !isset(ccat_positions()[$v]))return new WP_Error('position','Choose a valid chat position.');
             $design[$k]=$v;
+        }
+        elseif ($k==='launch_effect'){
+            if(!is_string($v) || !isset(ccat_launcher_effects()[$v]))return new WP_Error('launch_effect','Choose a listed launcher animation.');
+            $design[$k]=$v;
+        }
+        elseif ($k==='launch_interval'){
+            if(!is_scalar($v) || !ctype_digit((string)$v) || (int)$v<5 || (int)$v>300)return new WP_Error('launch_interval','Choose a whole number from 5 to 300 seconds for the launcher animation.');
+            $design[$k]=(int)$v;
         }
         elseif (str_ends_with($k,'_font')) $design[$k]=isset(ccat_fonts()[$v])?$v:'inherit';
         elseif (isset($dimensions[$k])) {

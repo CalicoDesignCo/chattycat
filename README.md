@@ -124,6 +124,10 @@ When a visitor opens the assistant, short messages rotate while the chat loads. 
 
 Use Settings → Design to choose the top or bottom edge and left, center or right alignment. Centered positions ignore the side margin. Set the dot size and active and inactive colors, then preview the contact button typography, colors, border, padding and radius. The waiting text remains available to screen readers. A missing answer can offer the existing human contact route without opening a form automatically.
 
+Under **Settings → Design → Launcher**, choose Small, Default or Large or enter a size from 44 to 96 px. Set desktop and mobile separately. Mobile applies up to 767 px wide. The icon defaults to 58 px. The text button starts at 50 px high and expands for long labels. The two modes retain separate sizes. The default icon stays round as it scales. Other corner radius values remain in pixels.
+
+**Closed button animation** defaults to Bounce. Choose Off for a still button. Choose Bounce, Wiggle, 360° spin, Say “Hi!”, Pulse ring or Passing shine and preview the effect on both samples. The default interval is 5 seconds. Saved animation and interval settings survive upgrades. The first effect waits for the chosen interval, from 5 to 300 seconds. Opening the chat cancels motion. After closing the chat the interval starts again. The hidden launcher, a hidden tab and reduced motion suppress animation. The floating button settings leave Elementor controls unchanged.
+
 In Elementor, drop **ChattyCat Button** into a page or shared template. Set the text, icon, responsive sizing, spacing, typography, border, shadow and interaction colors. All buttons open the same chat. After testing, you can hide the default bubble and timed greeting under Settings. Place a button on each page where visitors should be able to start a chat. The standard bubble stays available when Elementor is inactive.
 
 ## Updates and recovery
@@ -138,6 +142,8 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.8.9** sets the initial closed-button animation to Bounce with a five-second delay and repeat interval.
+- **2.8.8** adds desktop and mobile launcher sizes, live previews and six optional animations for the closed button.
 - **2.8.7** adds seven link types, a destination filter and type-aware link selection in replies.
 - **2.8.6** adds administrator-only links from QA transcripts to the exact reply and its editable instruction.
 - **2.8.5** consolidates gap review in Conversations, preserves trends in Stats and adds recorded control activity to QA transcripts.

@@ -244,6 +244,34 @@ if(form){
   if(el.name?.startsWith('design['))sample(el.name.startsWith('design[form_')?'form':'chat');
  });
  const val=el=>el.hasAttribute('data-hex')?el.previousElementSibling.value:el.value;
+ const motionPreview=one('#cc288-play');
+ const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+ const modeGroups=many('.cc288-sizes');
+ let previewTimer;
+ function stopMotion(){
+  clearTimeout(previewTimer);
+  for(const el of many('.cc288-demo [data-cc-motion]'))delete el.dataset.ccMotion;
+ }
+ function playMotion(){
+  stopMotion();
+  if(motionPreview.disabled)return;
+  const group=one('.cc288-sizes:not([hidden])');
+  void group.offsetWidth;
+  for(const el of many('.cat-mock-launch',group))el.dataset.ccMotion=input('design[launch_effect]').value;
+  previewTimer=setTimeout(stopMotion,1600);
+ }
+ motionPreview.onclick=playMotion;
+ for(const b of many('[data-launch-px]'))b.onclick=()=>{
+  const field=one('input',b.closest('.cc288-controls'));
+  field.value=b.dataset.launchPx;
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ for(const el of many('.cc288-controls input'))el.addEventListener('invalid',()=>{
+  input('text_launcher').checked=el.closest('.cc288-sizes').dataset.launchMode==='text';
+  preview();
+ });
+ reducedMotion?.addEventListener?.('change',()=>{stopMotion();preview()});
+ form.addEventListener('change',e=>{if(e.target===input('design[launch_effect]')){preview();playMotion()}});
  function preview(){
   const d=k=>val(input('design['+k+']'));
   const word=k=>input('words['+k+']').value||input('words['+k+']').placeholder;
@@ -274,10 +302,27 @@ if(form){
   one('.cat-mock-submit').style.border=d('form_button_width')+'px solid '+d('form_button_border');
   one('.cat-mock-field').style.border='1px solid '+d('border');
   for(const el of many('.cat-mock-input'))Object.assign(el.style,{backgroundColor:d('form_field'),color:d('form_placeholder'),border:'1px solid '+d('form_border'),borderRadius:d('form_field_radius')+'px'});
-  const launch=one('.cat-mock-launch');
-  launch.hidden=input('hide_bubble').checked||!input('text_launcher').checked;
-  launch.textContent=word('launch');
-  Object.assign(launch.style,{backgroundColor:val(input('color')),color:d('bubble'),fontFamily:font('body'),fontSize:d('body_size')+'px',borderRadius:d('launcher_radius')+'px'});
+  const isText=input('text_launcher').checked;
+  const effect=d('launch_effect');
+  motionPreview.disabled=effect==='off'||!!reducedMotion?.matches;
+  one('#cc288-motion-note').textContent=reducedMotion?.matches?'Reduced motion is on.':input('hide_bubble').checked?'The floating button is set to hidden.':'';
+  if(motionPreview.disabled)stopMotion();
+  for(const group of modeGroups){
+   group.hidden=(group.dataset.launchMode==='text')!==isText;
+   if(group.hidden)continue;
+   for(const row of many('.cc288-size',group)){
+    const el=one('input',row),btn=one('.cat-mock-launch',row);
+    const size=Math.min(+el.max,Math.max(+el.min,Number(el.value)));
+    for(const b of many('[data-launch-px]',row))b.setAttribute('aria-pressed',String(b.dataset.launchPx===el.value));
+    for(const [key,value] of Object.entries({'--cc-launch':size+'px','--ccat-accent':val(input('color')),'--cc-bubble':d('bubble'),'--cc-icon-radius':d('icon_radius')+'px','--cc-launcher-radius':d('launcher_radius')+'px'}))btn.style.setProperty(key,value);
+    btn.toggleAttribute('data-round',!isText && Number(d('icon_radius'))===29);
+    if(isText){
+     if(!btn.firstElementChild)btn.append(document.createElement('span'));
+     btn.firstElementChild.textContent=word('launch');
+     btn.style.fontFamily=font('body');btn.style.fontSize=d('body_size')+'px';
+    }
+   }
+  }
   const area=one('#cat-starter-preview');
   const labels=input('starters').value.split(/\r?\n/).map(x=>x.split('|')[0].trim()).filter(Boolean);
   area.replaceChildren();

@@ -46,6 +46,7 @@ add_action('admin_enqueue_scripts',function(){
     if (!in_array($page,['chattycat','ccat-knowledge','ccat-stats','ccat-inbox','ccat-security','ccat-limits','ccat-testing','ccat-corrections'],true) || !current_user_can('manage_options')) return;
     if ($page==='chattycat' && ($_GET['section']??'')!=='advanced') {
         wp_enqueue_media();
+        wp_enqueue_style('ccat-site',plugins_url('launcher.css',__FILE__),[],CCAT_PLUGIN_VERSION);
         wp_enqueue_script('ccat-templates',plugins_url('templates.js',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions',true);
     }
     wp_enqueue_style('ccat-admin',plugins_url('admin.css',__FILE__),[],CCAT_PLUGIN_VERSION.'-instructions');
@@ -338,6 +339,34 @@ function ccat_design_panel($c) {
     <?php ccat_toggle('text_launcher','Use a text button instead of the chat icon',$c); ?>
     <button type="button" id="cat-edit-launch" class="button-link">Edit “Chat now” in translations</button>
     <div class="cat-swatches"><?php ccat_color_input('color','Launcher and menu accent',$c['color']); ?></div>
+    <h3>Floating button size</h3>
+    <p>Choose a preset or enter 44–96 pixels. Mobile applies to screens up to 767 px wide. The icon scales with its button. For text, the size sets the minimum height and the label sets the width.</p>
+    <?php foreach(['icon','text'] as $mode): ?>
+    <div class="cc288-sizes" data-launch-mode="<?php echo $mode; ?>" <?php if(($mode==='text')!==(bool)$c['text_launcher'])echo 'hidden'; ?>>
+        <?php foreach(['desktop'=>'Desktop','mobile'=>'Mobile'] as $device=>$label):
+            $key='launch_'.$mode.'_'.$device;
+            [,$default,$max,$min]=ccat_dimensions()[$key]; ?>
+        <div class="cc288-size">
+            <div class="cc288-controls">
+                <?php ccat_input("design[$key]",$label.' (px)',$design[$key],'number','required min="'.$min.'" max="'.$max.'" step="1"'); ?>
+                <div role="group" aria-label="<?php echo $label; ?> size presets">
+                <?php foreach(['Small'=>$min,'Default'=>$default,'Large'=>($mode==='icon'?72:64)] as $preset=>$pixels): ?>
+                    <button type="button" data-launch-px="<?php echo $pixels; ?>" title="<?php echo $pixels; ?> px"><?php echo $preset; ?></button>
+                <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="cc288-demo" aria-hidden="true"><div class="cat-mock-launch"><?php if($mode==='icon')ccat_launcher_icon(); ?></div></div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+    <?php endforeach; ?>
+    <h3>Closed button animation</h3>
+    <div class="cat-grid"><?php
+        ccat_select('design[launch_effect]','Animation',$design['launch_effect'],ccat_launcher_effects());
+        ccat_input('design[launch_interval]','Repeat every (seconds)',$design['launch_interval'],'number','required min="5" max="300" step="1"');
+    ?></div>
+    <div class="cat-row cc288-play"><button type="button" class="button" id="cc288-play">Preview animation</button><span role="status" id="cc288-motion-note"></span></div>
+    <p>The button bounces every 5 seconds by default. Choose Off for a still button. The first animation waits for the selected interval. Motion pauses when chat is open or the page is hidden and stays off for visitors who prefer reduced motion.</p>
     </section><section class="cat-card"><h2>Bubble position</h2>
     <p>Margins are measured from the selected edges. Center positions ignore the side margin. The widget adjusts to fit smaller screens.</p>
     <div class="cat-grid"><?php
@@ -413,6 +442,5 @@ function ccat_design_panel($c) {
             <button type="button" class="cat-mock-submit" disabled>Submit</button>
         </div>
     </div>
-    <div class="cat-mock-launch"></div>
     <p>Preview only. The connected form supplies its own labels and fields.</p></aside></div><?php
 }

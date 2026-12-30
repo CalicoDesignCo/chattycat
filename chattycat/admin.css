@@ -125,7 +125,16 @@
 .cat-mock-input{margin:4px 0 16px}
 .cat-mock .cat-mock-send{width:auto;max-width:45%}
 .cat-mock button:disabled{opacity:1;cursor:default}
-.cat-mock-launch{text-align:center;font-weight:600;margin:12px 0 0 auto;padding:10px 16px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
+.cc288-size{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--rule)}
+.cc288-controls{display:flex;flex:1 1 216px;flex-direction:column;gap:8px}
+.cc288-controls label{max-width:140px}
+.cc288-controls [role=group]{display:flex;gap:4px;flex-wrap:wrap}
+.cc288-controls button{padding:6px 10px;border:1px solid #bcccca;border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.cc288-controls button[aria-pressed=true]{color:#075c4d;background:#e2f5ed;border-color:var(--pine)}
+.cc288-controls button:hover{border-color:var(--pine)}
+.cc288-demo{display:grid;place-items:center;flex:1 1 165px;min-width:0;min-height:132px;padding:18px;background:#f1f5f6;border-radius:10px;overflow:hidden}
+.cc288-demo .cat-mock-launch{line-height:1.4;max-width:100%}
+.cc288-play{margin-top:12px}
 .cat-mock{overflow:hidden;border-radius:14px;margin-top:16px;box-shadow:0 6px 22px #193f481a;overflow-wrap:anywhere}
 .cat-mock header,.cat-mock footer,.cat-mock>div{padding:16px}
 .cat-mock p,.cat-mock span{display:block;padding:12px;border-radius:12px;margin:4px 0 12px}

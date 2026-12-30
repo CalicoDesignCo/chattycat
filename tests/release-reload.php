@@ -11,11 +11,14 @@ function verify_reload($ok,$name){
     if(!$ok){echo 'FAIL '.$name."\n";exit(1);}
     echo 'PASS '.$name."\n";
 }
-verify_reload(is_plugin_active('chattycat/chattycat.php') && CCAT_PLUGIN_VERSION==='2.8.7' && function_exists('ccat_contact_assets'),'2.8.7 active on next request');
+verify_reload(is_plugin_active('chattycat/chattycat.php') && CCAT_PLUGIN_VERSION==='2.8.9' && function_exists('ccat_contact_assets'),'2.8.9 active on next request');
 verify_reload(ccat_site_config()['display_mode']==='all' && ccat_site_config()['display_pages']===[] && ccat_site_config()['show_credit']===1,'all pages and visible credit by default');
 verify_reload(!ccat16_policy()['branches'],'no automatic parent rules');
 verify_reload(ccat16_policy()['excluded_types']===[],'no post type excluded on upgrade');
 $config=ccat_site_config();
+$design=ccat_design($config);
+$previousMotion=get_option('ccat_test_saved_motion');
+verify_reload($design['launch_icon_desktop']===58 && $design['launch_icon_mobile']===58 && $design['launch_text_desktop']===50 && $design['launch_text_mobile']===50 && $design['launch_effect']===($previousMotion?'off':'bounce') && $design['launch_interval']===($previousMotion?20:5),'existing launcher sizing, saved choices and new Bounce defaults');
 verify_reload(ccat_say('unknown')==='Could you give me another clue?' && ccat_say('human')==='Contact our team' && ccat_say('internal')===ccat_copy_defaults()['internal'] && !preg_match('/api key|password/i',ccat_say('internal')),'custom translations survive alongside new Internal default');
 $id=ccat_bot_id();
 if($before=get_option('ccat_test_approved')){
