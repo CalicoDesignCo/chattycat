@@ -67,22 +67,49 @@ function ccat_thread_summary($turns) {
     if (in_array(1,$states,true)) return 'Accepted by mailer';
     return 'Email disabled';
 }
+// Resolve the exchange independently of inbox paging and queue position.
+// This route is read-only and must never fall through to the private trial table.
+function ccat_qa_thread($turn){
+    global $wpdb;
+    if(!current_user_can('manage_options') || !$turn || !ccat_bot_id() || get_option('ccat13_schema')!=='1')return [];
+    $table=ccat_table();$metrics=ccat_activity();
+    $rows=$wpdb->get_results($wpdb->prepare(
+        "SELECT t.id,t.bot,t.session,t.created,t.question,t.answer,t.mailed,
+                m.attention,m.review,m.reason,m.gap,m.guard_event,m.trace_data,m.preview
+         FROM $table picked JOIN $table t ON t.bot=picked.bot AND t.session=picked.session
+         JOIN $metrics m ON m.turn_id=t.id AND m.preview=0
+         WHERE picked.id=%d AND picked.bot=%d ORDER BY t.id",$turn,ccat_bot_id()));
+    if(!$rows || !in_array($turn,array_map('intval',array_column($rows,'id')),true))return [];
+    ccat285_load_controls($rows);
+    foreach($rows as $row){
+        $row->attention=ccat285_attention($row);
+        $row->question=ccat_mask($row->question);
+        $row->answer=ccat_mask($row->answer,false);
+    }
+    return [$rows];
+}
 function ccat_inbox_page() {
     if (!current_user_can('manage_options')) wp_die('Administrator access required.');
     $bot = absint($_GET['bot'] ?? 0);
-    $test=($_GET['view']??'')==='test';
+    $direct=isset($_GET['ccat_reply']);
+    $target=$direct?(int)filter_var($_GET['ccat_reply'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):0;
+    $test=!$direct && ($_GET['view']??'')==='test';
     $page=max(1,absint($_GET['paged']??1));
     ccat_head('Conversations','ccat-inbox');
     echo '<nav class="cat-tabs"><a class="button '.(!$test?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page=ccat-inbox')).'">Conversations</a> <a class="button '.($test?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page=ccat-inbox&view=test')).'">Test</a></nav>';
-    if($test)echo '<p>Administrator-only tests. Excluded from visitor statistics, reports and email.</p>';
-    $q=sanitize_text_field(wp_unslash($_GET['q']??''));
-    $dates=ccat_dates(0);
-    $attention=sanitize_key($_GET['attention']??'all');
-    $scope=!$test && in_array($_GET['scope']??'',['public','preview'],true)?$_GET['scope']:'all';
-    [$threads,$next,$total,$page] = ccat_thread_page($bot,0,20,$q,$dates,$attention,$page,$test,false,$scope);
-    $reviewPage=max(1,absint($_GET['review_page']??1));
-    [$review,, $waiting,$reviewPage]=ccat_thread_page($bot,0,5,'',[],'open',$reviewPage,$test,true);
-    $url = add_query_arg(['page'=>'ccat-inbox','view'=>$test?'test':'visitor','attention'=>$attention,'scope'=>$scope,'bot'=>$bot,'q'=>rawurlencode($q),'from'=>$dates['from']?$dates['from']->format('Y-m-d'):'','to'=>$dates['to']?$dates['to']->format('Y-m-d'):''],admin_url('admin.php'));
+    if($direct){
+        $threads=ccat_qa_thread($target);$waiting=0;
+    }else{
+        if($test)echo '<p>Administrator-only tests. Excluded from visitor statistics, reports and email.</p>';
+        $q=sanitize_text_field(wp_unslash($_GET['q']??''));
+        $dates=ccat_dates(0);
+        $attention=sanitize_key($_GET['attention']??'all');
+        $scope=!$test && in_array($_GET['scope']??'',['public','preview'],true)?$_GET['scope']:'all';
+        [$threads,$next,$total,$page] = ccat_thread_page($bot,0,20,$q,$dates,$attention,$page,$test,false,$scope);
+        $reviewPage=max(1,absint($_GET['review_page']??1));
+        [$review,, $waiting,$reviewPage]=ccat_thread_page($bot,0,5,'',[],'open',$reviewPage,$test,true);
+        $url = add_query_arg(['page'=>'ccat-inbox','view'=>$test?'test':'visitor','attention'=>$attention,'scope'=>$scope,'bot'=>$bot,'q'=>rawurlencode($q),'from'=>$dates['from']?$dates['from']->format('Y-m-d'):'','to'=>$dates['to']?$dates['to']->format('Y-m-d'):''],admin_url('admin.php'));
+    }
     ?>
     <div id="ccat-inbox" data-tests="<?php echo (int)$test; ?>">
     <style>
@@ -112,6 +139,8 @@ function ccat_inbox_page() {
     #ccat-inbox .ccat-review{border:1px solid #e9d4ad;border-radius:14px;padding:18px 20px;background:#fffaf1;margin:18px 0 28px}
     #ccat-inbox .ccat-review.is-clear{background:#f3faf7;border-color:#cce5dc}
     #ccat-inbox .ccat-section{scroll-margin-top:55px}
+    #ccat-inbox #ccat-linked-reply{background:#f2faf9;border-left:4px solid #00685f;padding:16px;scroll-margin-top:72px}
+    #ccat-inbox #ccat-linked-reply:focus{outline:2px solid #00685f;outline-offset:2px}
     #ccat-inbox .ccat-section h2{margin-bottom:6px}
     #ccat-inbox .ccat-section .cat-filters{margin:14px 0}
     #ccat-inbox .ccat-review .ccat-needs{scroll-margin-top:60px}
@@ -129,7 +158,15 @@ function ccat_inbox_page() {
     #ccat-inbox .ccat-review .cc16-pages{margin:12px 0 0}
     @media(max-width:640px){#ccat-inbox .ccat-review{padding:12px}#ccat-inbox .ccat-bubble{max-width:95%}}
     </style>
-    <?php $pages=($waiting || $threads)?ccat284_sources():[];ccat284_picker($pages); ?>
+    <?php $pages=($waiting || $threads)?ccat284_sources():[];ccat284_picker($pages);
+    if($direct){
+        echo '<section class="ccat-section"><header><h2>Review a reply</h2><a href="'.esc_url(admin_url('admin.php?page=ccat-inbox')).'">All conversations</a></header>';
+        if($threads)ccat284_threads($threads,false,false,$pages,$target);
+        else echo '<p role="status">This reply is no longer available. It may have been removed under your conversation retention settings.</p>';
+        echo '</section></div></div>';
+        return;
+    }
+    ?>
     <section class="ccat-section ccat-review<?php if(!$waiting)echo ' is-clear'; ?>" id="ccat-review" aria-labelledby="ccat-review-title">
         <header><h2 id="ccat-review-title">Needs review <span class="ccat-count"><?php echo (int)$waiting; ?></span></h2><a href="#ccat-log">Skip to full log ↓</a></header>
         <?php if($waiting): ?>
@@ -162,7 +199,7 @@ function ccat284_reason($turn){
         default=>'Information gap',
     };
 }
-function ccat284_threads($threads,$test,$queue,$pages){
+function ccat284_threads($threads,$test,$queue,$pages,$target=0){
     ?>
     <?php foreach ($threads as $turns):
         $first = $turns[0];
@@ -171,7 +208,7 @@ function ccat284_threads($threads,$test,$queue,$pages){
         $open=array_values(array_filter($turns,'ccat13_needs'));
         $focus=$queue && $open?end($open):$first;
         ?>
-        <details>
+        <details<?php if($target)echo ' open'; ?>>
             <summary>
                 <span class="ccat-subject"><strong><?php echo esc_html($focus->question); ?></strong>
                 <small><?php echo esc_html(get_the_title($first->bot).' · '.ccat_thread_time($queue?$focus->created:$last->created)); ?></small></span>
@@ -181,8 +218,8 @@ function ccat284_threads($threads,$test,$queue,$pages){
             </summary>
             <div class="ccat-thread">
             <?php if($queue && $open && $focus!==$first): ?><a class="ccat-jump" href="#ccat-issue-<?php echo (int)$focus->id; ?>">Jump to latest issue</a><?php endif; ?>
-            <?php foreach ($turns as $turn): ?>
-                <div class="ccat-pair<?php if(ccat13_needs($turn))echo ' ccat-needs'; ?>"<?php if($queue && $turn===$focus)echo ' id="ccat-issue-'.(int)$turn->id.'" tabindex="-1"'; ?>>
+            <?php foreach ($turns as $turn): $selected=$target && (int)$turn->id===$target; ?>
+                <div class="ccat-pair<?php if(ccat13_needs($turn))echo ' ccat-needs'; ?>"<?php if($selected)echo ' id="ccat-linked-reply" tabindex="-1"';elseif($queue && $turn===$focus)echo ' id="ccat-issue-'.(int)$turn->id.'" tabindex="-1"'; ?>>
                     <div class="ccat-bubble"><b>Visitor</b><time><?php echo esc_html(ccat_thread_time($turn->created,'M j · g:i a')); ?></time><p><?php echo esc_html($turn->question); ?></p></div>
                     <div class="ccat-bubble ccat-answer"><b>ChattyCat</b><?php
                     $trace=json_decode($turn->trace_data??'',true)?:[];
@@ -201,8 +238,13 @@ function ccat284_threads($threads,$test,$queue,$pages){
                         if(!empty($trace['documents']))echo '<div>Google Docs &amp; Sheets · '.esc_html($trace['documents']).'</div>';
                         echo '</details>';
                     }
-                    if($test)ccat16_test_details($turn);$suggestion=ccat13_controls($turn); ?></div>
-                    <?php if(ccat13_needs($turn)):
+                    if($test)ccat16_test_details($turn);
+                    if(!$target)$suggestion=ccat13_controls($turn); ?></div>
+                    <?php if($selected):
+                        if((int)$turn->attention===3)echo '<p role="status">Correction added for this reply. <a href="'.esc_url(admin_url('admin.php?page=ccat-corrections')).'">Manage Custom Corrections</a></p>';
+                        elseif(ccat_qa_correctable($turn))ccat284_form(ccat284_suggest($turn,$pages),$turn->id,'',$turn);
+                        else echo '<p>This exchange is protected and cannot be used to create an instruction.</p>';
+                    elseif(!$target && ccat13_needs($turn)):
                         if($suggestion)ccat284_form(ccat284_suggest($turn,$pages),$turn->id,$suggestion);
                         else echo '<small>Protected message. This exchange is excluded from instruction suggestions.</small>';
                     endif; ?>

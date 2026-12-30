@@ -43,12 +43,21 @@ function ccat285_mail_controls($turn,$html=false){
     }
     return implode("\n",$lines);
 }
+// A plain WordPress admin URL is safe to open in a mail preview. No session,
+// question, login grant or edit nonce travels with it. Only the admin form can save.
+function ccat_qa_correction_link($turn,$html=false){
+    if(empty($turn->id) || !ccat_qa_correctable($turn))return '';
+    $url=add_query_arg(['page'=>'ccat-inbox','ccat_reply'=>(int)$turn->id],admin_url('admin.php'));
+    if(!$html)return 'Correct this reply · '.$url;
+    return '<div style="margin-top:10px;font:13px/20px Arial,Helvetica,sans-serif"><a clicktracking=off href="'.esc_url($url).'" style="font-weight:bold;color:#00685f;text-decoration:underline">Correct this reply</a></div>';
+}
 function ccat_transcript($bot,$session,$turns) {
     $lines = ['Website: '.ccat_mail_domain($bot),'Full Conversation Transcript:'];
     foreach ($turns as $turn) {
         $lines[] = $turn->created.' UTC User: '.ccat_mail_clean(ccat_mask($turn->question));
         $lines[] = $turn->created.' UTC Chatbot: '.ccat_mail_clean(ccat_mask($turn->answer,false));
         if($actions=ccat285_mail_controls($turn))$lines[]=$actions;
+        if($link=ccat_qa_correction_link($turn))$lines[]=$link;
     }
     $lines[] = 'Session ID: '.$session;
     $lines[] = 'Conversation End Time: '.str_replace(' ','T',end($turns)->created).'Z';
@@ -94,7 +103,7 @@ function ccat_email_thread($bot,$session,$turns) {
             $ink=$visitor?'#523800':'#28424f';
             $who=$visitor?'User':'Chatbot';
             $body=ccat_email_message($visitor?$turn->question:$turn->answer,$visitor,$origin);
-            if(!$visitor)$body.=ccat285_mail_controls($turn,true);
+            if(!$visitor)$body.=ccat285_mail_controls($turn,true).ccat_qa_correction_link($turn,true);
             $out.='<tr><td bgcolor="'.$color.'" style="background-color:'.$color.';border-left:4px solid '.$accent.';border-radius:6px;padding:13px 16px;color:'.$ink.';font:16px/24px Arial,Helvetica,sans-serif;word-wrap:break-word;overflow-wrap:anywhere">'
                 .'<div style="font-size:13px;line-height:20px;padding-bottom:5px"><strong>'.$who.'</strong> &nbsp;·&nbsp; '.esc_html($turn->created).' UTC</div>'
                 .$body.'</td></tr>'."\n"
@@ -131,7 +140,7 @@ function ccat_deliver_transcripts() {
             if (ccat_recipient_id()!==$recipient) break;
             $fields=$join=$public='';
             if(get_option('ccat13_schema')==='1'){
-                $fields=',m.trace_data';
+                $fields=',m.trace_data,m.preview,m.guard_event,m.attention';
                 $join=' LEFT JOIN '.ccat_activity().' m ON m.turn_id=t.id';
                 $public=' AND COALESCE(m.preview,0)=0';
             }

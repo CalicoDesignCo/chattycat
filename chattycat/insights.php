@@ -127,7 +127,7 @@ function ccat_summary($from,$to,$scope='all',$recipient='',$logs=false,$track_id
     $bounds=[gmdate('Y-m-d H:i:s',$from),gmdate('Y-m-d H:i:s',$to)];
     $extra=($logs?',t.answer':'').(get_option('ccat_metric_schema')==='4'?',m.dialogue':",'' AS dialogue");
     if(get_option('ccat_reason_schema')==='1') $extra.=',m.reason';
-    if(get_option('ccat13_schema')==='1')$extra.=',m.attention'.($logs && !$client?',m.trace_data':'');
+    if(get_option('ccat13_schema')==='1')$extra.=',m.attention'.($logs && !$client?',m.trace_data,m.preview,m.guard_event':'');
     $stop=array_flip(explode(' ','the and how what why who are can you your have has had with for does did where from there that about them when could would this please want need any get into which will more some our they not was were per one now let yes like should tell know thank thanks help hello much also may just really very those these their yours his she him her its out but all then than been being through here other'));
     $sessions=[];$cursor=0;
     do {

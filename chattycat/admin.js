@@ -2,6 +2,14 @@
 const root=document.querySelector('.cat-dash');
 if(!root)return;
 const one=(s,el=root)=>el.querySelector(s), many=(s,el=root)=>Array.from(el.querySelectorAll(s));
+const typeFilter=one('[data-cc287-filter]');
+if(typeFilter){
+ const rows=many('[data-cc287-type]');
+ const filter=()=>rows.forEach(row=>{row.hidden=!!typeFilter.value && row.dataset.cc287Type!==typeFilter.value});
+ typeFilter.closest('label').hidden=false;
+ typeFilter.addEventListener('change',filter);
+ filter();
+}
 async function api(action,fields={}){
  const res=await fetch(ajaxurl,{method:'POST',body:new URLSearchParams({action,nonce:root.dataset.nonce,...fields})});
  const data=await res.json();

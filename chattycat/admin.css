@@ -387,7 +387,10 @@
 .cc280 select{max-width:100%;min-width:0}
 .cc280-add label:has(select){flex:2 1 360px;min-width:0}
 .cc280 input[type=text],.cc280 input[type=url],.cc280 select{display:block;width:100%;margin:5px 0 0;font-weight:400}
-.cc280-add label:nth-child(2){flex-grow:2}
+.cc280-add label:has(input[type=url]),.cc280-add label:nth-child(2):last-of-type{flex-grow:2}
+.cc280 .cc280-add label.cc287-type,.cc280 .cc280-edit label.cc287-type{flex:1 1 172px;min-width:0}
+.cc280 label.cc287-filter{flex:0 1 216px}
+.cc280 .cc280-row[hidden],.cc280 .cc287-filter[hidden]{display:none}
 .cc280-row{border-top:1px solid #dbe6e5;padding:19px 0;overflow-wrap:anywhere}
 .cc280-row h3{margin:0;font-size:15px}
 .cc280-row details{margin:10px 0}
