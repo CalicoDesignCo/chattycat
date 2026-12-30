@@ -20,6 +20,10 @@ Simple login directions and sign-in trouble are handled locally. ChattyCat canno
 
 ## Approved Links
 
+Choose **Link Type** when adding or editing a link. General works for any purpose. Reviews, Social Media, Reservations, Gift Cards and Online Ordering help ChattyCat match approved destinations to visitor requests. Choose **Reviews** for each review site and include the platform and location in the label, such as “Leave a Google review · Downtown” or “Find us on Yelp · Downtown”. Use the filter above Destinations to find every link of one type.
+
+Customer Portal uses the existing sign-in button. Assign the first portal in the dropdown or the Customer Portal panel. Use that panel to switch the saved URL or customize its button label. Changing the portal link to another type removes the sign-in button. Booking and Contact settings stay separate.
+
 Sync an approved, public website page. Under **Knowledge Base → Approved Links**, review the exact destinations, labels and referring pages. Automatic approval starts on for clickable HTTPS links to subdomains of the WordPress home hostname (excluding a leading www). A changed URL needs its own approval. A link disappears when its last eligible referring page is gone. Revocations persist. An edited label alone never creates a manual approval.
 
 Use **Add link** for trusted external HTTPS destinations that appear only in a Google Doc, spreadsheet or FAQ. A manual entry stays approved until removed or revoked. These links are public navigation options, never sources for answers. Do not add sensitive or personalized URLs. Manage ordinary website pages in Sources and the Booking and Contact buttons in Settings.
@@ -90,6 +94,14 @@ The **Information gaps** filter includes reviewed replies. **Stats** shows the g
 
 **Settings → QA email** controls delivery after a chat, scheduled summaries and manual reports. When transcripts are included, each reply can show its original button labels, links, suggested replies and clicks recorded by send time. A click confirms interaction only. Later activity remains available in Conversations. Older records can lack display confirmation.
 
+### Correct a reply from a QA transcript
+
+Choose **Correct this reply** below an eligible answer in a new after-chat, scheduled or manual QA transcript. Sign in as an administrator on the site that sent the email. The link opens the original conversation at that reply, even when it was never flagged or is several pages back.
+
+Check the suggested topic and instruction, optionally choose an approved source, and remove any personal details. Choose **Add to Custom Corrections** to guide future answers. Opening the link alone leaves the review status unchanged. Saving preserves the original conversation and sends nothing to the visitor.
+
+A previously saved correction leads to **Manage Custom Corrections**. Deleted conversations show an unavailable notice. Protected questions, private tests, client PDF summaries and reports without transcripts have no correction links. Emails sent before this update cannot gain links retroactively.
+
 ## Sources and reports
 
 Review the preselected public content on first setup. Saving an empty or partial selection preserves it. The picker skips Listing Items/Components. Use **Knowledge Base → Google Docs & Sheets → Add Doc or Sheet** for single-tab documents and spreadsheets with anonymous export or published access. Only add visitor-safe material. Sync updates manually or on the existing refresh schedule. Failed document refreshes suspend that source. See [requirements and data flows](chattycat/readme.txt).
@@ -126,6 +138,8 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.8.7** adds seven link types, a destination filter and type-aware link selection in replies.
+- **2.8.6** adds administrator-only links from QA transcripts to the exact reply and its editable instruction.
 - **2.8.5** consolidates gap review in Conversations, preserves trends in Stats and adds recorded control activity to QA transcripts.
 - **2.8.4** adds an independent Needs review queue and per-reply button and click history.
 - **2.8.3** separates public account directions from private requests, pairs approved actions and records safe reasons for withheld drafts.
