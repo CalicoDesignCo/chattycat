@@ -1,0 +1,14 @@
+const {JSDOM}=require('jsdom'), assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const get=(dir,file)=>fs.readFileSync(path.join(dir,file),'utf8');
+const w=new JSDOM(get(process.env.SAMPLE,'target.html'),{runScripts:'outside-only',url:'https://studio.test/wp-admin/admin.php?page=ccat-inbox'}).window;
+const calls=[];
+w.ajaxurl='https://studio.test/wp-admin/admin-ajax.php';
+w.fetch=async(url,r)=>{calls.push(Object.fromEntries(r.body));return {json:async()=>({success:false,data:'Test rejection'})}};
+w.eval(get(process.env.PLUGIN,'studio.js'));
+const d=w.document,target=d.querySelector('#ccat-linked-reply'),form=target.querySelector('form.ccat-guide');
+assert.equal(d.activeElement,target);assert(target.closest('details').open && target.textContent.includes('Answer to improve'));
+assert.equal(calls.length,0);assert(!form.hidden && form.dataset.ready==='1');
+form.elements.question.value='Visitor parking';form.elements.answer.value='Share the approved visitor parking instructions.';
+form.requestSubmit();
+assert.equal(calls.length,1);assert.equal(calls[0].op,'add');assert.equal(calls[0].turn,form.dataset.turn);assert.equal(calls[0].answer,form.elements.answer.value);assert(calls[0].qa_nonce);
+console.log('PASS automatic draft focus, no request on open, editable source and one explicit correction submission');
