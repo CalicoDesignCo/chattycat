@@ -59,6 +59,32 @@ function ccat280_anchors($xpath) {
     }
     return $links;
 }
+// Categories describe approved destinations. The portal always uses the single
+// existing portal setting so its URL stays outside the model's outbound links.
+function ccat287_link_types(){
+    return [
+        'general'=>'General', 'portal'=>'Customer Portal', 'reviews'=>'Reviews',
+        'social_media'=>'Social Media', 'reservations'=>'Reservations',
+        'gift_cards'=>'Gift Cards', 'online_ordering'=>'Online Ordering',
+    ];
+}
+function ccat287_link_type($rules,$url){
+    if(($rules['portal']['url']??'')===$url)return 'portal';
+    $type=$rules['items'][$url]['type']??'general';
+    return is_string($type) && $type!=='portal' && isset(ccat287_link_types()[$type])?$type:'general';
+}
+function ccat287_type_field($type,$portalSet,$inactive=false){
+    ?>
+    <label class="cc287-type">Link Type
+        <select name="link_type" required>
+            <?php foreach(ccat287_link_types() as $key=>$label): ?>
+                <option value="<?php echo esc_attr($key); ?>" <?php selected($key,$type); ?>
+                    <?php disabled($key==='portal' && $type!=='portal' && ($portalSet || $inactive)); ?>><?php echo esc_html($label); ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <?php
+}
 function ccat280_policy($id){
     $rules=get_post_meta($id,'_ccat280_links',true);
     return (is_array($rules)?$rules:[])+['auto'=>true,'items'=>[]];
@@ -88,6 +114,7 @@ function ccat280_catalog($id,$pages=null){
         $rule=$rules['items'][$url]??[];
         $row+=['refs'=>[],'label'=>wp_parse_url($url,PHP_URL_HOST).rtrim(wp_parse_url($url,PHP_URL_PATH),'/')];
         $row['label']=$rule['label']??$rule['previous']??$row['label'];
+        $row['type']=ccat287_link_type($rules,$url);
         $row['manual']=!empty($rule['manual']);
         $row['status']=!empty($rule['revoked'])?'Revoked':($row['manual']?'Manual':($rules['auto']?'Automatic':'Paused'));
         $row['active']=in_array($row['status'],['Manual','Automatic'],true);
@@ -155,7 +182,8 @@ function ccat281_panel($rows,$portal){
     </section>
     <?php
 }
-function ccat280_change($id,$op,$url='',$label=''){
+function ccat280_change($id,$op,$url='',$label='',$type=null){
+    if($type!==null && (!is_string($type) || !isset(ccat287_link_types()[$type])))return false;
     if(!$id || get_post_meta($id,'_ccat_origin',true)!==ccat_origin())return false;
     $old=get_post_meta($id,'_ccat280_links',true);
     $rules=ccat280_policy($id);
@@ -165,6 +193,7 @@ function ccat280_change($id,$op,$url='',$label=''){
         else{
             $clean=ccat280_label($label);
             if(!$clean || !isset(ccat280_active($id)[$url]))return false;
+            unset($rules['items'][$url]['type']);
             $rules['portal']=['url'=>$url,'label'=>$clean];
         }
     }else{
@@ -181,6 +210,25 @@ function ccat280_change($id,$op,$url='',$label=''){
                 if($op==='add'){
                     if(!empty($item['revoked']))return false;
                     $item['manual']=true;
+                }
+                // Old forms may omit the type. Changing a type alone never grants
+                // approval, and adding a duplicate must not clear the login route.
+                if($type!==null){
+                    $portal=$rules['portal']['url']??'';
+                    if($type==='portal'){
+                        if($portal!=='' && $portal!==$url)return false;
+                        if($portal!==$url){
+                            if($op==='edit' && !$row['active'])return false;
+                            $rules['portal']=['url'=>$url,'label'=>$clean];
+                        }elseif($rules['portal']['label']===($row['label']??'')){
+                            $rules['portal']['label']=$clean;
+                        }
+                    }elseif($portal===$url){
+                        if($op!=='edit')return false;
+                        unset($rules['portal']);
+                    }
+                    if(in_array($type,['general','portal'],true))unset($item['type']);
+                    else $item['type']=$type;
                 }
                 $item['label']=$clean;
                 break;
@@ -207,8 +255,10 @@ add_action('admin_post_ccat280_links',static function(){
     check_admin_referer('ccat280_links');
     $fields=wp_unslash($_POST);
     if(($fields['operation']??'')==='portal' && !isset($fields['destination']))wp_die('Missing portal selection.');
-    foreach(['operation','destination','label'] as $key)if(!is_string($fields[$key]??''))wp_die('Invalid link field.');
-    $ok=ccat280_change(ccat_bot_id(),$fields['operation']??'',$fields['destination']??'',$fields['label']??'');
+    foreach(['operation','destination','label','link_type'] as $key)if(!is_string($fields[$key]??''))wp_die('Invalid link field.');
+    $op=$fields['operation']??'';
+    $type=in_array($op,['add','edit'],true)?($fields['link_type']??null):null;
+    $ok=ccat280_change(ccat_bot_id(),$op,$fields['destination']??'',$fields['label']??'',$type);
     wp_safe_redirect(admin_url('admin.php?page=ccat-knowledge&view=links&'.($ok?'saved=1':'link_error=1')));
     exit;
 });
@@ -224,10 +274,14 @@ function ccat280_nav($links){
 }
 function ccat280_screen($id){
     $rows=ccat280_catalog($id);
-    $auto=ccat280_policy($id)['auto'];
+    $policy=ccat280_policy($id);
+    $auto=$policy['auto'];
+    $portal=$policy['portal']??[];
+    $types=ccat287_link_types();
+    $counts=array_count_values(array_column($rows,'type'));
     $total=count(array_filter($rows,static fn($row)=>$row['active']));
     $ids=(array)get_post_meta($id,'_ccat_page_ids',true);
-    if(isset($_GET['link_error']))echo '<div class="notice notice-error inline"><p>Could not save this link. Use a public HTTPS address outside this site and a short label. Restore a revoked link before adding it again.</p></div>';
+    if(isset($_GET['link_error']))echo '<div class="notice notice-error inline"><p>Could not save this link. Use a public HTTPS address outside this site and a short label. Choose a listed type and restore a revoked link before adding it again. Use the Customer Portal panel to switch sign-in links.</p></div>';
     ?>
     <section class="cat-card cc280">
         <div class="cat-row"><h2>Approved Links</h2><strong><?php echo (int)$total; ?> active</strong></div>
@@ -240,20 +294,34 @@ function ccat280_screen($id){
     </section>
     <section class="cat-card cc280">
         <h2>Add a link manually</h2>
-        <p>Use this for trusted external destinations mentioned only in a Doc, Sheet or FAQ. Manual approvals stay active independently of page syncs.</p>
+        <p>Choose a type to help ChattyCat match a visitor’s request. For example, add a Reviews link with the label “Leave a Google review” or “Find us on Yelp”. Use a separate link for each site or location.</p>
+        <p>Manual approvals stay active across syncs. <?php echo $portal?'To switch sign-in links, use the Customer Portal panel below.':'Choosing Customer Portal sets the sign-in button. You can customize its label below.'; ?></p>
         <?php ccat280_form(); ?>
-        <div class="cc280-add"><label>Display label<input type="text" required name="label" maxlength="120" placeholder="Start an application"></label>
+        <div class="cc280-add"><?php ccat287_type_field('general',!empty($portal)); ?>
+        <label>Display label<input type="text" required name="label" maxlength="120" placeholder="Start an application"></label>
         <label>Destination URL<input type="url" required name="destination" maxlength="2048" placeholder="https://apply.example.com/"></label>
         <button class="button button-primary" name="operation" value="add">Add link</button></div>
         </form>
     </section>
-    <?php ccat281_panel($rows,ccat280_policy($id)['portal']??[]); ?>
+    <?php ccat281_panel($rows,$portal); ?>
     <section class="cat-card cc280">
-        <h2>Destinations</h2>
-        <p>Revoking a destination keeps it out of new replies across syncs. Saving a label leaves the approval status unchanged.</p>
+        <div class="cat-row">
+            <h2>Destinations</h2>
+            <?php if($rows): ?>
+            <label class="cc287-filter" hidden>Filter by link type
+                <select data-cc287-filter>
+                    <option value="">All types (<?php echo count($rows); ?>)</option>
+                    <?php foreach($types as $key=>$title): if(empty($counts[$key]))continue; ?>
+                        <option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($title.' ('.$counts[$key].')'); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <?php endif; ?>
+        </div>
+        <p>Revoking a destination keeps it out of new replies across syncs. Editing a label or type leaves the approval status unchanged.</p>
         <?php if(!$rows): ?><p>No links yet. Sync a page under Sources or add a link above.</p><?php endif; ?>
         <?php foreach($rows as $url=>$row): ?>
-            <article class="cc280-row">
+            <article class="cc280-row" data-cc287-type="<?php echo esc_attr($row['type']); ?>">
             <div class="cat-row"><h3><?php echo esc_html($row['label']); ?></h3>
             <strong class="cc280-status <?php echo $row['active']?'is-active':''; ?>"><?php echo esc_html($row['active']?'Approved · '.$row['status']:$row['status']); ?></strong></div>
             <a href="<?php echo esc_url($url); ?>" rel="noopener noreferrer" target="_blank"><?php echo esc_html($url); ?> ↗</a>
@@ -266,15 +334,18 @@ function ccat280_screen($id){
             <?php else: ?><p>No current referring page</p><?php endif; ?>
             <?php ccat280_form($url); ?>
             <div class="cc280-edit">
+                <?php ccat287_type_field($row['type'],!empty($portal),!$row['active']); ?>
                 <label>Display label<input type="text" name="label" maxlength="120" value="<?php echo esc_attr($row['label']); ?>"></label>
-                <button class="button" name="operation" value="edit">Save label</button>
+                <button class="button" name="operation" value="edit">Save changes</button>
                 <?php if($row['status']==='Revoked'): ?>
                     <button class="button" name="operation" value="restore">Restore</button>
                 <?php else: ?>
                     <?php if($row['manual']): ?><button class="button" name="operation" value="unpin">Remove manual approval</button><?php endif; ?>
                     <button class="button cc280-revoke" name="operation" value="revoke">Revoke</button>
                 <?php endif; ?>
-            </div></form></article>
+            </div></form>
+            <?php if($row['type']==='portal'): ?><p>This is the Customer Portal. Changing its type removes the sign-in button. Use the Customer Portal panel to switch destinations.</p><?php endif; ?>
+            </article>
         <?php endforeach; ?>
     </section></div>
     <?php

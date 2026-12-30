@@ -53,11 +53,25 @@ function ccat284_suggest($row,$pages){
     }
     return compact('question','answer','source','note');
 }
-function ccat284_form($draft=[],$turn=0,$panel=''){
+function ccat_qa_correctable($row){
+    return isset($row->preview) && (int)$row->preview===0 && (int)($row->attention??0)!==3
+        && !empty($row->question) && ccat284_can_suggest($row);
+}
+function ccat_qa_form_action($row){
+    return 'ccat_qa_'.ccat_bot_id().'_'.(int)$row->id.'_'.ccat285_attention($row);
+}
+function ccat284_form($draft=[],$turn=0,$panel='',$direct=null){
     $uid=wp_unique_id('ccat-guide-'); ?>
     <form class="ccat-guide" <?php if($panel)echo 'id="'.esc_attr($panel).'" hidden'; ?> data-turn="<?php echo (int)$turn; ?>" data-source="<?php echo esc_attr($draft['source']??''); ?>">
+      <?php if($direct): ?>
+      <input type="hidden" name="qa_nonce" value="<?php echo esc_attr(wp_create_nonce(ccat_qa_form_action($direct))); ?>">
+      <?php endif; ?>
       <?php if($turn): ?><strong>Suggested instruction</strong>
+      <?php if($direct): ?>
+      <p>Edit this draft and remove personal details before saving. Your instruction guides future replies on this site. The original conversation stays unchanged and the visitor receives no message.</p>
+      <?php else: ?>
       <p>Review this draft and remove personal details. Saving guides similar questions on this site and clears this review. The original reply stays in the log.</p>
+      <?php endif; ?>
       <?php if(!empty($draft['note']))echo '<p>'.esc_html($draft['note']).'</p>';endif; ?>
       <div class="cat-grid">
         <label for="<?php echo $uid; ?>-topic">When someone asks about

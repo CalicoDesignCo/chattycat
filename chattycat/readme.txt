@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.8.5
+Stable tag: 2.8.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,14 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.8.7 =
+* Choose a Link Type when adding or editing a destination under Knowledge Base → Approved Links. Filter the list by type.
+* ChattyCat uses the type and display label to match requests to approved destinations. Existing links start as General and the saved Customer Portal keeps its sign-in button.
+
+= 2.8.6 =
+* Use Correct this reply in a new QA transcript to open the selected exchange in WordPress, even for an unflagged answer. Edit the suggested instruction and choose Add to Custom Corrections to guide future replies.
+* Opening a link requires administrator access and leaves the conversation and review state unchanged. Private tests and protected messages stay out of the correction workflow. Previously delivered emails stay unchanged.
 
 = 2.8.5 =
 * Review gaps in Conversations and use the Information gaps filter in the full log. Stats retains totals, the share of replies with gaps and repeated questions. Earlier gap bookmarks lead to Conversations.

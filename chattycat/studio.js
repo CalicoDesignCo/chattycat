@@ -81,6 +81,13 @@ function showInstruction(data={}){
  guide.showModal();fieldOf(draft,'question').focus();
 }
 if(inbox){
+ const linked=find('#ccat-linked-reply',inbox);
+ if(linked){
+  const draft=find('.ccat-guide',linked);
+  if(draft)setup(draft);
+  linked.focus({preventScroll:true});
+  linked.scrollIntoView?.({block:'start'});
+ }
  inbox.addEventListener('click',async e=>{
   const suggest=e.target.closest('button[data-suggest]');
   if(suggest){
