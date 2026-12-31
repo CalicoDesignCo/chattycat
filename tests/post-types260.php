@@ -22,7 +22,7 @@ if(in_array($step,['seed','setup','legacy','prior'],true)){
     update_option('ccat_visibility',['pages'=>true,'index'=>false]);
 }
 $bot=ccat_bot_id();
-check260($bot && CCAT_PLUGIN_VERSION===match($step){'seed'=>'2.5.3','legacy'=>'2.6.0','prior'=>'2.6.1',default=>'2.8.9'},'plugin version '.CCAT_PLUGIN_VERSION.' on WordPress '.$GLOBALS['wp_version']);
+check260($bot && CCAT_PLUGIN_VERSION===match($step){'seed'=>'2.5.3','legacy'=>'2.6.0','prior'=>'2.6.1',default=>'2.9.0'},'plugin version '.CCAT_PLUGIN_VERSION.' on WordPress '.$GLOBALS['wp_version']);
 $ids=get_option('fixture260',[]);
 function post260($slug,$type='press_news',$days=null,$parent=0){
     global $ids;

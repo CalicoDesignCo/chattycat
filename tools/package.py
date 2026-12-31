@@ -13,7 +13,7 @@ root = Path("chattycat")
 tag = sys.argv[1] if len(sys.argv) == 2 else ""
 require(re.fullmatch(r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", tag), "Expected vX.Y.Z")
 version = tag[1:]
-names = """LICENSE approved-links.php ai-led.php clock.php concierge.php context.php menu-images.php onboarding.php performance.php visitor.php
+names = """LICENSE protected-replies.php approved-links.php ai-led.php clock.php concierge.php context.php menu-images.php onboarding.php performance.php visitor.php
 discovery.php passages.php management.php trials.php actions.php intent.php limit-alerts.php admin.css admin.js answers.php chat.php chattycat.php client-report.php client-pdf.php conversation.js core.php
 dashboard.php digest.php documents.php evidence.php forms.php grounding.php verification.php direct.php elementor-button.php events.php event-dates.php event-answers.php event-listings.php event-admin.php inbox.php insights.php trace.php dialogue.php library.php visibility.php knowledge-admin.php knowledge.php
 quality.php pilot.php corrections.php replay.php studio.js search.php coverage.php guidance.php workbench.php workbench.js launcher.css launcher.js launcher.php manual.php planning.php preferences.php readme.txt receipts.php

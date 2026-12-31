@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/protected-replies.php';
 
 function ccat15_mode_name($config) {
     return 'AI-led';
@@ -310,10 +311,14 @@ function ccat281_reply($id,$config,$intent){
     return $portal?$reply:$reply+['portal'=>[]];
 }
 function ccat15_screen($q,$bot=0,$config=[]) {
-    if(ccat_sensitive($q))return ccat_response(ccat_say('private'))+['event'=>'sensitive'];
-    if(ccat281_private($q))return ccat_response(ccat_say('internal'))+['event'=>'internal'];
+    if(ccat_sensitive($q))return $bot?ccat290_reply('sensitive',$bot,$config,'sensitive'):ccat_response(ccat_say('private'))+['event'=>'sensitive'];
+    if($profile=ccat290_navigation($q)){
+        // Even a navigation-only question must stay out of future AI history.
+        return $bot?ccat290_reply($profile,$bot,$config):ccat_response(ccat_say('internal'))+['event'=>'internal'];
+    }
+    if(ccat281_private($q))return $bot?ccat290_reply('internal',$bot,$config,'internal'):ccat_response(ccat_say('internal'))+['event'=>'internal'];
     if($bot && ($intent=ccat281_intent($q)))return ccat281_reply($bot,$config,$intent);
-    if($event=ccat_protected_request($q))return ccat_response(ccat_say('internal'))+['event'=>$event];
-    if(ccat_blocked_task($q))return ccat_response(ccat_say('blocked'));
+    if($event=ccat_protected_request($q))return $bot?ccat290_reply($event,$bot,$config,$event):ccat_response(ccat_say('internal'))+['event'=>$event];
+    if(ccat_blocked_task($q))return $bot?ccat290_reply('blocked',$bot,$config):ccat_response(ccat_say('blocked'));
     return null;
 }

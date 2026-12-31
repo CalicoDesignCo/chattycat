@@ -2,7 +2,7 @@
 define('CCAT261_SCENARIO',true);
 require __DIR__.'/post-types260.php';
 $fixture=getenv('CCAT_HTML');
-$host=$fixture?'centrafunding.com':'business.test';
+$host=$fixture && getenv('CCAT_FIXTURE_HOST')?getenv('CCAT_FIXTURE_HOST'):'business.test';
 add_filter('home_url',static fn($url)=>preg_replace('~^https?://[^/]+~','https://'.$host,$url));
 add_filter('admin_url',static fn($url)=>preg_replace('~^https?://[^/]+~','https://'.$host,$url));
 update_post_meta($bot,'_ccat_origin',ccat_origin());

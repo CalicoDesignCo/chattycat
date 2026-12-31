@@ -3,7 +3,7 @@ Tags: chatbot, chat, customer support, contact forms, FAQ
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 2.8.9
+Stable tag: 2.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,10 @@ In Knowledge Base → Event settings, review the detected event post types and p
 Enable both the public calendar page and the relevant event posts. Sync Now refreshes the selected sources. For a supported JetEngine month grid, ChattyCat checks each visible listing against saved dates and page selections. “This week” covers the rest of the current week through Sunday. An ended occurrence is never an upcoming recommendation. For date-only events the 48 hours start at local midnight on the final day. The hourly WP-Cron task clears old snapshots and pending syncs even on manual refresh. It leaves the original posts, conversation history and visibility choices in place.
 
 == Changelog ==
+
+= 2.9.0 =
+* Account help can offer approved portal and team buttons without looking up private records or credentials.
+* Edit protected responses from flagged conversations or Custom Corrections. Protected messages never become AI instructions.
 
 = 2.8.9 =
 * The closed floating button now defaults to Bounce after five seconds, repeating every five seconds. Choose an interval, another effect or Off under Settings → Design → Launcher. Saved choices and reduced motion are respected.

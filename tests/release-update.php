@@ -28,9 +28,9 @@ release_check($install->install($older?CCAT_DISPOSABLE_ARTIFACTS.'/previous.zip'
 release_check(activate_plugin($file)===null && is_plugin_active($file),'activate plugin');
 do_action('init');
 $header=get_plugin_data($path,false,false);
-$version='2.8.9';
+$version='2.9.0';
 $baseline=defined('CCAT_DISPOSABLE_PILOT')?'2.5.2.1':(getenv('CCAT_OLD')==='2.7.1'?'2.7.1':(getenv('CCAT_OLD')==='2.8.3'?'2.8.3':'2.8.0'));
-if($older && in_array(getenv('CCAT_OLD'),['2.8.4','2.8.5','2.8.6','2.8.7','2.8.8'],true))$baseline=getenv('CCAT_OLD');
+if($older && in_array(getenv('CCAT_OLD'),['2.8.4','2.8.5','2.8.6','2.8.7','2.8.8','2.8.9'],true))$baseline=getenv('CCAT_OLD');
 release_check($header['Version']===($older?$baseline:$version) && CCAT_PLUGIN_VERSION===$header['Version'] && $header['Name']==='ChattyCat by Calico Design' && $header['UpdateURI']===ChattyCat_GitHub_Updater::REPO,'installed identity and updater metadata');
 release_check(has_filter('update_plugins_github.com',['ChattyCat_GitHub_Updater','update'])!==false && has_filter('plugins_api',['ChattyCat_GitHub_Updater','details'])!==false,'updater and plugin details hooks registered');
 release_check(ccat_bot_id() && !ccat_live(),'new install defaults to disabled');
@@ -45,7 +45,7 @@ if($header['Version']==='2.8.8'){
 release_check(ccat_token()===$key && !str_contains($before['secret'],$key) && strlen(base64_decode($before['secret'],true))===40+strlen($key),'encrypted project key saved on '.$header['Version']);
 update_option('ccat_test_key_digest',hash('sha256',$before['secret']));
 $bot=ccat_bot_id();
-if(in_array($header['Version'],['2.8.5','2.8.6','2.8.7','2.8.8','2.8.9'],true)){
+if(in_array($header['Version'],['2.8.5','2.8.6','2.8.7','2.8.8','2.8.9','2.9.0'],true)){
     $signIn='https://access.partner.test/Login#';
     release_check(ccat280_change($bot,'add',$signIn,'Public access') && ccat280_change($bot,'portal',$signIn,'Client access'),'seed portal and separate button label');
     release_check(ccat280_change($bot,'add','https://shop.partner.test/buy','Shop') && ccat280_change($bot,'add','https://old.partner.test/gone','Old') && ccat280_change($bot,'revoke','https://old.partner.test/gone'),'seed manual and revoked links');

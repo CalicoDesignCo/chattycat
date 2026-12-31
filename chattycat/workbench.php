@@ -91,7 +91,7 @@ function ccat12_trial($input,$thread=null,$override=null,$front=false) {
     if($local) {
         $routes=ccat281_widget_routes($bot,$c,null,$front);
         $res['Route']='Handled locally. No model request.';
-        foreach($routes[$local['action']]??[] as $action=>$route) $res['Route'].="\n".$action.' '.($route['href']?:'Contact form');
+        foreach(explode('+',$local['action']) as $group)foreach($routes[$group]??[] as $action=>$route) $res['Route'].="\n".$action.' '.($route['href']?:'Contact form');
         $reply=$local;
     } else {
         $res['Standard response']='Search only · no model call';

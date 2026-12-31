@@ -39,7 +39,7 @@ function ccat13_history($pairs) {
         if(!is_array($p) || !is_string($p['question']??null) || !is_string($p['answer']??null))break;
         $q=trim(sanitize_textarea_field($p['question']));$a=trim(sanitize_textarea_field($p['answer']));
         $bytes+=strlen($q.$a);
-        if($bytes>12000 || !$q || !$a || ccat_sensitive($q) || ccat_sensitive($a,false) || ccat_protected_request($q) || ccat_blocked_task($q) || ccat283_private_output($a))break;
+        if($bytes>12000 || !$q || !$a || ccat_sensitive($q) || ccat281_private($q) || ccat290_navigation($q) || ccat_sensitive($a,false) || ccat_protected_request($q) || ccat_blocked_task($q) || ccat283_private_output($a))break;
         $out[]=(object)['question'=>$q,'answer'=>$a,'dialogue'=>($p['dialogue']??'')==='ask'?'ask':'answered','gap'=>empty($p['gap'])?'':'knowledge'];
     }
     return $out;

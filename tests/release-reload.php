@@ -11,7 +11,7 @@ function verify_reload($ok,$name){
     if(!$ok){echo 'FAIL '.$name."\n";exit(1);}
     echo 'PASS '.$name."\n";
 }
-verify_reload(is_plugin_active('chattycat/chattycat.php') && CCAT_PLUGIN_VERSION==='2.8.9' && function_exists('ccat_contact_assets'),'2.8.9 active on next request');
+verify_reload(is_plugin_active('chattycat/chattycat.php') && CCAT_PLUGIN_VERSION==='2.9.0' && function_exists('ccat_contact_assets'),'2.9.0 active on next request');
 verify_reload(ccat_site_config()['display_mode']==='all' && ccat_site_config()['display_pages']===[] && ccat_site_config()['show_credit']===1,'all pages and visible credit by default');
 verify_reload(!ccat16_policy()['branches'],'no automatic parent rules');
 verify_reload(ccat16_policy()['excluded_types']===[],'no post type excluded on upgrade');

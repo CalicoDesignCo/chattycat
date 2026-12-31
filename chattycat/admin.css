@@ -407,3 +407,14 @@
 .cc280-status{display:inline-block;border-radius:16px;background:#ffeded;color:#91271f;font-size:12px;padding:4px 10px}
 .cc280-status.is-active{background:#e3f5ef;color:#10604b}
 .cc280-row .button.cc280-revoke{color:#962819;border-color:#d99c97}
+
+.cat-dash .ccat-safe-row{border-top:1px solid #e1e9e7;padding:13px 0}
+.cat-dash .ccat-safe-row summary{cursor:pointer;font-weight:600}
+.cat-dash .ccat-safe-row .cat-tag{margin-left:8px}
+.cat-dash .ccat-safe-form:not([hidden]){display:grid;gap:10px;margin:12px 0 4px;padding:18px;background:#f6faf9;border:1px solid #cde3dc;border-radius:10px;color:#19313a;text-align:left;max-width:800px}
+.cat-dash .ccat-safe-form[hidden]{display:none}
+.cat-dash .ccat-safe-form p{margin:0;font-size:13px;line-height:1.5;color:#526773}
+.cat-dash .ccat-safe-form label{font-weight:600}
+.cat-dash .ccat-safe-form input[type=text],.cat-dash .ccat-safe-form select{width:100%;max-width:100%;margin:0}
+.cat-dash .ccat-safe-boundary{background:#fff;border-left:3px solid #0e6857;padding:9px 12px}
+.cat-dash .ccat-safe-boundary small{display:block;color:#536972;margin:0 0 4px}

@@ -170,7 +170,7 @@ function ccat_inbox_page() {
     <section class="ccat-section ccat-review<?php if(!$waiting)echo ' is-clear'; ?>" id="ccat-review" aria-labelledby="ccat-review-title">
         <header><h2 id="ccat-review-title">Needs review <span class="ccat-count"><?php echo (int)$waiting; ?></span></h2><a href="#ccat-log">Skip to full log ↓</a></header>
         <?php if($waiting): ?>
-        <p>Flagged replies, unanswered questions and withheld answers across all dates. Open a thread to review the highlighted exchanges. Ignore or add an instruction for each highlighted reply. Once all are reviewed, the conversation stays in the full log below.</p>
+        <p>Flagged replies, unanswered questions and withheld answers across all dates. Open a thread to review the highlighted exchanges. Ignore a reply, suggest an instruction or edit its safe response. Once all are reviewed, the conversation stays in the full log below.</p>
         <?php ccat284_threads($review,$test,true,$pages);
         if($waiting>5): ccat16_pager(add_query_arg('paged',$page,$url).'#ccat-review',$reviewPage,$waiting,5,'review_page'); endif;
         ?>
@@ -242,11 +242,12 @@ function ccat284_threads($threads,$test,$queue,$pages,$target=0){
                     if(!$target)$suggestion=ccat13_controls($turn); ?></div>
                     <?php if($selected):
                         if((int)$turn->attention===3)echo '<p role="status">Correction added for this reply. <a href="'.esc_url(admin_url('admin.php?page=ccat-corrections')).'">Manage Custom Corrections</a></p>';
+                        elseif(ccat_qa_correctable($turn) && ($profile=ccat290_profile_for($turn)))ccat290_form($profile,$turn->id,'',$turn);
                         elseif(ccat_qa_correctable($turn))ccat284_form(ccat284_suggest($turn,$pages),$turn->id,'',$turn);
                         else echo '<p>This exchange is protected and cannot be used to create an instruction.</p>';
                     elseif(!$target && ccat13_needs($turn)):
-                        if($suggestion)ccat284_form(ccat284_suggest($turn,$pages),$turn->id,$suggestion);
-                        else echo '<small>Protected message. This exchange is excluded from instruction suggestions.</small>';
+                        if($profile=ccat290_profile_for($turn))ccat290_form($profile,$turn->id,$suggestion);
+                        else ccat284_form(ccat284_suggest($turn,$pages),$turn->id,$suggestion);
                     endif; ?>
                 </div>
             <?php endforeach; ?>

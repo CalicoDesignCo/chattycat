@@ -92,9 +92,10 @@ if(inbox){
   const suggest=e.target.closest('button[data-suggest]');
   if(suggest){
    const panel=document.getElementById(suggest.getAttribute('aria-controls'));
-   if(panel.hidden)setup(panel);
+   const safe=panel.matches('.ccat-safe-form');
+   if(panel.hidden && !safe)setup(panel);
    panel.hidden=!panel.hidden;suggest.setAttribute('aria-expanded',String(!panel.hidden));
-   suggest.textContent=panel.hidden?'Suggest instruction':'Hide instruction';
+   suggest.textContent=safe?(panel.hidden?'Edit safe response':'Hide safe response'):(panel.hidden?'Suggest instruction':'Hide instruction');
    return;
   }
   const b=e.target.closest('button[data-review]');if(!b)return;
@@ -106,7 +107,21 @@ if(inbox){
  });
 }
 root.addEventListener('submit',async e=>{
- const draft=e.target;if(!draft.matches('.ccat-guide'))return;
+ const draft=e.target;
+ if(draft.matches('.ccat-safe-form')){
+  e.preventDefault();
+  const buttons=draft.querySelectorAll('button[type=submit]'),status=find('[role=status]',draft);
+  if(draft.dataset.busy)return;
+  const fields=Object.fromEntries(new FormData(draft)),turn=draft.dataset.turn;
+  if(e.submitter?.value==='restore')fields.restore='1';
+  draft.dataset.busy='1';buttons.forEach(b=>b.disabled=true);status.textContent='Saving…';
+  try{
+   await api(turn==='0'?'manage':'review',{...fields,op:'safe',turn,test});
+   status.textContent='Saved to Custom Corrections.';location.reload();
+  }catch(err){status.textContent=err.message;delete draft.dataset.busy;buttons.forEach(b=>b.disabled=false)}
+  return;
+ }
+ if(!draft.matches('.ccat-guide'))return;
  e.preventDefault();setup(draft);
  const status=find('[role=status]',draft),btn=find('[type=submit]',draft);
  if(btn.disabled)return;

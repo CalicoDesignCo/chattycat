@@ -6,6 +6,7 @@ add_action('admin_menu',function(){
 // Drafts are built locally, without sending saved visitor conversations to a provider.
 function ccat284_can_suggest($row){
     if(!empty($row->guard_event) && $row->guard_event!=='output')return false;
+    if(ccat290_navigation($row->question))return false;
     $text=ccat13_redact($row->question);
     return $text!=='' && !str_contains($text,ccat_guard_rules()['marker']) && !ccat_blocked_task($text)
         && !ccat281_private($text) && !ccat_sensitive($text);
@@ -18,6 +19,7 @@ function ccat284_sources(){
     return $pages;
 }
 function ccat284_suggest($row,$pages){
+    if(!ccat284_can_suggest($row))return ['question'=>'','answer'=>'','source'=>'','note'=>'Use the protected response editor.'];
     $text=ccat13_redact($row->question);
     $intent=ccat281_intent($text);
     $source='';$question='';$answer='';$note='';
@@ -55,7 +57,7 @@ function ccat284_suggest($row,$pages){
 }
 function ccat_qa_correctable($row){
     return isset($row->preview) && (int)$row->preview===0 && (int)($row->attention??0)!==3
-        && !empty($row->question) && ccat284_can_suggest($row);
+        && !empty($row->question) && (ccat284_can_suggest($row) || ccat13_needs($row));
 }
 function ccat_qa_form_action($row){
     return 'ccat_qa_'.ccat_bot_id().'_'.(int)$row->id.'_'.ccat285_attention($row);
@@ -214,6 +216,7 @@ function ccat284_profile_form(){
 function ccat13_corrections_page(){
     ccat_head('Custom Corrections','ccat-corrections');
     ccat284_profile_form();
+    ccat290_profiles_panel();
     $rows=ccat13_rules();$pages=ccat284_sources();ccat284_picker($pages); ?>
     <dialog id="ccat-instruction" class="c13-modal" aria-labelledby="ccat-instruction-heading">
         <div class="cat-row"><h2 id="ccat-instruction-heading">Bot instruction</h2><button type="button" class="button" data-close>Cancel</button></div>
@@ -274,6 +277,7 @@ function ccat13_proof($rule,$until) {
 }
 function ccat13_manage($d){
     if(!current_user_can('manage_options'))return new WP_Error('access','Administrator access required.');
+    if(($d['op']??'')==='safe')return ccat290_save($d,is_string($d['profile']??null)?$d['profile']:'');
     $bot=ccat_bot_id();$name='ccat13_rules_'.$bot;$rules=ccat13_rules();
     $id=sanitize_key($d['id']??'');$op=$d['op']??'';
     if(in_array($op,['edit','toggle','remove'],true)){

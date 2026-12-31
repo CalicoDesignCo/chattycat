@@ -1,17 +1,12 @@
-## ChattyCat by Calico Design 2.8.9
+## ChattyCat by Calico Design 2.9.0
 
-### Make the floating chat button easier to spot
+- Review every flagged reply in Conversations. Use Suggest instruction for ordinary replies and Edit safe response for protected ones.
+- Customize the public guidance and approved buttons in Custom Corrections → Protected responses. The required privacy or task limit stays in place. A custom response can be restored to its default.
+- Offer the approved portal and contact buttons when visitors ask how to check a balance or get help signing in. No AI request, account lookup or credential retrieval is involved. Existing public sign-in and trouble signing in routes continue to work.
+- Existing site choices, conversations, widget labels and saved instructions are preserved. No database migration is required.
 
-* The closed button starts with **Bounce**. It waits five seconds, then bounces every five seconds while the page is visible and chat stays closed.
-* Open **ChattyCat → Settings → Design → Launcher** to preview Bounce, Wiggle, 360° spin, Say “Hi!”, Pulse ring or Passing shine. Set the interval from 5 to 300 seconds, or choose **Off**.
-* Adjust desktop and mobile sizes independently with presets or a custom value from 44 to 96 pixels. Icon and text modes remember their own sizes.
+### Compatibility and verification
 
-### Compatibility
+Requires WordPress 6.2 or newer and PHP 8.0 or newer. Existing installations can update in WordPress. For a manual installation, use the attached chattycat.zip.
 
-Existing saved animation choices, including Off, and saved intervals are preserved. Motion stops when chat opens and remains off for visitors who prefer reduced motion. The separate Elementor button is unchanged.
-
-Requires WordPress 6.2 or newer, PHP 8.0 or newer with DOM, and HTTPS. No database migration is required.
-
-### Verification
-
-Tested on disposable WordPress 7.2 sites with PHP 8.3.33, including fresh installation and upgrades from 2.8.7 and 2.8.8. Local Chrome checks cover sizing, all six effects, the first five-second delay, repeat timing, reduced motion and opening the chat.
+Tested on WordPress 7.2 with PHP 8.3.33, including a clean install and upgrade from 2.8.9. Five account questions passed in both private preview and the public widget. Tests also covered revoked links, missing routes, sensitive requests, saving and restoring protected responses, and retaining the original conversation.

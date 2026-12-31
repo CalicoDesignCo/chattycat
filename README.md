@@ -76,9 +76,9 @@ For an optional business summary in `llms.txt`, write a draft or select verified
 
 **All sites now use AI-led answers**, including sites that previously selected Standard checks. Core security runs first. The assistant receives the complete eligible website directory, all eligible synced Google Docs and selected spreadsheet tabs, recent conversation context and site guidance. It can reply directly or request a group of pages. WordPress checks those selections and sends the complete approved text of the chosen pages. Review synced sources for sensitive information before enabling chat. There is no separate factual review step.
 
-A direct answer uses one model request. Reading website pages uses two, and both include the directory and eligible documents. Large libraries can increase latency and cost or exceed the model's input limit. Review **Performance & Limits** and private answer diagnostics. Test dates, prices, policies and booking links before launch. Optional menu image reading uses additional requests.
+A direct AI answer uses one model request. The local account-help routes below use none. Reading website pages uses two, and both include the directory and eligible documents. Large libraries can increase latency and cost or exceed the model's input limit. Review **Performance & Limits** and private answer diagnostics. Test dates, prices, policies and booking links before launch. Optional menu image reading uses additional requests.
 
-Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics, replay questions and test site-specific **Custom Corrections** before approval. Use the **Information gaps** filter in **Conversations** to find missing answers and **Stats** to track recurring questions. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
+Private widget and model trials are recorded separately under **Conversations → Test**. Review diagnostics and test site-specific **Custom Corrections** before approval. Use the **Information gaps** filter in **Conversations** to find missing answers and **Stats** to track recurring questions. Review the scope of any bulk deletion first. **Reset ChattyCat** permanently clears all local plugin data for that site, including the saved project key.
 
 ## Conversation setup
 
@@ -90,6 +90,12 @@ In **Settings → Booking & Actions**, optionally add a booking URL, phone or ex
 
 Open **Conversations** to review flagged replies above the searchable log. Ignore a flag to clear it from the queue, or choose **Suggest instruction** on an eligible reply. Edit the draft and approve it to guide future replies. The original conversation stays in the log. Manage personality, instructions, FAQs and saved corrections under **Custom Corrections**.
 
+### Help with account access
+
+For questions about where to sign in, select an approved Customer Portal in **Knowledge Base → Approved Links**. Verify the support route in Settings. A visitor asking how to find a balance or get sign-in help can see both the portal and team contact buttons. The existing direct login question still opens the portal route. ChattyCat never retrieves a balance, signs someone in, or looks up credentials. A missing or revoked portal falls back to available team support.
+
+On a protected flag, choose **Edit safe response**. The editor shows the response category, a required limit and an editable next step. Select approved buttons and save to **Custom Corrections**. This clears the selected flag and changes future replies in that category across this site. The protected question stays out of saved instructions. Use **Custom Corrections → Protected responses** to review or restore defaults. A custom response takes precedence over the shared Widget text for its category.
+
 The **Information gaps** filter includes reviewed replies. **Stats** shows the gap rate and repeated questions. Its link back to Conversations preserves the date range and session type. A flagged reply can also indicate a withheld answer or a manual review request.
 
 **Settings → QA email** controls delivery after a chat, scheduled summaries and manual reports. When transcripts are included, each reply can show its original button labels, links, suggested replies and clicks recorded by send time. A click confirms interaction only. Later activity remains available in Conversations. Older records can lack display confirmation.
@@ -100,7 +106,7 @@ Choose **Correct this reply** below an eligible answer in a new after-chat, sche
 
 Check the suggested topic and instruction, optionally choose an approved source, and remove any personal details. Choose **Add to Custom Corrections** to guide future answers. Opening the link alone leaves the review status unchanged. Saving preserves the original conversation and sends nothing to the visitor.
 
-A previously saved correction leads to **Manage Custom Corrections**. Deleted conversations show an unavailable notice. Protected questions, private tests, client PDF summaries and reports without transcripts have no correction links. Emails sent before this update cannot gain links retroactively.
+A previously saved correction leads to **Manage Custom Corrections**. Deleted conversations show an unavailable notice. A flagged protected reply links to its safe response editor. Unflagged protected questions, private tests, client PDF summaries and reports without transcripts have no correction links. Emails sent before this update cannot gain links retroactively.
 
 ## Sources and reports
 
@@ -142,6 +148,7 @@ A regular branch push updates source only. To release a version, update the plug
 
 ## Changelog
 
+- **2.9.0** adds private account guidance and editable protected responses with approved buttons.
 - **2.8.9** sets the initial closed-button animation to Bounce with a five-second delay and repeat interval.
 - **2.8.8** adds desktop and mobile launcher sizes, live previews and six optional animations for the closed button.
 - **2.8.7** adds seven link types, a destination filter and type-aware link selection in replies.
